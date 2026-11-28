@@ -31,6 +31,11 @@ assert.match(code, /e\.parameter\.view === "app"/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
+const privateApiBody = code.slice(code.indexOf('function cskLabApiRequest(payload)'), code.indexOf('// ============== POST', code.indexOf('function cskLabApiRequest(payload)')));
+assert.doesNotMatch(privateApiBody, /cskLabEnsurePrivateToken_/);
+assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
+assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
+
 const apiEntry = code.slice(code.indexOf('function cskLabApiRequest'), code.indexOf('// ============== POST'));
 assert.doesNotMatch(apiEntry, /^\\s*cskLabEnsurePrivateToken_\\(/m, 'request path must not call the token mutator');
 assert.match(self, /typeof readSheetData_ === "function"/);
@@ -157,6 +162,14 @@ assert.doesNotMatch(index.replace(legacyMigration[0], ''), /localStorage\.(?:get
 assert.match(index, /cskStorage\.getItem\(DB_KEY\)/);
 assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'\)/);
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
+const shellDeploy = read('deploy-lab.sh');
+const powershellDeploy = read('deploy-lab.ps1');
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', 'tinyfish-service.test.cjs']) {
+  assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
+  assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
+}
+assert.match(powershellDeploy, /NodeMajor/);
+
 
 assert.ok(index.includes('pattern="(?:[0-9]{4}|[0-9]{8,12})"'), 'legacy 4-digit and current 8–12 digit PINs remain accepted');
 assert.match(index, /function cskLogout\(/);
