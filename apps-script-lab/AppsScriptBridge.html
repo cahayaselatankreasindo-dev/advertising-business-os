@@ -2,6 +2,7 @@
   'use strict';
 
   var activeSessionId = '';
+  var sessionExpiryTimer = null;
 
   function makeSessionId() {
     if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
@@ -41,6 +42,7 @@
       throw new Error(result && result.message ? result.message : 'Login CSK LAB gagal.');
     }
     activeSessionId = candidateSessionId;
+    armSessionExpiry();
     return result;
   }
 
@@ -51,13 +53,28 @@
       return await callPrivateApi({ action: 'logout', sessionId: sessionId });
     } finally {
       activeSessionId = '';
+      clearSessionExpiry();
     }
+  }
+
+  function clearSessionExpiry() {
+    if (sessionExpiryTimer !== null) clearTimeout(sessionExpiryTimer);
+    sessionExpiryTimer = null;
+  }
+
+  function armSessionExpiry() {
+    clearSessionExpiry();
+    if (!activeSessionId) return;
+    sessionExpiryTimer = setTimeout(function () {
+      notifyAuthFailure({ status: 'error', code: 'SESSION_EXPIRED' });
+    }, 30 * 60 * 1000);
   }
 
   function notifyAuthFailure(result) {
     var code = result && result.status === 'error' ? String(result.code || '') : '';
     if (['AUTH_REQUIRED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) === -1) return result;
     activeSessionId = '';
+    clearSessionExpiry();
     if (typeof root.CSKHandleSessionExpired === 'function') root.CSKHandleSessionExpired(code);
     return result;
   }
@@ -77,6 +94,7 @@
       if (!result || result.status !== 'success') {
         throw new Error(result && result.message ? result.message : 'Permintaan privat ditolak.');
       }
+      armSessionExpiry();
       return {
         ok: true,
         type: 'basic',
@@ -98,7 +116,9 @@
       var request = Object.assign({}, payload || {}, { sessionId: activeSessionId });
       var runner = root.google.script.run
         .withSuccessHandler(function (result) {
-          resolve(notifyAuthFailure(result));
+          result = notifyAuthFailure(result);
+          if (result && result.status === 'success') armSessionExpiry();
+          resolve(result);
         })
         .withFailureHandler(function (error) {
           reject(new Error(error && error.message ? error.message : String(error)));
