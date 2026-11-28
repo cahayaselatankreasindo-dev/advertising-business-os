@@ -2049,7 +2049,17 @@ function cskConstantTimeEquals_(a, b) {
 }
 
 function setupCSKPinCredentialsFromPrompt() {
-  var ui = SpreadsheetApp.getUi();
+  // Safety guard: never prompt for or overwrite credentials that already exist.
+  var existingProps = PropertiesService.getScriptProperties();
+  if (existingProps.getProperty("CSK_OWNER_PIN_HASH") || existingProps.getProperty("CSK_TEAM_PIN_HASH")) {
+    return "Kredensial CSK sudah tersedia. Setup ulang tidak diperlukan dan diblokir untuk melindungi PIN yang ada.";
+  }
+  var ui;
+  try {
+    ui = SpreadsheetApp.getUi();
+  } catch (err) {
+    throw new Error("Fungsi ini hanya dapat dijalankan dari antarmuka Google Sheets yang terikat. Untuk CSK LAB, jangan jalankan setup ulang dari editor Apps Script.");
+  }
   var owner = ui.prompt("CSK Security Setup", "Masukkan PIN Owner (4 digit):", ui.ButtonSet.OK_CANCEL);
   if (owner.getSelectedButton() !== ui.Button.OK) return "Setup dibatalkan.";
   var team = ui.prompt("CSK Security Setup", "Masukkan PIN Tim (4 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
