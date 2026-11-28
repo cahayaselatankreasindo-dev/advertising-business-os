@@ -100,6 +100,10 @@ assert.match(index, /db = sanitizeDbForRole\(data\)/);
 assert.match(index, /window\.CSKHandleSessionExpired = function/);
 assert.match(index, /PIN Team hanya menguji pembatasan role/);
 assert.match(bridge, /function notifyAuthFailure\(result\)/);
+assert.match(bridge, /function armSessionExpiry\(\)/);
+assert.match(bridge, /30 \* 60 \* 1000/);
+assert.match(index, /window\.location\.reload\(\)/);
+
 assert.match(bridge, /runner\.cskLabTinyFishRequest\(request\)/);
 assert.doesNotMatch(bridge, /runner\.withSuccessHandler/);
 
