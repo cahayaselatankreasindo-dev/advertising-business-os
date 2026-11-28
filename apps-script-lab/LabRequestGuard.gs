@@ -47,7 +47,7 @@ function cskLabGuardPost_(payload) {
   if (Number(payload.protocolVersion) !== 2) {
     throw new Error("LAB guard: client protocol version unsupported.");
   }
-  if (!isAuthorized(payload)) {
+  if (!isAuthorized_(payload)) {
     throw new Error("LAB guard: missing or incorrect API token.");
   }
   var action = String(payload.action || "").toLowerCase();
@@ -137,7 +137,7 @@ function cskLabGuardPost_(payload) {
  * calls the request GUARD directly, never doPost or MailApp.
  * Rejected actions are simulated without invoking backend handlers.
  */
-function cskLabRunGuardNegativeTests() {
+function cskLabRunGuardNegativeTests_() {
   var ss = cskLabGuardRead_();
   var token = getApiToken_();
   var beforeRows = {};
