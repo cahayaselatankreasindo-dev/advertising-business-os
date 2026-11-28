@@ -1606,7 +1606,10 @@
       const keys = [
         DB_KEY, 'csk_business_os_safe_sync_v1', 'csk_business_os_legacy_local_backup_v1',
         'csk_business_os_before_manual_pull', 'csk_business_os_before_import',
-        'csk_business_os_conflict_recovery_v1'
+        'csk_business_os_conflict_recovery_v1',
+        'csk_hpp_local_quotes_v1', 'csk_hpp_local_draft_v1',
+        'csk_email_marketing_local_v1', 'csk_ops_local_v1',
+        'csk_photo_lab_uploader_url_v1'
       ];
       let ambiguousLegacyRole = false;
       const legacyDb = localStorage.getItem(DB_KEY);
@@ -4033,13 +4036,13 @@
         return;
       }
       if (window.CSKHPP && window.CSKHPPUI) {
-        window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP);
+        window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP, cskStorage);
       } else {
         const el = document.getElementById('hpp-root');
         if (el) el.textContent = 'Kalkulator HPP belum tersedia di cache. Muat ulang halaman saat online.';
       }
       if (window.CSKEmailMarketing && window.CSKEmailUI) {
-        window.CSKEmailUI.mount(document.getElementById('email-root'), () => db.leads, window.CSKEmailMarketing);
+        window.CSKEmailUI.mount(document.getElementById('email-root'), () => db.leads, window.CSKEmailMarketing, cskStorage);
       } else {
         const e = document.getElementById('email-root');
         if (e) e.textContent = 'Modul Email Marketing tidak terbaca. Muat ulang halaman saat online.';
@@ -4049,7 +4052,9 @@
         opsRoot._cskOps = window.CSKOperationsUI.mount(
           opsRoot, window.CSKOperations,
           () => ({leads:db.leads,projects:db.projects,finance:serverRole === 'owner' ? db.finance : [],marketingSpend:serverRole === 'owner' ? db.marketingSpend : []}),
-          window.CSKHPP
+          window.CSKHPP,
+          cskStorage,
+          serverRole
         );
       } else {
         const opsRoot = document.getElementById('ops-root');
@@ -4078,6 +4083,21 @@
       window.location.reload();
     };
 
+    function cskResetPrivateModules() {
+      [
+        ['hpp-root', 'init'],
+        ['email-root', 'emInit'],
+        ['ops-root', 'opsInit']
+      ].forEach(([id, marker]) => {
+        const current = document.getElementById(id);
+        if (!current || !current.parentNode) return;
+        const fresh = current.cloneNode(false);
+        if (fresh.dataset) delete fresh.dataset[marker];
+        current.parentNode.replaceChild(fresh, current);
+      });
+      cskModulesInitialized = false;
+    }
+
     async function cskHandlePrivateLogin(event) {
       if (event) event.preventDefault();
       const form = document.getElementById('csk-auth-form');
@@ -4103,6 +4123,7 @@
         cskInitializeBusinessOS();
       } catch (error) {
         if (loginAccepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
+        cskResetPrivateModules();
         serverRole = 'unknown'; serverEmail = ''; cskStorage = null; safeSync = null; db = createEmptyDb();
         pin.value = '';
         status.textContent = error.message || 'Login gagal. Periksa email dan PIN.';
