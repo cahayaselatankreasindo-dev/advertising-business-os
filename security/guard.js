@@ -291,7 +291,7 @@
     var urlInput = document.getElementById('csk-backend-url');
     var url = (urlInput && urlInput.value || apiUrl()).trim();
     if (![OWNER_EMAIL, TEAM_EMAIL].includes(email)) return status('Email tidak terdaftar.', true);
-    if (!/^(?:\d{4}|\d{8,12})$/.test(pin)) return status('Masukkan PIN 4 digit. PIN lama 8-12 digit masih berlaku sampai diganti.', true);
+    if (!/^\d{8,12}$/.test(pin)) return status('Masukkan PIN 8–12 digit.', true);
     if (!validApiUrl(url)) return status('Masukkan URL Web App Google Apps Script yang valid.', true);
     safeLocalSet(URL_KEY, url);
     if (typeof db !== 'undefined') {
