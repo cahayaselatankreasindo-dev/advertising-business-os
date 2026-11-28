@@ -33,6 +33,10 @@ assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
 const privateApiBody = code.slice(code.indexOf('function cskLabApiRequest(payload)'), code.indexOf('// ============== POST', code.indexOf('function cskLabApiRequest(payload)')));
 assert.doesNotMatch(privateApiBody, /cskLabEnsurePrivateToken_/);
+const smokeTestBlock = self.match(/function cskLabRunIsolatedSmokeTest_\([\s\S]*?\n\}/);
+assert.ok(smokeTestBlock, 'isolated smoke test must exist');
+assert.doesNotMatch(smokeTestBlock[0], /cskLabEnsurePrivateToken_/);
+
 assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
 assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
 
