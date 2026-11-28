@@ -13,7 +13,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - Local DB, Safe Sync queue, backups and conflict-recovery state are namespaced by verified role + email; Team sessions discard Owner-only collections from browser state.
 - Logout or a server-rejected expired/revoked session clears in-memory business data and returns to the login gate. Pending changes remain in that account's scoped local storage.
 - The manifest remains `MYSELF` / `USER_DEPLOYING`: only the Owner's Google account can open this LAB. Team PIN validates role isolation inside the Owner-accessible test shell; it does not grant Google-account access to Team members.
-- Private browser data and Safe Sync queues use separate role-and-email namespaces. The legacy shared cache migrates only into the Owner namespace; Team login starts with its own local state.
+- Private browser data and Safe Sync queues use separate role-and-email namespaces. Only legacy data explicitly marked as Owner migrates into the Owner namespace; Team, unknown-role, or conflicting legacy data is quarantined for manual recovery and never loaded automatically.
 - Browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile. Use separate browser profiles/devices for different people; the LAB Web App remains `MYSELF` only.
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
