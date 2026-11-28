@@ -128,6 +128,8 @@ jobs:
       - name: Validate private owner-only Apps Script LAB and TinyFish adapter
         run: |
           node --check --input-type=commonjs < apps-script-lab/Code.gs
+          node --check --input-type=commonjs < apps-script-lab/LabSessionAuth.gs
+          node apps-script-lab/lab-session-auth.test.cjs
           node --check --input-type=commonjs < apps-script-lab/LabRequestGuard.gs
           node --check --input-type=commonjs < apps-script-lab/LabSelfTest.gs
           node --check --input-type=commonjs < apps-script-lab/LabHandlerVerification.gs
