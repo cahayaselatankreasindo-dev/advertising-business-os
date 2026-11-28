@@ -28,7 +28,7 @@ assert.match(code, /e\.parameter\.view === "app"/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
-assert.match(self, /typeof readSheetData_ !== "function"/);
+assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);
 assert.doesNotMatch(self, /typeof (?:readSheetData|isAuthorized|findRowById) !== "function"/);
