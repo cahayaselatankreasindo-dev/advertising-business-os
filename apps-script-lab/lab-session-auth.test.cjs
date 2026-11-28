@@ -49,7 +49,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(source, context);
 
-const ownerPin = '82517394';
+const ownerPin = '8251'; // legacy 4-digit PIN hash must remain verifiable
 const teamPin = '64192837';
 const ownerSalt = 'OWNER_TEST_SALT_ONLY';
 const teamSalt = 'TEAM_TEST_SALT_ONLY';
@@ -67,6 +67,17 @@ properties.set('CSK_OWNER_PIN_SALT', ownerSalt);
 properties.set('CSK_OWNER_PIN_HASH', context.cskLabHashPin_(ownerPin, ownerSalt));
 properties.set('CSK_TEAM_PIN_SALT', teamSalt);
 properties.set('CSK_TEAM_PIN_HASH', context.cskLabHashPin_(teamPin, teamSalt));
+
+assert.throws(
+  () => context.cskLabLogin_('unknown@example.test', ownerPin, 'u'.repeat(64)),
+  /LOGIN_INVALID/,
+  'unknown emails must not reveal whether an account is configured'
+);
+assert.throws(
+  () => context.cskLabLogin_('owner@example.test', '12345', 'v'.repeat(64)),
+  /LOGIN_INVALID/,
+  'unsupported five-digit PINs must be rejected'
+);
 
 const hashesBefore = {
   ownerSalt: properties.get('CSK_OWNER_PIN_SALT'),
