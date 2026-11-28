@@ -604,6 +604,16 @@ function readLegacySheetData_(ss, sheetName) {
 // Semua hak akses divalidasi di server. PIN tidak pernah disimpan sebagai teks biasa.
 // Sesi disimpan di CacheService dan hanya ID sesi yang dikirim browser.
 
+function cskJsonResponse_(obj, callback) {
+  callback = String(callback || "");
+  if (!callback) return jsonResponse(obj);
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(callback)) {
+    return jsonResponse({ status: "error", code: "INVALID_CALLBACK", message: "Callback tidak valid." });
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(obj) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
 function doGet(e) {
   try {
     var params = (e && e.parameter) ? e.parameter : {};
@@ -635,9 +645,9 @@ function doGet(e) {
       invoicePayments: readSheetData(ss, "Invoice_Payments"),
       lastSynced: new Date().toISOString()
     };
-    return jsonResponse({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) });
+    return cskJsonResponse_({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) }, params.callback);
   } catch (err) {
-    return jsonResponse({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." });
+    return cskJsonResponse_({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." }, (e && e.parameter && e.parameter.callback) || "");
   }
 }
 
