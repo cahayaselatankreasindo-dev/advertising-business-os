@@ -569,10 +569,8 @@ function forbiddenResponse_(message) {
 
 function doGet(e) {
   try {
-    // Read-only guard: required LAB tokens are provisioned explicitly by the Owner.
+    // GET is read-only; required LAB API tokens are provisioned explicitly by the Owner.
     cskLabRequireDummySheet_();
-    // Authentication must never create, migrate, or rotate Script Properties.
-    // Required LAB tokens are provisioned explicitly by the owner beforehand.
     cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "app") {
       var apiUrl = ScriptApp.getService().getUrl();
