@@ -375,7 +375,7 @@
       <button onclick="nav('webresearch')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-search w-5 text-cyan-400"></i> TinyFish · Riset Web
       </button>
-      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-finance">
         <i class="fa fa-bar-chart w-5 text-purple-400"></i> Analisis Bisnis
       </button>
       <button onclick="nav('settings')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-riset">
@@ -911,7 +911,7 @@
       </section>
 
       <!-- 8. ANALYSIS -->
-      <section id="page-analysis" class="page-content hidden space-y-6">
+      <section id="page-analysis" class="page-content hidden space-y-6 pillar-finance">
         <div>
           <h1 class="text-2xl font-bold font-heading text-slate-900">Analisis & Wawasan Bisnis</h1>
           <p class="text-sm text-slate-500">Kalkulasi performa bisnis otomatis berdasarkan data transaksi dan lead Anda.</p>
@@ -1576,8 +1576,45 @@
     let safeSync = null;
     let sessionApiToken = ''; // Memory only: never persist bearer credentials in browser storage.
     let serverRole = 'unknown'; // Only updated from a successful authenticated server read.
+    let serverEmail = '';
     let autoSyncTimer = null;
     let cskModulesInitialized = false;
+
+    function cskPrivateStoragePrefix() {
+      if (!window.CSK_PRIVATE_APPS_SCRIPT) return '';
+      const role = serverRole === 'team' ? 'team' : 'owner';
+      const identity = encodeURIComponent(String(serverEmail || '').trim().toLowerCase() || 'unknown');
+      return 'csk_private_' + role + '_' + identity + '_';
+    }
+    function getDbStorageKey() {
+      return cskPrivateStoragePrefix() + DB_KEY;
+    }
+    function cskScopedStorage(storage) {
+      const prefix = cskPrivateStoragePrefix();
+      if (!prefix) return storage;
+      return {
+        getItem: key => storage.getItem(prefix + key),
+        setItem: (key, value) => storage.setItem(prefix + key, value),
+        removeItem: key => storage.removeItem(prefix + key)
+      };
+    }
+    function migrateLegacyPrivateStorage() {
+      if (!window.CSK_PRIVATE_APPS_SCRIPT || serverRole !== 'owner') return;
+      const prefix = cskPrivateStoragePrefix();
+      [
+        DB_KEY,
+        'csk_business_os_safe_sync_v1',
+        'csk_business_os_legacy_local_backup_v1',
+        'csk_business_os_before_manual_pull',
+        'csk_business_os_before_import'
+      ].forEach(key => {
+        const legacy = localStorage.getItem(key);
+        if (legacy === null) return;
+        const scopedKey = prefix + key;
+        if (localStorage.getItem(scopedKey) === null) localStorage.setItem(scopedKey, legacy);
+        localStorage.removeItem(key);
+      });
+    }
     function scheduleCloudSync() {
       if (!db.settings || !safeSync || cloudConfigError(db.settings.googleSheetUrl, getApiToken())) return;
       if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -1624,15 +1661,22 @@
       }
     }
     function scrubPersistedApiTokens() {
-      [DB_KEY, 'csk_business_os_legacy_local_backup_v1',
-        'csk_business_os_before_manual_pull', 'csk_business_os_before_import']
-        .forEach(scrubStoredApiToken);
+      const prefix = cskPrivateStoragePrefix();
+      [
+        DB_KEY, getDbStorageKey(),
+        'csk_business_os_legacy_local_backup_v1',
+        'csk_business_os_before_manual_pull', 'csk_business_os_before_import',
+        prefix + 'csk_business_os_legacy_local_backup_v1',
+        prefix + 'csk_business_os_before_manual_pull',
+        prefix + 'csk_business_os_before_import'
+      ].forEach(scrubStoredApiToken);
     }
 
     function loadDB() {
       scrubPersistedApiTokens();
+      migrateLegacyPrivateStorage();
       sessionApiToken = window.CSK_PRIVATE_APPS_SCRIPT ? 'CSK_PRIVATE_GAS_BRIDGE_SESSION' : '';
-      const saved = localStorage.getItem(DB_KEY);
+      const saved = localStorage.getItem(getDbStorageKey());
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -1682,7 +1726,7 @@
         ? (window.CSKAppsScriptTransport?.createTransport() ||
           (async function () { throw new Error('Private Apps Script bridge tidak tersedia. Muat ulang dari URL Web App privat.'); }))
         : undefined;
-      safeSync = window.CSKSafeSync.createEngine(localStorage, privateTransport);
+      safeSync = window.CSKSafeSync.createEngine(cskScopedStorage(localStorage), privateTransport);
       safeSync.init(db);
       updateCloudIndicator();
     }
@@ -1690,7 +1734,7 @@
     function saveDB(options = {}) {
       // Save business data and the pending queue only; bearer credentials stay in memory.
       if (db.settings) delete db.settings.apiToken;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
       if (safeSync) safeSync.track(db);
       renderAll();
       updateCloudIndicator();
@@ -2094,15 +2138,18 @@
       renderLeads();
       renderClients();
       renderProjects();
-      renderFinance();
-      renderCostings();
-      renderProjectCosts();
-      renderMarketing();
-      renderMemory();
-      renderAnalysis();
+      const canRenderOwnerData = !window.CSK_PRIVATE_APPS_SCRIPT || serverRole === 'owner';
+      if (canRenderOwnerData) {
+        renderFinance();
+        renderCostings();
+        renderProjectCosts();
+        renderMarketing();
+        renderMemory();
+        renderAnalysis();
+        renderMarketingCharts(db.marketingSpend, db.finance);
+        renderWorkloadChart(db.projects);
+      }
       applyRoleUI();
-      renderMarketingCharts(db.marketingSpend, db.finance);
-      renderWorkloadChart(db.projects);
     }
 
     // ============== DASHBOARD ==============
@@ -2119,31 +2166,37 @@
       const wonLeads = db.leads.filter(l => l.status === 'won').length;
       const winRate = totalLeads ? Math.round((wonLeads / totalLeads) * 100) : 0;
 
-      const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const netProfit = totalIncome - totalExpense;
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
-
       document.getElementById('stat-total-leads').innerText = totalLeads;
       document.getElementById('stat-active-leads').innerText = activeLeads;
       document.getElementById('stat-won-leads').innerText = wonLeads;
       document.getElementById('stat-win-rate').innerText = winRate + '%';
-      document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
-      document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
-      document.getElementById('stat-margin-pct').innerText = marginPct + '%';
 
-      // Marketing summary
-      const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
-      const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const totalMktLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
-      const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : 0;
-      const roas = totalSpent > 0 ? (totalIncome / totalSpent).toFixed(1) : '—';
+      const canViewOwnerMetrics = !window.CSK_PRIVATE_APPS_SCRIPT || serverRole === 'owner';
+      if (canViewOwnerMetrics) {
+        const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
+        const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
+        const netProfit = totalIncome - totalExpense;
+        const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
+        document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
+        document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
+        document.getElementById('stat-margin-pct').innerText = marginPct + '%';
 
-      document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);
-      document.getElementById('mkt-total-budget').innerText = formatRp(totalBudget);
-      document.getElementById('mkt-spent').innerText = formatRp(totalSpent);
-      document.getElementById('mkt-total-leads').innerText = totalMktLeads;
-      document.getElementById('mkt-cpl').innerText = 'Rp ' + cpl.toLocaleString('id-ID');
+        const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
+        const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
+        const totalMktLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
+        const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : 0;
+        document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);
+        document.getElementById('mkt-total-budget').innerText = formatRp(totalBudget);
+        document.getElementById('mkt-spent').innerText = formatRp(totalSpent);
+        document.getElementById('mkt-total-leads').innerText = totalMktLeads;
+        document.getElementById('mkt-cpl').innerText = 'Rp ' + cpl.toLocaleString('id-ID');
+      } else {
+        ['stat-total-income', 'stat-net-profit', 'stat-margin-pct', 'stat-mkt-spend',
+          'mkt-total-budget', 'mkt-spent', 'mkt-total-leads', 'mkt-cpl'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = '—';
+        });
+      }
 
       // Active projects on dashboard
       const activeProj = db.projects.filter(p => p.status !== 'done').slice(0, 4);
@@ -3301,7 +3354,7 @@
       serverRole = 'unknown';
       updateRoleControls();
       applyRoleUI();
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
       const tokenEl = document.getElementById('setting-api-token');
       if (tokenEl) tokenEl.value = '';
       const tokenStatus = document.getElementById('setting-token-status');
@@ -3461,7 +3514,7 @@
         recovery.push({ at: new Date().toISOString(), area, id: String(id), localRecord, cloudRecord, selected: strategy });
         localStorage.setItem(recoveryKey, JSON.stringify(recovery.slice(-20)));
         const result = safeSync.resolveConflict(area, id, strategy, remote, db);
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         if (result.conflicts.length) {
@@ -3503,7 +3556,7 @@
       }
       if (result.status === 'verified') {
         db.settings.lastSync = result.verifiedAt;
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
         if (!isSilent) showToast('Perubahan terverifikasi di Google Sheets.');
         if (result.pending > 0) scheduleCloudSync();
       } else if (result.status === 'clean') {
@@ -3545,7 +3598,7 @@
         localStorage.setItem('csk_business_os_before_manual_pull', JSON.stringify(db));
         safeSync.replaceFromCloud(remote, db);
         db.settings.lastSync = new Date().toISOString();
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         showToast('Data cloud selesai dibaca. Salinan lokal sebelumnya disimpan di browser.');
@@ -3568,7 +3621,7 @@
         updateRoleControls();
         applyRoleUI();
         safeSync.merge(remote, db);
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         if (safeSync.countPending()) scheduleCloudSync();
@@ -3713,7 +3766,7 @@
           }));
           db = data;
           // Historical backup records stay local; never enqueue them for automatic cloud upload.
-          localStorage.setItem(DB_KEY, JSON.stringify(db));
+          localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
           localStorage.setItem('csk_business_os_conflict_recovery_v1', JSON.stringify(restored.conflictRecovery));
           if (safeSync) safeSync.restoreLocalOnly(db);
           sessionApiToken = '';
@@ -3948,7 +4001,7 @@
         const opsRoot = document.getElementById('ops-root');
         opsRoot._cskOps = window.CSKOperationsUI.mount(
           opsRoot, window.CSKOperations,
-          () => ({leads:db.leads,projects:db.projects,finance:db.finance,marketingSpend:db.marketingSpend}),
+          () => ({leads:db.leads,projects:db.projects,finance:serverRole === 'owner' ? db.finance : [],marketingSpend:serverRole === 'owner' ? db.marketingSpend : []}),
           window.CSKHPP
         );
       } else {
@@ -3984,6 +4037,7 @@
       try {
         const result = await window.CSKAppsScriptTransport.login(email.value, pin.value);
         serverRole = result.identity.role;
+        serverEmail = String(result.identity.email || '').trim().toLowerCase();
         db.role = serverRole;
         pin.value = '';
         document.getElementById('csk-auth-gate').classList.add('hidden');
@@ -4005,15 +4059,10 @@
         console.warn('CSK logout:', error && error.message ? error.message : error);
       }
       serverRole = 'unknown';
+      serverEmail = '';
       sessionApiToken = '';
       safeSync = null;
-      db.role = 'team';
-      document.getElementById('csk-auth-pin').value = '';
-      document.getElementById('csk-auth-status').textContent = 'Sesi ditutup. Login kembali untuk melanjutkan.';
-      document.getElementById('csk-auth-gate').classList.remove('hidden');
-      document.getElementById('csk-auth-gate').classList.add('flex');
-      document.getElementById('csk-auth-email').focus();
-      updateRoleControls();
+      window.location.reload();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
