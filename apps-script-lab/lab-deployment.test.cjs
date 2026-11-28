@@ -14,6 +14,9 @@ const tinyfish = read('TinyFishService.gs');
 const index = read('Index.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
+const hppUi = read('../hpp-ui.js');
+const emailUi = read('../email-marketing-ui.js');
+const operationsUi = read('../operations-ui.js');
 const LAB_SCRIPT_ID = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
 const LAB_SHEET_ID = '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y';
 const PRODUCTION_SCRIPT_ID = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
@@ -109,6 +112,25 @@ assert.match(index, /window\.location\.reload\(\)/);
 assert.match(bridge, /runner\.cskLabTinyFishRequest\(request\)/);
 assert.doesNotMatch(bridge, /runner\.withSuccessHandler/);
 
+
+
+assert.match(hppUi, /function init\(panel,engine,storage\)/);
+assert.match(hppUi, /storage=storage\|\|root\.localStorage/);
+assert.doesNotMatch(hppUi, /localStorage\.(?:getItem|setItem)\(/);
+assert.match(emailUi, /function mount\(el,readLeads,engine,storage\)/);
+assert.match(emailUi, /storage=storage\|\|root\.localStorage/);
+assert.doesNotMatch(emailUi, /localStorage\.(?:getItem|setItem)\(/);
+assert.match(operationsUi, /function mount\(el,engine,read,hppEngine,storage,role\)/);
+assert.match(operationsUi, /const isOwner=!root\.CSK_PRIVATE_APPS_SCRIPT\|\|role==='owner'/);
+assert.doesNotMatch(operationsUi, /localStorage\.(?:getItem|setItem)\(/);
+assert.match(index, /CSKHPPUI\.init\(document\.getElementById\('hpp-root'\), window\.CSKHPP, cskStorage\)/);
+assert.match(index, /CSKEmailUI\.mount\(document\.getElementById\('email-root'\), \(\) => db\.leads, window\.CSKEmailMarketing, cskStorage\)/);
+assert.match(index, /window\.CSKHPP,[\s\S]*?cskStorage,[\s\S]*?serverRole/);
+assert.match(index, /function cskResetPrivateModules\(/);
+assert.match(index, /cskResetPrivateModules\(\);[\s\S]*?serverRole = 'unknown'/);
+assert.match(index, /csk_hpp_local_quotes_v1/);
+assert.match(index, /csk_email_marketing_local_v1/);
+assert.match(index, /csk_ops_local_v1/);
 
 assert.match(index, /function cskPrivateStoragePrefix\(/);
 assert.match(index, /function cskScopedStorage\(storage\)/);
