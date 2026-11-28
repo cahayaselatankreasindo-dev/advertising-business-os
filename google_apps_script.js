@@ -1641,9 +1641,19 @@ function reconcileConsumedReservations_(ss) {
   return consumed;
 }
 
+function parseRequestPayload_(e) {
+  var raw = e && e.postData && e.postData.contents ? String(e.postData.contents) : "";
+  if (raw) {
+    try { return JSON.parse(raw); } catch (parseError) {}
+  }
+  var params = e && e.parameter ? e.parameter : {};
+  if (params && Object.keys(params).length) return params;
+  throw new Error("INVALID_REQUEST_PAYLOAD");
+}
+
 function doPost(e) {
   try {
-    var payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    var payload = parseRequestPayload_(e);
     var action = String(payload.action || "").toLowerCase();
 
     // Login adalah satu-satunya aksi yang tidak memerlukan sesi aktif.
