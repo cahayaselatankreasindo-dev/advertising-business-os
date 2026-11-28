@@ -28,6 +28,19 @@ assert.match(code, /e\.parameter\.view === "app"/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
+
+const serverFiles = [
+  'Code.gs', 'LabRequestGuard.gs', 'LabSelfTest.gs',
+  'LabSessionAuth.gs', 'LabHandlerVerification.gs', 'TinyFishService.gs'
+];
+const exposedServerFunctions = serverFiles.flatMap(file =>
+  Array.from(read(file).matchAll(/^\\s*function\\s+([A-Za-z0-9_$]+)\\s*\\(/gm), match => match[1])
+).filter(name => !name.endsWith('_')).sort();
+assert.deepEqual(
+  exposedServerFunctions,
+  ['cskLabApiRequest', 'cskLabTinyFishRequest', 'doGet', 'doPost'].sort(),
+  'only the authenticated RPCs and Apps Script web-app entry points may remain public'
+);
 assert.match(code, /function getApiTokens_\(\)/);
 assert.match(code, /function getApiToken_\(\)/);
 assert.match(code, /function setupApiTokens_\(\)/);
