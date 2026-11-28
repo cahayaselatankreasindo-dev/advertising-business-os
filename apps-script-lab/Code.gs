@@ -602,7 +602,6 @@ function cskPrivateInclude_(filename) {
 function cskLabApiRequest(payload) {
   try {
     cskLabRequireDummySheet_();
-    cskLabEnsurePrivateToken_();
     cskLabGuardRead_();
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       throw new Error("INVALID_PRIVATE_PAYLOAD");
