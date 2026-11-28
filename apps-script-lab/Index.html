@@ -1649,7 +1649,7 @@
         leads: [], clients: [], projects: [], finance: [], memory: [],
         marketingSpend: [], costings: [], projectCosts: [],
         settings: { googleSheetUrl: '', lastSync: '' },
-        role: serverRole === 'owner' ? 'owner' : 'team'
+        role: serverRole === 'team' ? 'team' : 'owner'
       };
     }
     function sanitizeDbForRole(value) {
