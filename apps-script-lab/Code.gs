@@ -490,13 +490,13 @@ function validateExpectedDelete_(ss, sheetName, id, expectedFingerprint) {
 
 // Backward-compatible server-side helper required by the isolated LAB test
 // harness; it returns only the Owner credential inside Apps Script.
-function getApiToken() {
-  return getApiTokens().owner;
+function getApiToken_() {
+  return getApiTokens_().owner;
 }
 
 // Server-side role authentication. API_TOKEN remains a temporary Owner-only
-// migration fallback; setupApiTokens() replaces it with separate role secrets.
-function getApiTokens() {
+// migration fallback; setupApiTokens_() replaces it with separate role secrets.
+function getApiTokens_() {
   var props = PropertiesService.getScriptProperties();
   return {
     owner: props.getProperty("OWNER_API_TOKEN") || props.getProperty("API_TOKEN") || "",
@@ -513,7 +513,7 @@ function generateApiToken_() {
  * Copy OWNER_API_TOKEN and TEAM_API_TOKEN from Project Settings > Script Properties.
  * Never store either value in source control or share the Owner token with Team.
  */
-function setupApiTokens() {
+function setupApiTokens_() {
   var props = PropertiesService.getScriptProperties();
   props.setProperty("OWNER_API_TOKEN", generateApiToken_());
   props.setProperty("TEAM_API_TOKEN", generateApiToken_());
@@ -523,8 +523,8 @@ function setupApiTokens() {
 }
 
 // Legacy menu entry now rotates both credentials; update old setup instructions.
-function setupApiToken() {
-  return setupApiTokens();
+function setupApiToken_() {
+  return setupApiTokens_();
 }
 
 function secureTokenEquals_(provided, expected) {
@@ -537,7 +537,7 @@ function secureTokenEquals_(provided, expected) {
 }
 
 function getRequestRole(payload) {
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   // Bearer credentials are accepted only from authenticated POST JSON bodies.
   // Never fall back to query parameters or a second positional token argument.
   var provided = payload && typeof payload === "object" ? (payload.token || "") : "";
@@ -622,7 +622,7 @@ function cskLabApiRequest(payload) {
     // The role is derived only from the server-side session. Never trust a
     // browser-supplied role or bearer token when selecting internal credentials.
     var identity = cskLabRequireSession_(payload.sessionId);
-    var tokens = getApiTokens();
+    var tokens = getApiTokens_();
     var internalToken = identity.role === "owner" ? tokens.owner : tokens.team;
     if (!internalToken || internalToken.length < 20) throw new Error("ROLE_CREDENTIAL_NOT_CONFIGURED");
 
