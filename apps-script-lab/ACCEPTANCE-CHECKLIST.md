@@ -13,6 +13,8 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] If the Owner explicitly chooses to provision them, run `cskLabEnsurePrivateToken_` manually from the Apps Script editor in the LAB project only, after reviewing the existing token properties. It may migrate legacy `API_TOKEN` and generate missing LAB-only Owner/Team API tokens. Never run it in production.
 - [ ] Do not run `setupApiTokens_` during routine acceptance; it intentionally rotates both API tokens and deletes the legacy `API_TOKEN` property.
 - [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
+- [ ] Run cskLabCheckReadiness_() from the Apps Script editor; confirm the dummy-sheet guard, Owner/Team PIN properties, and Owner/Team API token readiness. The report exposes status booleans only, not secret values.
+- [ ] Inspect installable triggers. Confirm no automatic project-conversion or email-outreach triggers are active. If legacy handlers exist, run removeLegacyOutreachTriggers_() in the LAB editor only, then verify they are gone.
 - [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test.
 
 ## 2. Source and deployment gate
