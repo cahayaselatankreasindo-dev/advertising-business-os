@@ -60,7 +60,7 @@ var FIELD_MAP = {
 var RATING_REVIEW_SEP = " | ";
 
 // Pecah "N | teks" -> {rating, review}. Tahan: kosong, tanpa separator, rating non-angka.
-function splitRatingReview(cell) {
+function splitRatingReview_(cell) {
   var s = String(cell == null ? "" : cell);
   var i = s.indexOf(RATING_REVIEW_SEP);
   if (i === -1) {
@@ -71,7 +71,7 @@ function splitRatingReview(cell) {
   return { rating: isNaN(num) ? 0 : num, review: s.slice(i + RATING_REVIEW_SEP.length).trim() };
 }
 
-function joinRatingReview(rating, review) {
+function joinRatingReview_(rating, review) {
   var n = Number(rating) || 0;
   var t = String(review == null ? "" : review).trim();
   return n + RATING_REVIEW_SEP + t;
@@ -80,7 +80,7 @@ function joinRatingReview(rating, review) {
 // Sheet row (array, urutan header Sheet) -> objek field HTML.
 // Header-aware: memetakan berdasarkan NAMA kolom (tahan beda huruf besar/kecil
 // dan tahan kolom yang urutannya bergeser).
-function rowToRecord(sheetName, row, headerRow) {
+function rowToRecord_(sheetName, row, headerRow) {
   var map = FIELD_MAP[sheetName];
   var rec = {};
   if (!map) return rec;
@@ -90,7 +90,7 @@ function rowToRecord(sheetName, row, headerRow) {
     if (sheetName === "Clients") {
       rec.id = row[0]; rec.name = row[1]; rec.phone = row[2];
       rec.projectsCount = row[3]; rec.totalSpend = row[4]; rec.notes = row[5];
-      var rr = splitRatingReview(row[6]);
+      var rr = splitRatingReview_(row[6]);
       rec.rating = rr.rating; rec.review = rr.review;
       return rec;
     }
@@ -115,7 +115,7 @@ function rowToRecord(sheetName, row, headerRow) {
   // Clients: rating+review digabung di kolom Rating_Review
   if (sheetName === "Clients") {
     var raw = rec.rating; // sementara berisi isi kolom Rating_Review
-    var rr2 = splitRatingReview(raw);
+    var rr2 = splitRatingReview_(raw);
     rec.rating = rr2.rating;
     rec.review = rr2.review;
   }
@@ -123,13 +123,13 @@ function rowToRecord(sheetName, row, headerRow) {
 }
 
 // Objek field HTML -> array urutan header Sheet (siap setValues/appendRow).
-function recordToRow(sheetName, obj) {
+function recordToRow_(sheetName, obj) {
   var map = FIELD_MAP[sheetName];
   if (!map) return [];
   obj = obj || {};
   if (sheetName === "Clients") {
     return [obj.id, obj.name, obj.phone, obj.projectsCount, obj.totalSpend, obj.notes,
-      joinRatingReview(obj.rating, obj.review)];
+      joinRatingReview_(obj.rating, obj.review)];
   }
   return map.fields.map(function (f) {
     var v = obj[f];
@@ -139,7 +139,7 @@ function recordToRow(sheetName, obj) {
 
 // ============== BANTUAN SETUP & HELPER ==============
 
-function setupSheet() {
+function setupSheet_() {
   // This setup helper is intentionally locked to the verified dummy LAB spreadsheet.
   cskLabRequireDummySheet_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -153,21 +153,21 @@ function setupSheet() {
     { name: "Memory",         headers: ["ID", "Tanggal", "Kategori", "Judul", "Isi"] }
   ];
 
-  legacySheets.forEach(s => ensureSheet(ss, s.name, s.headers));
+  legacySheets.forEach(s => ensureSheet_(ss, s.name, s.headers));
 
   // Tambah kolom SOP_Checklist ke tab Projects (jika belum ada)
-  ensureColumn(ss, "Projects", "SOP_Checklist");
+  ensureColumn_(ss, "Projects", "SOP_Checklist");
 
   // Tambah kolom Rating_Review ke tab Clients (jika belum ada)
-  ensureColumn(ss, "Clients", "Rating_Review");
+  ensureColumn_(ss, "Clients", "Rating_Review");
 
   // Tab baru: Marketing_Spend (Pilar Pemasaran)
   const marketingHeaders = ["ID", "Tanggal", "Platform", "Kampanye", "Budget", "Terpakai", "LeadsDihasilkan", "Catatan"];
-  ensureSheet(ss, "Marketing_Spend", marketingHeaders);
+  ensureSheet_(ss, "Marketing_Spend", marketingHeaders);
 
   // Normalisasi header, deduplikasi, dan migrasi kolom kontrak dalam satu pass.
   Object.keys(FIELD_MAP).forEach(function (name) {
-    ensureAllHeaders(ss, name);
+    ensureAllHeaders_(ss, name);
   });
 
   // Hapus sheet kosong bawaan Google (Sheet1 / Sheet 1) bila masih ada
@@ -177,7 +177,7 @@ function setupSheet() {
   }
 }
 
-function ensureSheet(ss, sheetName, headers) {
+function ensureSheet_(ss, sheetName, headers) {
   let sheet = ss.getSheetByName(sheetName);
   if (!sheet) sheet = ss.insertSheet(sheetName);
   if (sheet.getLastRow() === 0) {
@@ -192,7 +192,7 @@ function ensureSheet(ss, sheetName, headers) {
 }
 
 // Tambahkan satu kolom di akhir sheet jika belum ada
-function ensureColumn(ss, sheetName, columnName) {
+function ensureColumn_(ss, sheetName, columnName) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() === 0) return;
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -211,7 +211,7 @@ function ensureColumn(ss, sheetName, columnName) {
  * Pencocokan TIDAK case-sensitive (TANGGAL == Tanggal == tanggal).
  * Aman untuk sheet yang sudah berisi data (migrasi skema).
  */
-function ensureAllHeaders(ss, sheetName) {
+function ensureAllHeaders_(ss, sheetName) {
   var map = FIELD_MAP[sheetName];
   if (!map) return [];
   var sheet = ss.getSheetByName(sheetName);
@@ -275,7 +275,7 @@ function ensureAllHeaders(ss, sheetName) {
 // Menyimpan kemunculan PERTAMA saja; kolom duplikat dihapus.
 // Sekaligus merapikan urutan jadi persis FIELD_MAP.headers (jika tab kontrak).
 // Aman: data kolom yang dipertahankan ikut dipindah, isi tidak hilang.
-function dedupeHeaders(ss, sheetName) {
+function dedupeHeaders_(ss, sheetName) {
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() === 0) return 0;
 
@@ -313,7 +313,7 @@ function dedupeHeaders(ss, sheetName) {
   return removed;
 }
 
-function findRowById(sheet, id) {
+function findRowById_(sheet, id) {
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) return -1;
   const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
@@ -323,7 +323,7 @@ function findRowById(sheet, id) {
   return -1;
 }
 
-function readSheetData(ss, sheetName) {
+function readSheetData_(ss, sheetName) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return [];
   const values = sheet.getDataRange().getValues();
@@ -331,7 +331,7 @@ function readSheetData(ss, sheetName) {
   const rows = values.slice(1);
   // Tab kontrak: pakai FIELD_MAP agar key persis field HTML (Tahap 3).
   // Header-aware: kolom dipetakan berdasarkan NAMA, bukan posisi.
-  if (FIELD_MAP[sheetName]) return rows.map(r => rowToRecord(sheetName, r, headerRow));
+  if (FIELD_MAP[sheetName]) return rows.map(r => rowToRecord_(sheetName, r, headerRow));
   const headers = values[0];
   return rows.map(r => {
     const obj = {};
@@ -345,8 +345,8 @@ function readSheetData(ss, sheetName) {
 // This is a compatibility guard, NOT user authentication or concurrency control.
 var CSK_API_PROTOCOL_VERSION = 2;
 
-function protocolMismatchResponse() {
-  return jsonResponse({
+function protocolMismatchResponse_() {
+  return jsonResponse_({
     status: "error",
     code: "CLIENT_PROTOCOL_MISMATCH",
     protocolVersion: CSK_API_PROTOCOL_VERSION,
@@ -368,7 +368,7 @@ function stableRecordFingerprint_(record) {
 }
 
 function findRecordById_(ss, sheetName, id) {
-  var rows = readSheetData(ss, sheetName);
+  var rows = readSheetData_(ss, sheetName);
   var target = String(id);
   for (var i = 0; i < rows.length; i++) {
     if (String(rows[i].id) === target) return rows[i];
@@ -413,7 +413,7 @@ function validateExpectedRecords_(ss, payload) {
     // This avoids a full Sheets read for every item in a large sync batch.
     if (!currentBySheet[sheetName]) {
       currentBySheet[sheetName] = Object.create(null);
-      readSheetData(ss, sheetName).forEach(function (record) {
+      readSheetData_(ss, sheetName).forEach(function (record) {
         if (record && record.id !== undefined && record.id !== null) {
           currentBySheet[sheetName][String(record.id)] = record;
         }
@@ -536,7 +536,7 @@ function secureTokenEquals_(provided, expected) {
   return diff === 0;
 }
 
-function getRequestRole(payload) {
+function getRequestRole_(payload) {
   var tokens = getApiTokens_();
   // Bearer credentials are accepted only from authenticated POST JSON bodies.
   // Never fall back to query parameters or a second positional token argument.
@@ -546,8 +546,8 @@ function getRequestRole(payload) {
   return "";
 }
 
-function isAuthorized(payload) {
-  return getRequestRole(payload) !== "";
+function isAuthorized_(payload) {
+  return getRequestRole_(payload) !== "";
 }
 
 function isSheetAllowedForRole_(role, sheetName) {
@@ -557,12 +557,12 @@ function isSheetAllowedForRole_(role, sheetName) {
   return allowed.indexOf(sheetName) !== -1;
 }
 
-function unauthorizedResponse() {
-  return jsonResponse({ status: "error", code: "UNAUTHORIZED", protocolVersion: CSK_API_PROTOCOL_VERSION, message: "Tidak diizinkan: token akses tidak valid atau belum dikonfigurasi." });
+function unauthorizedResponse_() {
+  return jsonResponse_({ status: "error", code: "UNAUTHORIZED", protocolVersion: CSK_API_PROTOCOL_VERSION, message: "Tidak diizinkan: token akses tidak valid atau belum dikonfigurasi." });
 }
 
-function forbiddenResponse(message) {
-  return jsonResponse({ status: "error", code: "FORBIDDEN", protocolVersion: CSK_API_PROTOCOL_VERSION, message: message || "Role ini tidak memiliki izin untuk operasi tersebut." });
+function forbiddenResponse_(message) {
+  return jsonResponse_({ status: "error", code: "FORBIDDEN", protocolVersion: CSK_API_PROTOCOL_VERSION, message: message || "Role ini tidak memiliki izin untuk operasi tersebut." });
 }
 
 // ============== GET — DISABLED (AUTHENTICATED READS USE POST) ==============
@@ -580,10 +580,10 @@ function doGet(e) {
       template.apiUrl = apiUrl;
       return template.evaluate().setTitle("CSK Business OS — Private LAB");
     }
-    return jsonResponse({ status: "error", code: "POST_REQUIRED", protocolVersion: CSK_API_PROTOCOL_VERSION,
+    return jsonResponse_({ status: "error", code: "POST_REQUIRED", protocolVersion: CSK_API_PROTOCOL_VERSION,
       message: "GET tidak menyediakan data. Buka UI privat dengan view=app; API data tetap melalui bridge POST." });
   } catch (err) {
-    return jsonResponse({ status: "error", code: "LAB_GUARD_ERROR", protocolVersion: CSK_API_PROTOCOL_VERSION, message: err.toString() });
+    return jsonResponse_({ status: "error", code: "LAB_GUARD_ERROR", protocolVersion: CSK_API_PROTOCOL_VERSION, message: err.toString() });
   }
 }
 
@@ -663,10 +663,10 @@ function doPost(e) {
     // LAB-only: validate synthetic IDs, allowed actions, payload fields and expected versions.
     cskLabGuardPost_(payload);
     // Authenticate before disclosing protocol details or processing a write.
-    var role = getRequestRole(payload);
-    if (!role) return unauthorizedResponse();
+    var role = getRequestRole_(payload);
+    if (!role) return unauthorizedResponse_();
     // Reject legacy/stale write contracts before any sheet mutation.
-    if (Number(payload.protocolVersion) !== CSK_API_PROTOCOL_VERSION) return protocolMismatchResponse();
+    if (Number(payload.protocolVersion) !== CSK_API_PROTOCOL_VERSION) return protocolMismatchResponse_();
 
     // Serialize the read-check-write section across all clients of this script.
     apiLock = LockService.getScriptLock();
@@ -681,15 +681,15 @@ function doPost(e) {
       case "read": {
         var allowedReadKeys = ["action", "token", "protocolVersion"];
         var unknownReadKeys = Object.keys(payload).filter(function (key) { return allowedReadKeys.indexOf(key) === -1; });
-        if (unknownReadKeys.length) return jsonResponse({ status: "error", code: "INVALID_PAYLOAD",
+        if (unknownReadKeys.length) return jsonResponse_({ status: "error", code: "INVALID_PAYLOAD",
           protocolVersion: CSK_API_PROTOCOL_VERSION, message: "Field pembacaan tidak dikenal: " + unknownReadKeys.join(", ") });
         const result = {
-          leads: readSheetData(ss, "Leads"), clients: readSheetData(ss, "Clients"), projects: readSheetData(ss, "Projects"),
-          finance: role === "owner" ? readSheetData(ss, "Finance") : [], memory: role === "owner" ? readSheetData(ss, "Memory") : [],
-          marketingSpend: role === "owner" ? readSheetData(ss, "Marketing_Spend") : [], costings: role === "owner" ? readSheetData(ss, "Costings") : [],
-          projectCosts: role === "owner" ? readSheetData(ss, "Project_Costs") : [], lastSynced: new Date().toISOString(), role: role
+          leads: readSheetData_(ss, "Leads"), clients: readSheetData_(ss, "Clients"), projects: readSheetData_(ss, "Projects"),
+          finance: role === "owner" ? readSheetData_(ss, "Finance") : [], memory: role === "owner" ? readSheetData_(ss, "Memory") : [],
+          marketingSpend: role === "owner" ? readSheetData_(ss, "Marketing_Spend") : [], costings: role === "owner" ? readSheetData_(ss, "Costings") : [],
+          projectCosts: role === "owner" ? readSheetData_(ss, "Project_Costs") : [], lastSynced: new Date().toISOString(), role: role
         };
-        return jsonResponse({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION, data: result });
+        return jsonResponse_({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION, data: result });
       }
 
       // --- sync_all (MERGE / UPSERT — tidak pernah menghapus data lama) ---
@@ -702,7 +702,7 @@ function doPost(e) {
         var unknownSyncKeys = Object.keys(payload).filter(function (key) {
           return allowedSyncKeys.indexOf(key) === -1;
         });
-        if (unknownSyncKeys.length) return jsonResponse({
+        if (unknownSyncKeys.length) return jsonResponse_({
           status: "error", code: "INVALID_PAYLOAD", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Field sinkronisasi tidak dikenal: " + unknownSyncKeys.join(", ")
         });
@@ -715,26 +715,26 @@ function doPost(e) {
           }
         });
         var expectedCheck = validateExpectedRecords_(ss, payload);
-        if (!expectedCheck.ok) return jsonResponse({
+        if (!expectedCheck.ok) return jsonResponse_({
           status: "error", code: expectedCheck.code, protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: expectedCheck.message, conflicts: expectedCheck.conflicts || []
         });
         var mergeSummary = {};
-        if (payload.leads)          mergeSummary.Leads           = mergeSheet(ss, "Leads",           payload.leads);
-        if (payload.clients)        mergeSummary.Clients         = mergeSheet(ss, "Clients",         payload.clients);
-        if (payload.projects)       mergeSummary.Projects        = mergeSheet(ss, "Projects",        payload.projects);
-        if (payload.finance)        mergeSummary.Finance         = mergeSheet(ss, "Finance",         payload.finance);
-        if (payload.memory)         mergeSummary.Memory          = mergeSheet(ss, "Memory",          payload.memory);
-        if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
-        if (payload.costings)       mergeSummary.Costings        = mergeSheet(ss, "Costings",        payload.costings);
-        if (payload.projectCosts)   mergeSummary.Project_Costs   = mergeSheet(ss, "Project_Costs",   payload.projectCosts);
+        if (payload.leads)          mergeSummary.Leads           = mergeSheet_(ss, "Leads",           payload.leads);
+        if (payload.clients)        mergeSummary.Clients         = mergeSheet_(ss, "Clients",         payload.clients);
+        if (payload.projects)       mergeSummary.Projects        = mergeSheet_(ss, "Projects",        payload.projects);
+        if (payload.finance)        mergeSummary.Finance         = mergeSheet_(ss, "Finance",         payload.finance);
+        if (payload.memory)         mergeSummary.Memory          = mergeSheet_(ss, "Memory",          payload.memory);
+        if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
+        if (payload.costings)       mergeSummary.Costings        = mergeSheet_(ss, "Costings",        payload.costings);
+        if (payload.projectCosts)   mergeSummary.Project_Costs   = mergeSheet_(ss, "Project_Costs",   payload.projectCosts);
         // Only an Owner write that actually contains a won lead may trigger
         // the explicitly opt-in project automation. Team edits and unrelated
         // module syncs must never activate Owner-side automation.
         var hasWonLeadInPayload = role === "owner" && Array.isArray(payload.leads) &&
-          payload.leads.some(function (lead) { return isDealMenang(lead && lead.status); });
-        if (hasWonLeadInPayload) autoTriggerPillars(ss);
-        return jsonResponse({ status: "success", message: "Data di-merge (tidak ada yang dihapus)", summary: mergeSummary });
+          payload.leads.some(function (lead) { return isDealMenang_(lead && lead.status); });
+        if (hasWonLeadInPayload) autoTriggerPillars_(ss);
+        return jsonResponse_({ status: "success", message: "Data di-merge (tidak ada yang dihapus)", summary: mergeSummary });
       }
 
       // --- delete: hapus 1 baris berdasarkan ID (dipakai tombol hapus di app) ---
@@ -743,36 +743,36 @@ function doPost(e) {
         var unknownDeleteKeys = Object.keys(payload).filter(function (key) {
           return allowedDeleteKeys.indexOf(key) === -1;
         });
-        if (unknownDeleteKeys.length) return jsonResponse({
+        if (unknownDeleteKeys.length) return jsonResponse_({
           status: "error", code: "INVALID_PAYLOAD", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Field penghapusan tidak dikenal: " + unknownDeleteKeys.join(", ")
         });
         const sheetName = payload.sheet || "Leads";
         const delId = payload.id;
-        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh menghapus data " + sheetName + ".");
+        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse_("Role " + role + " tidak boleh menghapus data " + sheetName + ".");
         if (!delId) throw new Error("Parameter id diperlukan untuk aksi delete.");
-        if (!FIELD_MAP[sheetName]) return jsonResponse({
+        if (!FIELD_MAP[sheetName]) return jsonResponse_({
           status: "error", code: "INVALID_SHEET", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Penghapusan hanya diizinkan untuk tab Business OS yang terdaftar."
         });
         const sheet = ss.getSheetByName(sheetName);
         if (!sheet) throw new Error("Tab '" + sheetName + "' tidak ditemukan.");
-        const rowNum = findRowById(sheet, delId);
+        const rowNum = findRowById_(sheet, delId);
         // Idempotent delete: if another device already removed this record, no write is needed.
         if (rowNum === -1) {
-          return jsonResponse({
+          return jsonResponse_({
             status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
             message: "Baris " + delId + " tidak ada (sudah terhapus)."
           });
         }
         // For an existing row, require the exact baseline fingerprint before deleting.
         var deleteCheck = validateExpectedDelete_(ss, sheetName, delId, payload.expectedFingerprint);
-        if (!deleteCheck.ok) return jsonResponse({
+        if (!deleteCheck.ok) return jsonResponse_({
           status: "error", code: deleteCheck.code, protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: deleteCheck.message, conflicts: deleteCheck.conflicts || []
         });
         sheet.deleteRow(rowNum);
-        return jsonResponse({
+        return jsonResponse_({
           status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Baris " + delId + " dihapus dari " + sheetName
         });
@@ -784,7 +784,7 @@ function doPost(e) {
         var unknownInsertKeys = Object.keys(payload).filter(function (key) {
           return allowedInsertKeys.indexOf(key) === -1;
         });
-        if (unknownInsertKeys.length) return jsonResponse({
+        if (unknownInsertKeys.length) return jsonResponse_({
           status: "error", code: "INVALID_PAYLOAD", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Field insert tidak dikenal: " + unknownInsertKeys.join(", ")
         });
@@ -793,23 +793,23 @@ function doPost(e) {
         if (!sheetName || !data.id) {
           throw new Error("Parameter sheet dan data.id diperlukan untuk aksi insert.");
         }
-        if (!FIELD_MAP[sheetName]) return jsonResponse({
+        if (!FIELD_MAP[sheetName]) return jsonResponse_({
           status: "error", code: "INVALID_SHEET", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Insert hanya diizinkan untuk tab Business OS yang terdaftar."
         });
-        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh menambahkan data " + sheetName + ".");
-        if (payload.expectedAbsent !== true) return jsonResponse({
+        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse_("Role " + role + " tidak boleh menambahkan data " + sheetName + ".");
+        if (payload.expectedAbsent !== true) return jsonResponse_({
           status: "error", code: "EXPECTED_VERSION_REQUIRED", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Insert ditolak: expectedAbsent:true wajib dikirim."
         });
-        if (findRecordById_(ss, sheetName, data.id)) return jsonResponse({
+        if (findRecordById_(ss, sheetName, data.id)) return jsonResponse_({
           status: "error", code: "SYNC_CONFLICT", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "ID sudah ada. Tidak ada baris yang ditambahkan.",
           conflicts: [sheetName + "/" + String(data.id)]
         });
-        ensureSheet(ss, sheetName, FIELD_MAP[sheetName].headers);
-        insertRecord(ss, sheetName, data);
-        return jsonResponse({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
+        ensureSheet_(ss, sheetName, FIELD_MAP[sheetName].headers);
+        insertRecord_(ss, sheetName, data);
+        return jsonResponse_({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Baris berhasil disisipkan di " + sheetName, id: data.id });
       }
 
@@ -818,37 +818,37 @@ function doPost(e) {
         var unknownUpdateKeys = Object.keys(payload).filter(function (key) {
           return allowedUpdateKeys.indexOf(key) === -1;
         });
-        if (unknownUpdateKeys.length) return jsonResponse({
+        if (unknownUpdateKeys.length) return jsonResponse_({
           status: "error", code: "INVALID_PAYLOAD", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Field update_status tidak dikenal: " + unknownUpdateKeys.join(", ")
         });
         const sheetName = payload.sheet || "Leads";
         const id = payload.id;
         const status = payload.status;
-        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh mengubah data " + sheetName + ".");
-        if (["Leads", "Projects"].indexOf(sheetName) === -1) return jsonResponse({
+        if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse_("Role " + role + " tidak boleh mengubah data " + sheetName + ".");
+        if (["Leads", "Projects"].indexOf(sheetName) === -1) return jsonResponse_({
           status: "error", code: "INVALID_SHEET", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "update_status hanya diizinkan untuk Leads dan Projects."
         });
         if (!id || !status) throw new Error("Parameter id dan status diperlukan.");
         var updateCheck = validateExpectedUpdate_(ss, sheetName, id, payload.expectedFingerprint);
-        if (!updateCheck.ok) return jsonResponse({
+        if (!updateCheck.ok) return jsonResponse_({
           status: "error", code: updateCheck.code, protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: updateCheck.message, conflicts: updateCheck.conflicts || []
         });
         const sheet = ss.getSheetByName(sheetName);
         if (!sheet) throw new Error("Tab '" + sheetName + "' tidak ditemukan.");
-        const rowNum = findRowById(sheet, id);
+        const rowNum = findRowById_(sheet, id);
         if (rowNum === -1) throw new Error("Baris dengan ID " + id + " tidak ditemukan di " + sheetName);
         const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
         let statusCol = headers.findIndex(h => String(h).toLowerCase() === "status");
         if (statusCol === -1) statusCol = 6;
         sheet.getRange(rowNum, statusCol + 1).setValue(status);
         // Only an Owner can trigger project automation; Team status changes remain data-only.
-        if (role === "owner" && sheetName === "Leads" && isDealMenang(status)) {
-          autoTriggerPillars(ss, id);
+        if (role === "owner" && sheetName === "Leads" && isDealMenang_(status)) {
+          autoTriggerPillars_(ss, id);
         }
-        return jsonResponse({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
+        return jsonResponse_({ status: "success", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Status diperbarui di " + sheetName, row: rowNum });
       }
 
@@ -863,10 +863,10 @@ function doPost(e) {
         throw new Error("Aksi tidak dikenal: " + action + ". Gunakan: sync_all, insert, update_status, send_cold_email.");
     }
 
-    return jsonResponse({ status: "success", message: "Data tersinkronisasi ke Google Sheets" });
+    return jsonResponse_({ status: "success", message: "Data tersinkronisasi ke Google Sheets" });
 
   } catch (err) {
-    return jsonResponse({ status: "error", protocolVersion: CSK_API_PROTOCOL_VERSION, message: err.toString() });
+    return jsonResponse_({ status: "error", protocolVersion: CSK_API_PROTOCOL_VERSION, message: err.toString() });
   } finally {
     if (lockAcquired && apiLock) apiLock.releaseLock();
   }
@@ -879,19 +879,19 @@ function doPost(e) {
  * Script Properties: AUTO_PROJECT_FROM_WON=true. Never create Finance income.
  * A signed deal is not proof of payment (DP).
  */
-function autoTriggerPillars(ss, forceLeadId) {
+function autoTriggerPillars_(ss, forceLeadId) {
   if (PropertiesService.getScriptProperties().getProperty("AUTO_PROJECT_FROM_WON") !== "true") {
     return { financeCreated: 0, projectCreated: 0, disabled: true };
   }
   const leadsSheet = ss.getSheetByName("Leads");
   if (!leadsSheet || leadsSheet.getLastRow() <= 1) return { financeCreated: 0, projectCreated: 0 };
-  const leads = readSheetData(ss, "Leads");
+  const leads = readSheetData_(ss, "Leads");
   let projectCreated = 0;
   leads.forEach(lead => {
-    if (!isDealMenang(lead.status)) return;
+    if (!isDealMenang_(lead.status)) return;
     if (forceLeadId && String(lead.id).trim() !== String(forceLeadId).trim()) return;
     const refToken = "[LEAD-" + lead.id + "]";
-    if (hasTokenInSheet(ss, "Projects", refToken)) return;
+    if (hasTokenInSheet_(ss, "Projects", refToken)) return;
     const projectRow = {
       id: "AUTO-PRJ-" + Date.now() + "-" + String(lead.id),
       title: "Proyek " + (lead.name || ""),
@@ -902,13 +902,13 @@ function autoTriggerPillars(ss, forceLeadId) {
       notes: "Antrean otomatis dari Lead " + refToken,
       sopChecklist: "Brief:0;Produksi:0;Review:0;Revisi:0;Delivery:0"
     };
-    insertRecord(ss, "Projects", projectRow, ["id","title","client","value","status","deadline","notes","sopChecklist"]);
+    insertRecord_(ss, "Projects", projectRow, ["id","title","client","value","status","deadline","notes","sopChecklist"]);
     projectCreated++;
   });
   return { financeCreated: 0, projectCreated: projectCreated };
 }
 
-function hasTokenInSheet(ss, sheetName, token) {
+function hasTokenInSheet_(ss, sheetName, token) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return false;
   const values = sheet.getDataRange().getValues();
@@ -919,19 +919,19 @@ function hasTokenInSheet(ss, sheetName, token) {
   return false;
 }
 
-function isDealMenang(status) {
+function isDealMenang_(status) {
   const s = String(status || "").toLowerCase().replace(/[\s_-]/g, "");
   return s === "won" || s === "dealmenang" || s === "dealwin";
 }
 
-function insertRecord(ss, sheetName, recordObj, keyOrder) {
-  // Tab kontrak: tulis persis urutan header Sheet via recordToRow (Tahap 3).
+function insertRecord_(ss, sheetName, recordObj, keyOrder) {
+  // Tab kontrak: tulis persis urutan header Sheet via recordToRow_(Tahap 3).
   if (FIELD_MAP[sheetName]) {
-    ensureSheet(ss, sheetName, FIELD_MAP[sheetName].headers);
-    ss.getSheetByName(sheetName).appendRow(recordToRow(sheetName, recordObj));
+    ensureSheet_(ss, sheetName, FIELD_MAP[sheetName].headers);
+    ss.getSheetByName(sheetName).appendRow(recordToRow_(sheetName, recordObj));
     return;
   }
-  const sheet = ensureSheet(ss, sheetName, []);
+  const sheet = ensureSheet_(ss, sheetName, []);
   const headers = sheet.getLastRow() >= 1
     ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
     : keyOrder || Object.keys(recordObj);
@@ -942,7 +942,7 @@ function insertRecord(ss, sheetName, recordObj, keyOrder) {
   sheet.appendRow(row);
 }
 
-function overwriteSheet(ss, sheetName, items, keys) {
+function overwriteSheet_(ss, sheetName, items, keys) {
   // Tab kontrak: header dipaksa sesuai FIELD_MAP agar kolom tak pernah bergeser.
   let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
@@ -958,9 +958,9 @@ function overwriteSheet(ss, sheetName, items, keys) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clearContent();
   }
   if (items && items.length > 0) {
-    // Tab kontrak selalu ditulis via recordToRow (termasuk gabungan Rating_Review).
+    // Tab kontrak selalu ditulis via recordToRow_(termasuk gabungan Rating_Review).
     const rows = FIELD_MAP[sheetName]
-      ? items.map(item => recordToRow(sheetName, item))
+      ? items.map(item => recordToRow_(sheetName, item))
       : items.map(item => keys.map(k => item[k] !== undefined ? item[k] : ""));
     sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   }
@@ -972,10 +972,10 @@ function overwriteSheet(ss, sheetName, items, keys) {
  * Akan membuat trigger onEdit (langsung saat sel diedit) dan time-driven (setiap jam).
  * Trigger ini membuat autoTriggerPillars berjalan otomatis tanpa perlu menunggu sync_all.
  */
-function installAutoTrigger() {
+function installAutoTrigger_() {
   throw new Error("LAB ONLY: automatic triggers are disabled. Do not install triggers in the isolated test project.");
 }
-function handleAutoTrigger(e) {
+function handleAutoTrigger_(e) {
   // Jika triggered via edit, hanya proses jika sheet aktif adalah Leads dan kolom yang diedit adalah Status
   if (e && e.range && e.source) {
     const sheetName = e.range.getSheet().getName();
@@ -983,7 +983,7 @@ function handleAutoTrigger(e) {
     // Kolom Status di tab Leads adalah kolom G (index 7)
     if (sheetName === "Leads" && colNum !== 7) return;
   }
-  autoTriggerPillars(SpreadsheetApp.getActiveSpreadsheet());
+  autoTriggerPillars_(SpreadsheetApp.getActiveSpreadsheet());
 }
 
 // ============== OTOMASI CRON JAM 9 PAGI: COLD OUTREACH ==============
@@ -993,7 +993,7 @@ function handleAutoTrigger(e) {
  * Mengambil antrean leads dengan status 'new' yang memiliki email atau catatan email,
  * lalu mengirim cold email resmi (maks 15 per hari agar bertahap dan aman).
  */
-function cronDailyOutreach() {
+function cronDailyOutreach_() {
   // Legacy triggers, if present in an already-deployed project, are inert
   // ONLY AFTER the deployed version is updated and reviewed by its owner.
   Logger.log("Cold outreach automation disabled in CSK Business OS draft.");
@@ -1003,7 +1003,7 @@ function cronDailyOutreach() {
 /**
  * Jalankan fungsi ini sekali dari Apps Script untuk memasang otomatis trigger jam 9 pagi.
  */
-function installDailyOutreachTrigger() {
+function installDailyOutreachTrigger_() {
   // No automatic email trigger is installed by this draft.
   Logger.log("Daily email outreach trigger installation is disabled.");
   return {disabled:true, installed:0};
@@ -1012,10 +1012,11 @@ function installDailyOutreachTrigger() {
 /** Owner-only manual maintenance for an already-deployed LAB project.
  * Never call in production without reviewing the existing triggers first.
  */
-function removeLegacyOutreachTriggers() {
+function removeLegacyOutreachTriggers_() {
   var removed = 0;
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
-    if (trigger.getHandlerFunction() === "cronDailyOutreach") {
+    var handler = trigger.getHandlerFunction();
+    if (handler === "cronDailyOutreach" || handler === "cronDailyOutreach_") {
       ScriptApp.deleteTrigger(trigger);
       removed++;
     }
@@ -1035,7 +1036,7 @@ function removeLegacyOutreachTriggers() {
  *
  * Mengembalikan ringkasan { inserted, updated, skipped, total }.
  */
-function mergeSheet(ss, sheetName, items) {
+function mergeSheet_(ss, sheetName, items) {
   var map = FIELD_MAP[sheetName];
   var sheet = ss.getSheetByName(sheetName);
 
@@ -1055,7 +1056,7 @@ function mergeSheet(ss, sheetName, items) {
 
   // Normalize headers once and reuse the returned header row for mapping.
   var headerRow = map
-    ? ensureAllHeaders(ss, sheetName)
+    ? ensureAllHeaders_(ss, sheetName)
     : sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
         .map(function (h) { return String(h).trim(); });
   var lastRow = sheet.getLastRow();
@@ -1078,14 +1079,14 @@ function mergeSheet(ss, sheetName, items) {
     });
   }
 
-  function buildRow(item) {
+  function buildRow_(item) {
     if (!map) {
       return headerRow.map(function (h) {
         return item[String(h).trim().toLowerCase()] === undefined
           ? "" : item[String(h).trim().toLowerCase()];
       });
     }
-    var contractRow = recordToRow(sheetName, item);
+    var contractRow = recordToRow_(sheetName, item);
     return headerRow.map(function (h) {
       var pos = contractPos[String(h).trim().toLowerCase()];
       return pos === undefined ? "" : contractRow[pos];
@@ -1105,7 +1106,7 @@ function mergeSheet(ss, sheetName, items) {
     }
     seenPayloadIds[id] = true;
 
-    var newRow = buildRow(item);
+    var newRow = buildRow_(item);
     if (Object.prototype.hasOwnProperty.call(idToRow, id)) {
       var rowIdx = idToRow[id] - 2;
       var oldRow = dataRange[rowIdx] || [];
@@ -1148,7 +1149,7 @@ function mergeSheet(ss, sheetName, items) {
   return result;
 }
 
-function jsonResponse(obj) {
+function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
