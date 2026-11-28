@@ -73,7 +73,7 @@ assert.equal(result.code, 'FORBIDDEN');
 
 result = invoke('status', { sessionId: '' });
 assert.equal(result.status, 'error');
-assert.equal(result.code, 'TINYFISH_REQUEST_FAILED');
+assert.equal(result.code, 'SESSION_EXPIRED');
 
 result = invoke('configure', { apiKey: 'TEST_ONLY_TINYFISH_KEY_0123456789abcdef' });
 assert.equal(result.status, 'success');
