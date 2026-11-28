@@ -38,7 +38,7 @@ function cskLabRequireDummySheet_() {
     }
   });
   // Sync_all calls autoTriggerPillars; refuse to run if ANY won leads exist.
-  var leads = typeof readSheetData === "function"
+  var leads = typeof readSheetData_ === "function"
     ? readSheetData_(ss, "Leads") : [];
   if (leads.some(function (l) {
     var status = String(l.status || "").toLowerCase().replace(/[\s_-]/g, "");
@@ -54,8 +54,8 @@ function cskLabCheckReadiness_() {
   var ss = cskLabRequireDummySheet_();
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
       typeof getApiToken_ !== "function" ||
-      typeof isAuthorized !== "function" ||
-      typeof findRowById !== "function") {
+      typeof isAuthorized_ !== "function" ||
+      typeof findRowById_ !== "function") {
     throw new Error("Handler backend wajib tidak ditemukan di Code.gs.");
   }
   var tokens = getApiTokens_();
