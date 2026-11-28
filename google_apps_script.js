@@ -2096,11 +2096,9 @@ function cskLoginWithPin_(email, pin, sessionId) {
   var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "").split(/[;,\n]/).map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean);
   var role = email && email === ownerEmail ? "owner" : (teamEmails.indexOf(email) >= 0 ? "team" : null);
   var prefix = role === "owner" ? "CSK_OWNER" : "CSK_TEAM";
-  var configuredPinLength = role ? String(props.getProperty(prefix + "_PIN_LENGTH") || "") : "";
 
-  // Existing 8–12 digit credentials remain valid only until the Owner rotates them.
-  if (role && configuredPinLength === "4" && !/^\d{4}$/.test(pin)) throw new Error("LOGIN_INVALID");
-  if (role && !configuredPinLength && !/^\d{8,12}$/.test(pin)) throw new Error("LOGIN_INVALID");
+  // Accept supported credential formats; the stored salted hash is authoritative.
+  // PIN_LENGTH is setup metadata and must not invalidate an existing legacy hash.
 
   if (role) cskCheckLoginLock_(email);
 
