@@ -942,9 +942,8 @@ function overwriteSheet_(ss, sheetName, items, keys) {
 
 // ============== INSTALLABLE TRIGGER (opsional) ==============
 /**
- * Jalankan fungsi ini SEKALI di editor Apps Script setelah deploy awal.
- * Akan membuat trigger onEdit (langsung saat sel diedit) dan time-driven (setiap jam).
- * Trigger ini membuat autoTriggerPillars berjalan otomatis tanpa perlu menunggu sync_all.
+ * LAB-only: automatic project-conversion triggers are intentionally disabled.
+ * Do not install onEdit or time-driven business automation in the isolated TEST project.
  */
 function installAutoTrigger_() {
   throw new Error("LAB ONLY: automatic triggers are disabled. Do not install triggers in the isolated test project.");
@@ -958,9 +957,8 @@ function handleAutoTrigger_(e) {
 // ============== OTOMASI CRON JAM 9 PAGI: COLD OUTREACH ==============
 
 /**
- * Otomatis berjalan setiap hari jam 09:00 - 10:00 WIB.
- * Mengambil antrean leads dengan status 'new' yang memiliki email atau catatan email,
- * lalu mengirim cold email resmi (maks 15 per hari agar bertahap dan aman).
+ * Legacy LAB handler retained only as an inert target for stale trigger cleanup.
+ * No email outreach is sent from the isolated TEST project.
  */
 function cronDailyOutreach_() {
   // Legacy triggers, if present in an already-deployed project, are inert
@@ -970,7 +968,7 @@ function cronDailyOutreach_() {
 }
 
 /**
- * Jalankan fungsi ini sekali dari Apps Script untuk memasang otomatis trigger jam 9 pagi.
+ * LAB-only: no email outreach trigger may be installed in the isolated TEST project.
  */
 function installDailyOutreachTrigger_() {
   // No automatic email trigger is installed by this draft.
