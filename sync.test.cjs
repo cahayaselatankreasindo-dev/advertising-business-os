@@ -7,11 +7,13 @@ const guard = fs.readFileSync('security/guard.js', 'utf8');
 const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \{ 'Content-Type': '([^']+)' \}/g)];
 
-assert.equal(noCorsPosts.length, 2, 'delete and sync POST calls remain; cold email POST is disabled');
+assert.equal(noCorsPosts.length, 1, 'generic sync POST remains; login uses the Safari-compatible form transport and cold email POST is disabled');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
-assert.ok(backend.includes('JSON.parse((e && e.postData && e.postData.contents) || "{}")'), 'Apps Script parses the JSON request body independent of Content-Type');
+assert.ok(backend.includes('function parseRequestPayload_(e)'), 'Apps Script accepts JSON and form-encoded POST payloads');
+assert.ok(backend.includes('if (params && Object.keys(params).length) return params;'), 'Apps Script reads form-encoded login fields from request parameters');
+assert.ok(guard.includes('function submitLoginForm(url, payload)'), 'login uses a hidden form transport instead of Safari no-cors fetch');
 
 assert.ok(guard.includes('async function verifySync(payload)'), 'cloud writes are followed by authenticated read-back verification');
 assert.ok(guard.includes('var verified = await verifySync(payload);'), 'sync success waits for server verification');
