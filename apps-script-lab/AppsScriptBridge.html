@@ -97,11 +97,13 @@
       }
       var request = Object.assign({}, payload || {}, { sessionId: activeSessionId });
       var runner = root.google.script.run
-        .withSuccessHandler(resolve)
+        .withSuccessHandler(function (result) {
+          resolve(notifyAuthFailure(result));
+        })
         .withFailureHandler(function (error) {
           reject(new Error(error && error.message ? error.message : String(error)));
         });
-      runner.withSuccessHandler(function (result) { resolve(notifyAuthFailure(result)); }).cskLabTinyFishRequest(request);
+      runner.cskLabTinyFishRequest(request);
     });
   }
 
