@@ -63,12 +63,24 @@ function cskLabCheckReadiness() {
     tokens.owner !== "GANTI-DENGAN-TOKEN-RAHASIA-ANDA";
   var teamSecure = !!tokens.team && tokens.team.length >= 20 &&
     tokens.team !== "GANTI-DENGAN-TOKEN-RAHASIA-ANDA";
+  var props = PropertiesService.getScriptProperties();
+  var pinCredentialsConfigured = !!(
+    props.getProperty("CSK_OWNER_EMAIL") &&
+    props.getProperty("CSK_OWNER_PIN_SALT") &&
+    props.getProperty("CSK_OWNER_PIN_HASH") &&
+    props.getProperty("CSK_TEAM_EMAILS") &&
+    props.getProperty("CSK_TEAM_PIN_SALT") &&
+    props.getProperty("CSK_TEAM_PIN_HASH")
+  );
   var status = {
     labIdVerified: ss.getId() === CSK_LAB_SHEET_ID,
     backendPresent: true,
     apiTokenConfigured: ownerSecure,
     ownerApiTokenConfigured: ownerSecure,
     teamApiTokenConfigured: teamSecure,
+    sessionAuthModulePresent: typeof cskLabLogin_ === "function" &&
+      typeof cskLabRequireSession_ === "function" && typeof cskLabLogout_ === "function",
+    pinCredentialsConfigured: pinCredentialsConfigured,
     externalWebAppRequired: false
   };
   Logger.log(JSON.stringify(status));
