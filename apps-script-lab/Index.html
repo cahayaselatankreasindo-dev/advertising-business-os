@@ -4073,13 +4073,9 @@
 
     window.CSKHandleSessionExpired = function(code) {
       if (autoSyncTimer) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
-      serverRole = 'unknown'; serverEmail = ''; sessionApiToken = '';
-      safeSync = null; cskStorage = null; db = createEmptyDb();
-      updateRoleControls(); applyRoleUI(); renderAll();
-      const status = document.getElementById('csk-auth-status');
-      if (status) status.textContent = 'Sesi berakhir atau dicabut. Login kembali untuk melanjutkan.';
-      const gate = document.getElementById('csk-auth-gate');
-      if (gate) { gate.classList.remove('hidden'); gate.classList.add('flex'); }
+      // Full reload clears module-level caches as well as the visible DB object.
+      // Role-scoped local DB and pending sync queue remain safely persisted.
+      window.location.reload();
     };
 
     async function cskHandlePrivateLogin(event) {
