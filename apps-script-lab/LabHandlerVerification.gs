@@ -26,7 +26,7 @@ function cskLabVerifyActiveHandlers_() {
   var table = ss.getSheetByName("Leads");
   var impossibleId = "GUARD-NEGATIVE-NOT-DUMMY";
   // Strictly ensure an unguarded backend would not delete anything.
-  if (findRowById(table, impossibleId) !== -1) {
+  if (findRowById_(table, impossibleId) !== -1) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: sentinel ID ternyata ada.");
   }
   var beforeRows = table.getLastRow();
@@ -54,7 +54,7 @@ function cskLabVerifyActiveHandlers_() {
   }
 
   if (table.getLastRow() !== beforeRows ||
-      findRowById(table, impossibleId) !== -1) {
+      findRowById_(table, impossibleId) !== -1) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: data Leads berubah.");
   }
 
