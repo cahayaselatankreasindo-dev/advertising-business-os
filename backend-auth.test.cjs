@@ -43,6 +43,7 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes("function cskJsonResponse_(obj, callback)"), path + ': GET supports JSONP for cross-origin browser reads');
   assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
   assert.ok(source.includes('callback + "(" + JSON.stringify(obj) + ");'), path + ': JSONP response serializes data safely');
+  assert.match(source, /function parseRequestPayload_\(e\)[\s\S]*?JSON\.parse\(raw\)[\s\S]*?e\.parameter/, path + ': POST accepts form-encoded login payloads for Safari');
 
   assert.match(source, /if \(identity\.role === "team"\) cskAssertTeamLeadTransitions_/, path + ': team cannot promote a lead to won');
   assert.match(source, /if \(identity\.role === "owner"\) autoTriggerPillars\(ss\)/, path + ': automated project-queue trigger is owner-controlled');
@@ -112,6 +113,8 @@ assert.match(guard, /return true;[\s\S]*?return false;/, 'frontend: deletion res
 assert.match(guard, /normalizeSyncValue/, 'frontend: cloud sync verification compares field values');
 assert.match(guard, /function get\(action\)[\s\S]*?document\.createElement\('script'\)/, 'frontend: authenticated GET uses JSONP to avoid Apps Script CORS restrictions');
 assert.match(guard, /target\.searchParams\.set\('callback', callbackName\)/, 'frontend: JSONP callback name is passed to the backend');
+assert.match(guard, /function submitLoginForm\(url, payload\)[\s\S]*?form\.enctype = 'application\/x-www-form-urlencoded'[\s\S]*?form\.submit\(\)/, 'frontend: login uses a form POST compatible with Safari and Apps Script');
+assert.match(guard, /await submitLoginForm\(url, \{ action: 'login'/, 'frontend: PIN login uses the Safari-compatible form transport');
 
 assert.match(guard, /mismatches\.join/, 'frontend: sync reports field-level mismatches');
 assert.match(html, /security\/guard\.js/, 'frontend: authentication guard is loaded');
