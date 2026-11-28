@@ -10,6 +10,9 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
 - Internal sheet helpers, setup routines, trigger handlers, and self-tests are also private. The only public server functions are `doGet`, `doPost`, `cskLabApiRequest`, and `cskLabTinyFishRequest`; the two RPC endpoints enforce the authenticated session.
 - Existing 4-digit and 8–12 digit PIN hashes are verified as-is; this LAB auth layer does not create, reset, rotate, or rewrite PIN credentials.
+- Local DB, Safe Sync queue, backups and conflict-recovery state are namespaced by verified role + email; Team sessions discard Owner-only collections from browser state.
+- Logout or a server-rejected expired/revoked session clears in-memory business data and returns to the login gate. Pending changes remain in that account's scoped local storage.
+- The manifest remains `MYSELF` / `USER_DEPLOYING`: only the Owner's Google account can open this LAB. Team PIN validates role isolation inside the Owner-accessible test shell; it does not grant Google-account access to Team members.
 - Private browser data and Safe Sync queues use separate role-and-email namespaces. The legacy shared cache migrates only into the Owner namespace; Team login starts with its own local state.
 - Browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile. Use separate browser profiles/devices for different people; the LAB Web App remains `MYSELF` only.
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
