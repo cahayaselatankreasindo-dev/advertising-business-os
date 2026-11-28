@@ -315,6 +315,53 @@
     if (pin) pin.value = '';
     status(message || 'Silakan masuk kembali.');
   }
+  function submitLoginForm(url, payload) {
+    return new Promise(function(resolve, reject) {
+      var frameName = 'csk_login_frame_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      var iframe = document.createElement('iframe');
+      iframe.name = frameName;
+      iframe.style.display = 'none';
+      var form = document.createElement('form');
+      form.method = 'POST';
+      form.action = url;
+      form.target = frameName;
+      form.enctype = 'application/x-www-form-urlencoded';
+      form.style.display = 'none';
+      Object.keys(payload).forEach(function(key) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = String(payload[key] == null ? '' : payload[key]);
+        form.appendChild(input);
+      });
+      var submitted = false;
+      var timer = setTimeout(function() {
+        cleanup();
+        reject(new Error('Permintaan login ke backend melewati batas waktu.'));
+      }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        iframe.onload = null;
+        if (form.parentNode) form.parentNode.removeChild(form);
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }
+      iframe.onload = function() {
+        if (!submitted) return;
+        cleanup();
+        resolve({ submitted: true });
+      };
+      iframe.onerror = function() {
+        cleanup();
+        reject(new Error('Pengiriman login ke Google Apps Script gagal.'));
+      };
+      document.body.appendChild(iframe);
+      document.body.appendChild(form);
+      submitted = true;
+      try { form.submit(); }
+      catch (e) { cleanup(); reject(e); }
+    });
+  }
+
   async function loginWithPin() {
     var email = (document.getElementById('csk-login-email').value || '').trim().toLowerCase();
     var pin = document.getElementById('csk-login-pin').value || '';
@@ -332,12 +379,7 @@
     if (button) { button.disabled = true; button.textContent = 'Memverifikasi...'; }
     try {
       sessionId = randomSessionId();
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })
-      });
+      await submitLoginForm(url, { action: 'login', email: email, pin: pin, sessionId: sessionId });
       var response = await get('get_data');
       identity = response.identity;
       if (!identity || !['owner','team'].includes(identity.role) || identity.email !== email) throw new Error('LOGIN_INVALID');
