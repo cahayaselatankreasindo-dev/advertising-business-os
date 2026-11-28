@@ -40,9 +40,9 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /setProperties\([\s\S]*?,\s*false\)/, path + ': PIN setup preserves unrelated Script Properties');
   assert.doesNotMatch(source, /setProperties\([\s\S]*?,\s*true\)/, path + ': PIN setup never clears all Script Properties');
   assert.doesNotMatch(source, /function getApiToken|function isAuthorized|API_TOKEN/, path + ': shared API token is not used');
-  assert.match(source, /function cskJsonResponse_\(obj, callback\)/, path + ': GET supports JSONP for cross-origin browser reads');
+  assert.ok(source.includes("function cskJsonResponse_(obj, callback)"), path + ': GET supports JSONP for cross-origin browser reads');
   assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
-  assert.match(source, /callback \+ "\(" \+ JSON\.stringify\(obj\) \+ "\);"/, path + ': JSONP response serializes data safely');
+  assert.ok(source.includes('callback + "(" + JSON.stringify(obj) + ");'), path + ': JSONP response serializes data safely');
 
   assert.match(source, /if \(identity\.role === "team"\) cskAssertTeamLeadTransitions_/, path + ': team cannot promote a lead to won');
   assert.match(source, /if \(identity\.role === "owner"\) autoTriggerPillars\(ss\)/, path + ': automated project-queue trigger is owner-controlled');
