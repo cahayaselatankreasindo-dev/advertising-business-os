@@ -7,6 +7,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - `Code.gs` serves the owner-only UI at `.../exec?view=app`.
 - The UI calls `cskLabApiRequest` through `google.script.run`; the server selects the role-specific internal API token and never returns it to browser code.
 - Login and API requests never create, migrate, or rotate Script Properties. Owner must explicitly provision both LAB API tokens before testing; `cskLabEnsurePrivateToken_` remains a separate owner-run maintenance helper and is not called by the request path.
+- If token provisioning is needed, the Owner may manually run the private `cskLabEnsurePrivateToken_` helper in the LAB Apps Script editor after reviewing existing properties. Do not run `setupApiTokens_` during routine acceptance because it intentionally rotates both tokens.
 - Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
 - Internal sheet helpers, setup routines, trigger handlers, and self-tests are also private. The only public server functions are `doGet`, `doPost`, `cskLabApiRequest`, and `cskLabTinyFishRequest`; the two RPC endpoints enforce the authenticated session.
 - Existing 4-digit and 8–12 digit PIN hashes are verified as-is; this LAB auth layer does not create, reset, rotate, or rewrite PIN credentials.
@@ -50,7 +51,7 @@ The script validates the exact LAB Script ID and private manifest before calling
 
 ## Access
 
-After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved. See LAB-AUTH-ACCEPTANCE.md for the manual Owner/Team and iPhone Safari acceptance checklist; do not run the first-open flow until the LAB Script Properties precheck has been reviewed.
+After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved. See [ACCEPTANCE-CHECKLIST.md](./ACCEPTANCE-CHECKLIST.md) for the manual Owner/Team and iPhone Safari acceptance checklist; do not run the deployment flow until the LAB Script Properties precheck has been reviewed.
 
 ## Android tablet deployment
 
