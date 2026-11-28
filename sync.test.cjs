@@ -14,6 +14,10 @@ for (const match of noCorsPosts) {
 assert.ok(backend.includes('function parseRequestPayload_(e)'), 'Apps Script accepts JSON and form-encoded POST payloads');
 assert.ok(backend.includes('if (params && Object.keys(params).length) return params;'), 'Apps Script reads form-encoded login fields from request parameters');
 assert.ok(guard.includes('function submitLoginForm(url, payload)'), 'login uses a hidden form transport instead of Safari no-cors fetch');
+const loginTransport = guard.slice(guard.indexOf('function submitLoginForm(url, payload)'), guard.indexOf('async function loginWithPin()'));
+assert.ok(loginTransport.includes("iframe.src = 'about:blank';"), 'login transport initializes the iframe before posting');
+assert.ok(loginTransport.includes('if (!awaitingResponse) {') && loginTransport.includes('try { form.submit(); }'), 'login transport ignores the initial iframe load and submits only after it is ready');
+assert.ok(loginTransport.indexOf('document.body.appendChild(form);') < loginTransport.indexOf('document.body.appendChild(iframe);'), 'login form is mounted before the iframe begins loading');
 
 assert.ok(guard.includes('async function verifySync(payload)'), 'cloud writes are followed by authenticated read-back verification');
 assert.ok(guard.includes('var verified = await verifySync(payload);'), 'sync success waits for server verification');
