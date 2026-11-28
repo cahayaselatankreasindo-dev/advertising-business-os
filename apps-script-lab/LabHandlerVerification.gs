@@ -3,7 +3,7 @@
  * Non-mutating real doPost rejection test; no email actions and no writes.
  * DO NOT use in production Apps Script.
  */
-function cskLabVerifyActiveHandlers() {
+function cskLabVerifyActiveHandlers_() {
   var ss = cskLabGuardRead_();
   // Check the actual functions compiled in this Apps Script project,
   // not merely that the helper functions are defined.
@@ -18,7 +18,7 @@ function cskLabVerifyActiveHandlers() {
     );
   }
 
-  var token = getApiToken();
+  var token = getApiToken_();
   if (!token || token.length < 20) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: token LAB belum siap.");
   }
