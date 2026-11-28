@@ -600,35 +600,55 @@ function cskPrivateInclude_(filename) {
  */
 function cskLabApiRequest(payload) {
   try {
-    // Ensure private LAB credentials exist before the read guard checks them.
     cskLabRequireDummySheet_();
     cskLabEnsurePrivateToken_();
     cskLabGuardRead_();
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      throw new Error("Payload API privat tidak valid.");
+      throw new Error("INVALID_PRIVATE_PAYLOAD");
     }
+
     var action = String(payload.action || "").toLowerCase();
-    if (["read", "sync_all", "delete"].indexOf(action) === -1) {
-      throw new Error("Aksi API privat tidak diizinkan.");
+    if (action === "login") {
+      return cskLabLogin_(payload.email, payload.pin, payload.sessionId);
     }
+    if (action === "logout") {
+      cskLabRequireSession_(payload.sessionId);
+      return cskLabLogout_(payload.sessionId);
+    }
+    if (["read", "sync_all", "delete"].indexOf(action) === -1) {
+      throw new Error("ACTION_NOT_ALLOWED");
+    }
+
+    // The role is derived only from the server-side session. Never trust a
+    // browser-supplied role or bearer token when selecting internal credentials.
+    var identity = cskLabRequireSession_(payload.sessionId);
+    var tokens = getApiTokens();
+    var internalToken = identity.role === "owner" ? tokens.owner : tokens.team;
+    if (!internalToken || internalToken.length < 20) throw new Error("ROLE_CREDENTIAL_NOT_CONFIGURED");
+
     var clean = JSON.parse(JSON.stringify(payload));
     delete clean.token;
+    delete clean.sessionId;
+    delete clean.role;
+    delete clean.email;
+    delete clean.pin;
     clean.action = action;
     clean.protocolVersion = CSK_API_PROTOCOL_VERSION;
-    cskLabEnsurePrivateToken_();
-    var ownerToken = getApiTokens().owner;
-    if (!ownerToken || ownerToken.length < 20) {
-      throw new Error("Kredensial privat LAB belum siap.");
-    }
-    clean.token = ownerToken;
+    clean.token = internalToken;
+
     var output = doPost({ postData: { contents: JSON.stringify(clean) } });
     return JSON.parse(output.getContent());
   } catch (err) {
+    var message = String(err && err.message ? err.message : err);
     return {
       status: "error",
-      code: "PRIVATE_BRIDGE_ERROR",
+      code: message,
       protocolVersion: CSK_API_PROTOCOL_VERSION,
-      message: String(err && err.message ? err.message : err)
+      message: message === "LOGIN_INVALID" ? "Email atau PIN tidak sesuai." :
+        message === "LOGIN_LOCKED_15_MIN" ? "Terlalu banyak percobaan. Coba lagi setelah 15 menit." :
+        message === "PIN_NOT_CONFIGURED" ? "PIN LAB belum dikonfigurasi. PIN yang ada tidak diubah." :
+        message === "SESSION_EXPIRED" || message === "SESSION_REVOKED" ? "Sesi berakhir. Silakan login kembali." :
+        "Permintaan privat ditolak."
     };
   }
 }
