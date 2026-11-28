@@ -224,7 +224,7 @@ assert.equal(roleSandbox.filterData(roleData, 'owner'), roleData, 'Owner receive
 
 
 
-// Four-digit credential storage and persistent login throttling are exercised
+// 8–12 digit credential storage and persistent login throttling are exercised
 // with isolated Apps Script service doubles; no live credentials are accessed.
 const pinStore = new Map();
 const pinProperties = {
@@ -244,15 +244,15 @@ vm.runInNewContext(
   '\nthis.storePinCredentials = cskStorePinCredentials_;',
   pinSetupSandbox
 );
-pinSetupSandbox.storePinCredentials('1357', '8642', false);
+pinSetupSandbox.storePinCredentials('13572468', '86429753', false);
 assert.equal(pinProperties.getProperty('CSK_OWNER_PIN_LENGTH'), '8');
 assert.equal(pinProperties.getProperty('CSK_TEAM_PIN_LENGTH'), '8');
 assert.match(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /^HASH:/);
-assert.doesNotMatch(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /1357/, 'four-digit PIN is not stored as plaintext');
+assert.doesNotMatch(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /13572468/, 'PIN is not stored as plaintext');
 assert.throws(() => pinSetupSandbox.storePinCredentials('123', '12345678', true), /8–12 digit/);
 assert.throws(() => pinSetupSandbox.storePinCredentials('1234567890123', '12345678', true), /8–12 digit/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('1357', '1357', true), /harus berbeda/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('2468', '9753', false), /PIN sudah pernah disetel/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('13572468', '13572468', true), /harus berbeda/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('24681357', '97531975', false), /PIN sudah pernah disetel/);
 
 const loginStateStore = new Map();
 const loginStateProperties = {
