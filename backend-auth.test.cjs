@@ -32,8 +32,8 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /CSK_OWNER_PIN_LENGTH:\s*"4"/, path + ': Owner credentials are configured for four digits');
   assert.match(source, /CSK_TEAM_PIN_LENGTH:\s*"4"/, path + ': Team credentials are configured for four digits');
   assert.match(source, /PIN harus terdiri dari 4 digit/, path + ': setup and rotation require exactly four digits');
-  assert.match(source, /configuredPinLength === "4"/, path + ': rotated credentials reject legacy PIN lengths');
-  assert.match(source, /!configuredPinLength && !\/\^\\d\{8,12\}\$\//, path + ': unrotated legacy credentials remain compatible');
+  assert.doesNotMatch(source, /configuredPinLength === "4"/, path + ': PIN length metadata does not invalidate an existing credential hash');
+  assert.match(source, /stored salted hash is authoritative/, path + ': existing PIN length is verified against its stored hash');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
   assert.match(source, /CSK_PIN_HASH_ROUNDS_\s*=\s*3000/, path + ': PIN hash uses repeated SHA-256');
   assert.match(source, /function cskLoginWithPin_\([\s\S]*?\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$/, path + ': login accepts four-digit PINs and legacy PINs during transition');
