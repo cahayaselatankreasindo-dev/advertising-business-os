@@ -3386,7 +3386,7 @@
       serverRole = 'unknown';
       updateRoleControls();
       applyRoleUI();
-      localStorage.setItem(getDbStorageKey(), JSON.stringify(db));
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
       const tokenEl = document.getElementById('setting-api-token');
       if (tokenEl) tokenEl.value = '';
       const tokenStatus = document.getElementById('setting-token-status');
@@ -3676,7 +3676,7 @@
       snapshot.settings = { googleSheetUrl: '', lastSync: snapshot.settings?.lastSync || '' };
       let conflictRecovery = [];
       try {
-        const storedRecovery = JSON.parse(localStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
+        const storedRecovery = JSON.parse(cskStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
         if (Array.isArray(storedRecovery)) conflictRecovery = storedRecovery.slice(-20);
       } catch (_) {
         conflictRecovery = [];
