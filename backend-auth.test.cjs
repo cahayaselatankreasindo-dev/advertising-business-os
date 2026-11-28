@@ -37,8 +37,10 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
   assert.match(source, /CSK_PIN_HASH_ROUNDS_\s*=\s*3000/, path + ': PIN hash uses repeated SHA-256');
   assert.match(source, /function cskLoginWithPin_\([\s\S]*?\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$/, path + ': login accepts four-digit PINs and legacy PINs during transition');
-  assert.match(source, /setProperties\([\s\S]*?,\s*false\)/, path + ': PIN setup preserves unrelated Script Properties');
-  assert.doesNotMatch(source, /setProperties\([\s\S]*?,\s*true\)/, path + ': PIN setup never clears all Script Properties');
+  const pinStoreFunction = source.match(/function cskStorePinCredentials_\\([\\s\\S]*?\\n\\}/);
+  assert.ok(pinStoreFunction, path + ': credential storage helper exists');
+  assert.match(pinStoreFunction[0], /setProperties\\([\\s\\S]*?,\\s*false\\)/, path + ': PIN setup preserves unrelated Script Properties');
+  assert.doesNotMatch(pinStoreFunction[0], /setProperties\\([\\s\\S]*?,\\s*true\\)/, path + ': PIN setup never clears all Script Properties');
   assert.doesNotMatch(source, /function getApiToken|function isAuthorized|API_TOKEN/, path + ': shared API token is not used');
   assert.ok(source.includes("function cskJsonResponse_(obj, callback)"), path + ': GET supports JSONP for cross-origin browser reads');
   assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
