@@ -96,6 +96,8 @@ assert.match(index, /let cskStorage = window\.CSK_PRIVATE_APPS_SCRIPT \? null : 
 assert.match(index, /cskStorage = cskScopedStorage\(window\.localStorage\)/);
 assert.match(index, /createEngine\(cskStorage, privateTransport\)/);
 assert.match(index, /function sanitizeDbForRole\(/);
+assert.match(index, /role: serverRole === 'team' \? 'team' : 'owner'/);
+
 assert.match(index, /db = sanitizeDbForRole\(data\)/);
 assert.match(index, /window\.CSKHandleSessionExpired = function/);
 assert.match(index, /PIN Team hanya menguji pembatasan role/);
