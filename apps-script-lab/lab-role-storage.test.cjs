@@ -90,7 +90,7 @@ const sanitizeContext = {
   createEmptyDb: () => ({ leads: [], finance: [], memory: [], marketingSpend: [], costings: [], projectCosts: [], role: 'team' })
 };
 vm.createContext(sanitizeContext);
-vm.runInContext(sanitizeSource + '\\nthis.sanitize = sanitizeDbForRole;', sanitizeContext);
+vm.runInContext(sanitizeSource + '\nthis.sanitize = sanitizeDbForRole;', sanitizeContext);
 const teamData = {
   role: 'owner', leads: [{ id: 'QA-LAB-SHARED' }],
   finance: [{ id: 'QA-LAB-PRIVATE-FINANCE' }],
