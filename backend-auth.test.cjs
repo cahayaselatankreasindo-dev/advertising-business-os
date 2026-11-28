@@ -29,9 +29,9 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /function cskCheckLoginLock_\(/, path + ': persistent lock is checked before credential verification');
   assert.match(source, /function cskRecordLoginFailure_\(/, path + ': failed attempts are persisted');
   assert.match(source, /function cskClearLoginFailures_\(/, path + ': successful login clears failed attempts');
-  assert.match(source, /CSK_OWNER_PIN_LENGTH:\s*"4"/, path + ': Owner credentials are configured for four digits');
-  assert.match(source, /CSK_TEAM_PIN_LENGTH:\s*"4"/, path + ': Team credentials are configured for four digits');
-  assert.match(source, /PIN harus terdiri dari 4 digit/, path + ': setup and rotation require exactly four digits');
+  assert.match(source, /CSK_OWNER_PIN_LENGTH:\s*String\(ownerPin\.length\)/, path + ': Owner PIN length metadata matches the new PIN length');
+  assert.match(source, /CSK_TEAM_PIN_LENGTH:\s*String\(teamPin\.length\)/, path + ': Team PIN length metadata matches the new PIN length');
+  assert.match(source, /PIN Owner dan Tim harus terdiri dari 8–12 digit/, path + ': setup and rotation require 8–12 digit PINs');
   assert.doesNotMatch(source, /configuredPinLength === "4"/, path + ': PIN length metadata does not invalidate an existing credential hash');
   assert.match(source, /stored salted hash is authoritative/, path + ': existing PIN length is verified against its stored hash');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
@@ -245,12 +245,12 @@ vm.runInNewContext(
   pinSetupSandbox
 );
 pinSetupSandbox.storePinCredentials('1357', '8642', false);
-assert.equal(pinProperties.getProperty('CSK_OWNER_PIN_LENGTH'), '4');
-assert.equal(pinProperties.getProperty('CSK_TEAM_PIN_LENGTH'), '4');
+assert.equal(pinProperties.getProperty('CSK_OWNER_PIN_LENGTH'), '8');
+assert.equal(pinProperties.getProperty('CSK_TEAM_PIN_LENGTH'), '8');
 assert.match(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /^HASH:/);
 assert.doesNotMatch(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /1357/, 'four-digit PIN is not stored as plaintext');
-assert.throws(() => pinSetupSandbox.storePinCredentials('123', '8642', true), /4 digit/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('12345', '8642', true), /4 digit/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('123', '12345678', true), /8–12 digit/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('1234567890123', '12345678', true), /8–12 digit/);
 assert.throws(() => pinSetupSandbox.storePinCredentials('1357', '1357', true), /harus berbeda/);
 assert.throws(() => pinSetupSandbox.storePinCredentials('2468', '9753', false), /PIN sudah pernah disetel/);
 
