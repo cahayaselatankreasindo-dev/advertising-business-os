@@ -54,6 +54,17 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /CSK_PIN_ROTATION_TOKEN_EXPIRES: String\(Date\.now\(\) \+ 10 \* 60 \* 1000\)/, path + ': mobile rotation token expires after ten minutes');
   assert.match(source, /function cskValidatePinRotationToken_\(token\)/, path + ': mobile rotation uses a one-time token validator');
   assert.match(source, /function cskRotatePinsFromMobile_\(payload\)[\s\S]*?cskValidatePinRotationToken_\(token\)[\s\S]*?cskStorePinCredentials_\(ownerPin, teamPin, true\)/, path + ': mobile rotation validates token before changing credentials');
+  assert.ok(source.includes('if (action === "rotate_pins") return cskRotatePinsFromMobile_(payload);'), path + ': mobile PIN rotation is routed through the Web App POST handler');
+  const mobileBeginStart = source.indexOf('function beginCSKPinRotationMobile()');
+  const mobileBeginEnd = source.indexOf('function cskPinRotationPage_', mobileBeginStart);
+  const mobileBegin = mobileBeginStart >= 0 && mobileBeginEnd > mobileBeginStart
+    ? source.slice(mobileBeginStart, mobileBeginEnd)
+    : '';
+  assert.ok(mobileBegin, path + ': mobile rotation token generator exists');
+  assert.equal(mobileBegin.includes('CSK_OWNER_PIN_HASH:'), false, path + ': creating a rotation link does not replace the Owner PIN');
+  assert.equal(mobileBegin.includes('CSK_TEAM_PIN_HASH:'), false, path + ': creating a rotation link does not replace the Team PIN');
+  assert.equal(mobileBegin.includes('cskStorePinCredentials_('), false, path + ': existing PINs remain unchanged until the rotation form is submitted');
+  assert.ok(source.includes('props.deleteProperty("CSK_PIN_ROTATION_TOKEN_HASH")'), path + ': successful rotation consumes the one-time token');
 
   assert.match(source, /function parseRequestPayload_\(e\)[\s\S]*?JSON\.parse\(raw\)[\s\S]*?e\.parameter/, path + ': POST accepts form-encoded login payloads for Safari');
 
