@@ -39,7 +39,7 @@ function cskLabRequireDummySheet_() {
   });
   // Sync_all calls autoTriggerPillars; refuse to run if ANY won leads exist.
   var leads = typeof readSheetData === "function"
-    ? readSheetData(ss, "Leads") : [];
+    ? readSheetData_(ss, "Leads") : [];
   if (leads.some(function (l) {
     var status = String(l.status || "").toLowerCase().replace(/[\s_-]/g, "");
     return status === "won" || status === "dealmenang" || status === "dealwin";
@@ -50,7 +50,7 @@ function cskLabRequireDummySheet_() {
 }
 
 /** Read-only preflight; never prints or changes an API token. */
-function cskLabCheckReadiness() {
+function cskLabCheckReadiness_() {
   var ss = cskLabRequireDummySheet_();
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
       typeof getApiToken_ !== "function" ||
@@ -161,14 +161,14 @@ function cskLabReadPost_(token) {
  */
 function cskLabRunIsolatedSmokeTest_() {
   var ss = cskLabRequireDummySheet_();
-  cskLabCheckReadiness();
+  cskLabCheckReadiness_();
   var tokenResult = cskLabEnsurePrivateToken_();
   var tokens = getApiTokens_();
   var token = tokens.owner;
   var teamToken = tokens.team;
   if (!token || !teamToken || token === teamToken ||
-      !isAuthorized({token:token}) || !isAuthorized({token:teamToken}) ||
-      isAuthorized({token:""}) || isAuthorized({token:"INVALID-TEST-TOKEN"})) {
+      !isAuthorized_({token:token}) || !isAuthorized_({token:teamToken}) ||
+      isAuthorized_({token:""}) || isAuthorized_({token:"INVALID-TEST-TOKEN"})) {
     throw new Error("DIBATALKAN: autentikasi API LAB Owner/Tim belum aman.");
   }
 
@@ -194,7 +194,7 @@ function cskLabRunIsolatedSmokeTest_() {
       throw new Error("DIBATALKAN: Team menerima data privat " + area + ".");
     }
   });
-  if (getRequestRole({token:teamToken,role:"owner"}) !== "team") {
+  if (getRequestRole_({token:teamToken,role:"owner"}) !== "team") {
     throw new Error("DIBATALKAN: payload role browser dapat menaikkan hak akses.");
   }
 
@@ -264,7 +264,7 @@ function cskLabRunIsolatedSmokeTest_() {
     // Cleanup ONLY the newly-generated dummy ID in THIS verified LAB sheet.
     // Never delete any TEST- leads already present before the test.
     var labSheet = ss.getSheetByName("Leads");
-    var rowToRemove = findRowById(labSheet, id);
+    var rowToRemove = findRowById_(labSheet, id);
     if (rowToRemove > 1) labSheet.deleteRow(rowToRemove);
   }
 }
