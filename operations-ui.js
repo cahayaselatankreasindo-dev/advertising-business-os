@@ -35,11 +35,13 @@ function buildPhotoLabUrl(baseUrl,projectId,stage){
  return url.toString();
 }
 function formValues(form){return Object.fromEntries(new FormData(form).entries())}
-function mount(el,engine,read,hppEngine){
+function mount(el,engine,read,hppEngine,storage,role){
+ storage=storage||root.localStorage;
  if(!el||!engine||typeof read!=='function'||el.dataset.opsInit==='1')return;
  el.dataset.opsInit='1';
+ const isOwner=!root.CSK_PRIVATE_APPS_SCRIPT||role==='owner';
  let state,blocked=false,tab='followups',editingSupplier=null;
- try{const saved=localStorage.getItem(engine.KEY);state=engine.load(saved?JSON.parse(saved):null)}
+ try{const saved=storage.getItem(engine.KEY);state=engine.load(saved?JSON.parse(saved):null)}
  catch(error){blocked=true;state=engine.empty()}
  el.innerHTML='<div class="ops-hero"><div><span>CSK · BUSINESS OPERATIONS</span><h2>Alur Penjualan hingga Produksi</h2><p>Enam sistem operasional saling merujuk ID Leads, Projects, dan HPP. Semua data baru hanya disimpan di browser ini.</p></div><b>STAGING · LOKAL</b></div>'+
  '<div class="ops-notice"><strong>Belum sync ke Google Sheets.</strong> Jangan anggap catatan ini tersedia di perangkat lain. Selalu unduh backup, khususnya sebelum membersihkan browser. Pembayaran di sini tidak otomatis masuk jurnal Finance.</div>'+
@@ -51,14 +53,14 @@ function mount(el,engine,read,hppEngine){
  function persist(next){
   if(blocked)throw Error('Penyimpanan dinonaktifkan karena data lama tidak terbaca.');
   const normalized=engine.load(next);
-  localStorage.setItem(engine.KEY,JSON.stringify(normalized));
+  storage.setItem(engine.KEY,JSON.stringify(normalized));
   state=normalized;
  }
  function apply(fn,success){try{persist(fn());draw();message(success||'Data tersimpan di browser ini.')}catch(error){message(error.message||'Penyimpanan gagal.',true)}}
  function findLead(id){return (read().leads||[]).find(x=>String(x.id)===String(id))}
  function findProject(id){return (read().projects||[]).find(x=>String(x.id)===String(id))}
  function hppHistory(){
-  try{const data=JSON.parse(localStorage.getItem('csk_hpp_local_quotes_v1')||'[]');return Array.isArray(data)?data.slice(0,50):[]}
+  try{const data=JSON.parse(storage.getItem('csk_hpp_local_quotes_v1')||'[]');return Array.isArray(data)?data.slice(0,50):[]}
   catch(error){return []}
  }
  function renderStats(){const s=engine.summary(state);$('#ops-stats').innerHTML=[
@@ -124,12 +126,12 @@ function mount(el,engine,read,hppEngine){
   const form='<form data-form="qc" class="ops-form">'+sel('Proyek dari CRM','projectId',projectSelect(read))+sel('Tahap produksi','stage',stages)+
    sel('Hasil','status',opt('pending','Belum selesai')+opt('done','Selesai / lulus QC')+opt('issue','Ada kendala / revisi'))+
    field('Tanggal pemeriksaan','date','date','required value="'+engine.today()+'"')+area('Catatan QC / bukti pekerjaan','note')+submit('Catat Progres / QC')+'</form>';
-  const savedPhotoUrl=localStorage.getItem(PHOTO_URL_KEY)||'';
-  const photoBox='<p class="ops-hint">Uploader foto berjalan di Apps Script LAB terpisah dan menyimpan file ke Google Drive privat. URL disimpan hanya di browser ini. Pilih proyek dan tahap di bawah; keduanya akan diteruskan otomatis ke halaman uploader.</p>'+
+  const savedPhotoUrl=isOwner?(storage.getItem(PHOTO_URL_KEY)||''):'';
+  const photoBox=isOwner?('<p class="ops-hint">Uploader foto berjalan di Apps Script LAB terpisah dan menyimpan file ke Google Drive privat. URL disimpan hanya di browser ini. Pilih proyek dan tahap di bawah; keduanya akan diteruskan otomatis ke halaman uploader.</p>'+
    '<form data-form="photo-settings" class="ops-form"><label>URL uploader Apps Script LAB (khusus owner)<input name="uploaderUrl" type="url" autocomplete="off" spellcheck="false" required placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(savedPhotoUrl)+'"></label>'+submit('Simpan URL Uploader LAB')+'</form>'+
    '<form data-form="photo-launch" class="ops-form">'+sel('Proyek untuk dokumentasi foto','projectId',projectSelect(read))+sel('Tahap pekerjaan','stage',stages)+
    '<button type="button" class="ops-primary" data-action="photo-upload">Buka Upload Foto Proyek Privat</button></form>'+
-   '<p class="ops-hint">Setelah upload, riwayat foto tersedia di halaman uploader. Foto tidak masuk backup lokal Business OS dan upload tidak otomatis mengubah status QC.</p>';
+   '<p class="ops-hint">Setelah upload, riwayat foto tersedia di halaman uploader. Foto tidak masuk backup lokal Business OS dan upload tidak otomatis mengubah status QC.</p>'):'<p class="ops-hint">Pengaturan uploader foto proyek privat hanya tersedia untuk Owner CSK.</p>';
   const projects=(read().projects||[]).map(p=>{const x=engine.projectProgress(state,p.id);return '<div class="ops-progress"><strong>'+esc(projectDisplayName(p))+'</strong><span>'+x.done+'/'+x.total+' tahap · '+x.percent+'% · '+x.issues+' kendala</span><div class="ops-bar"><i style="width:'+x.percent+'%"></i></div></div>'}).join('');
   const list=[...state.qc].reverse().map(x=>'<div class="ops-record"><div><strong>'+esc(x.projectName)+' · '+esc(x.stage)+'</strong><small>'+esc(x.status)+' · '+esc(x.date)+'</small><p>'+esc(x.note||'Tanpa catatan')+'</p></div><button type="button" data-action="delete" data-kind="qc" data-id="'+esc(x.id)+'">Hapus</button></div>').join('');
   return box('Catat tahap & QC proyek',form)+box('Foto Laporan Proyek · Google Drive Privat (LAB)',photoBox)+box('Progress proyek',projects||empty('Belum ada proyek pada CRM.'))+box('Log QC',list||empty('Belum ada catatan tahapan produksi.'));
@@ -183,9 +185,10 @@ function mount(el,engine,read,hppEngine){
   }
   if(act==='import'){$('#ops-import-file').click();return}
   if(act==='photo-upload'){
+   if(!isOwner)return message('Fitur upload foto proyek hanya tersedia untuk Owner CSK.',true);
    const photoForm=$('[data-form="photo-launch"]'),projectId=photoForm?.elements.projectId.value,stage=photoForm?.elements.stage.value;
    if(!findProject(projectId)||!engine.STAGES.includes(stage))return message('Pilih proyek CRM dan tahap pekerjaan yang valid terlebih dahulu.',true);
-   const configured=localStorage.getItem(PHOTO_URL_KEY)||'';
+   const configured=storage.getItem(PHOTO_URL_KEY)||'';
    if(!validPhotoLabUrl(configured))return message('URL uploader LAB belum diatur atau formatnya tidak valid.',true);
    const url=buildPhotoLabUrl(configured,projectId,stage);
    window.open(url,'_blank','noopener,noreferrer');
@@ -215,8 +218,9 @@ function mount(el,engine,read,hppEngine){
   const form=e.target.closest('form[data-form]');if(!form)return;
   e.preventDefault();const kind=form.dataset.form,data=formValues(form);
   if(kind==='photo-settings'){
+   if(!isOwner)return message('Pengaturan uploader hanya tersedia untuk Owner CSK.',true);
    if(!validPhotoLabUrl(data.uploaderUrl))return message('Gunakan URL HTTPS Apps Script LAB berakhiran /exec tanpa parameter. URL produksi dilarang.',true);
-   try{localStorage.setItem(PHOTO_URL_KEY,data.uploaderUrl);draw();message('Alamat uploader LAB disimpan di browser ini; belum membuktikan koneksi, privasi, atau keberhasilan unggah.')}
+   try{storage.setItem(PHOTO_URL_KEY,data.uploaderUrl);draw();message('Alamat uploader LAB disimpan di browser ini; belum membuktikan koneksi, privasi, atau keberhasilan unggah.')}
    catch(error){message('Gagal menyimpan pengaturan URL pada browser.',true)}
    return;
   }
