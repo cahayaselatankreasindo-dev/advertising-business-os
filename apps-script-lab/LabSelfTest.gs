@@ -153,7 +153,7 @@ function cskLabReadPost_(token) {
 /**
  * Runs real POST read/write handlers against TEST-ONLY spreadsheet, then cleans up.
  * - Ensure LAB-bound spreadsheet + all IDs dummy.
- * - Generate secret Script Property on LAB ONLY if needed.
+ * - Requires Owner and Team API tokens to be provisioned beforehand; does not mutate Script Properties.
  * - Reject unauthenticated requests.
  * - Insert, read back, update, read back, delete, read back.
  * - Finally cleanup a single QA-LAB- temporary ID even after an exception.
