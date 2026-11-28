@@ -85,10 +85,10 @@ assert.match(appScript, /isOwnerSession\(\) \? '<button onclick="deleteLead/, 'f
 assert.match(appScript, /isOwnerSession\(\)\?'<button onclick="deleteClient/, 'frontend: Team does not see the Clients delete button');
 assert.match(appScript, /isOwnerSession\(\) \? '<button onclick="deleteProject/, 'frontend: Team does not see the Projects delete button');
 
-assert.match(guard, /PIN \(4 digit\)/, 'frontend: login clearly requests a four-digit PIN');
+assert.match(guard, /PIN \(8–12 digit\)/, 'frontend: login clearly requests the existing 8–12 digit PIN');
 assert.match(guard, /maxlength="12"/, 'frontend: login keeps room for a legacy PIN during credential rotation');
 assert.match(guard, /PIN lama 8–12 digit masih berlaku sampai diganti/, 'frontend: login explains the temporary legacy-PIN path');
-assert.match(guard, /if \(!\/\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$\/.test\(pin\)\)/, 'frontend: login accepts four-digit and temporary legacy PIN lengths');
+assert.match(guard, /if \(!\/\^\\d\{8,12\}\$\/.test\(pin\)\)/, 'frontend: login accepts the configured 8–12 digit PIN format');
 assert.match(guard, /legacyOwnerCache/, 'frontend: legacy Owner migration uses a temporary recovery cache');
 assert.doesNotMatch(guard, /safeLocalSet\(OWNER_KEY/, 'frontend: Owner database is not written to a persistent Owner cache');
 const ownerSave = guard.match(/function saveScoped\(\)[\s\S]*?\n  }/);
