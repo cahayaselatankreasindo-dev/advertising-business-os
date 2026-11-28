@@ -684,7 +684,7 @@ function cskRotatePinsFromMobile_(payload) {
   if (!cskValidatePinRotationToken_(token)) {
     return cskPinRotationPage_("Tautan kedaluwarsa", "Tautan rotasi tidak valid atau sudah kedaluwarsa. Buat tautan baru dari Apps Script LAB.", "");
   }
-  if (!/^\\d{8,12}$/.test(ownerPin) || !/^\\d{8,12}$/.test(teamPin)) {
+  if (!/^\d{8,12}$/.test(ownerPin) || !/^\d{8,12}$/.test(teamPin)) {
     return cskPinRotationPage_("Format PIN belum sesuai", "Kedua PIN harus terdiri dari 8–12 angka. Kembali dan coba lagi.", token);
   }
   if (ownerPin === teamPin) {
