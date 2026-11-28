@@ -2060,9 +2060,9 @@ function setupCSKPinCredentialsFromPrompt() {
   } catch (err) {
     throw new Error("Fungsi ini hanya dapat dijalankan dari antarmuka Google Sheets yang terikat. Untuk CSK LAB, jangan jalankan setup ulang dari editor Apps Script.");
   }
-  var owner = ui.prompt("CSK Security Setup", "Masukkan PIN Owner (4 digit):", ui.ButtonSet.OK_CANCEL);
+  var owner = ui.prompt("CSK Security Setup", "Masukkan PIN Owner baru (8–12 digit):", ui.ButtonSet.OK_CANCEL);
   if (owner.getSelectedButton() !== ui.Button.OK) return "Setup dibatalkan.";
-  var team = ui.prompt("CSK Security Setup", "Masukkan PIN Tim (4 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
+  var team = ui.prompt("CSK Security Setup", "Masukkan PIN Tim baru (8–12 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
   if (team.getSelectedButton() !== ui.Button.OK) return "Setup dibatalkan.";
   var result = setupCSKPinCredentials(owner.getResponseText(), team.getResponseText());
   owner = null;
@@ -2073,9 +2073,9 @@ function setupCSKPinCredentialsFromPrompt() {
 
 function rotateCSKPinCredentialsFromPrompt() {
   var ui = SpreadsheetApp.getUi();
-  var owner = ui.prompt("CSK PIN Rotation", "Masukkan PIN Owner baru (4 digit):", ui.ButtonSet.OK_CANCEL);
+  var owner = ui.prompt("CSK PIN Rotation", "Masukkan PIN Owner baru (8–12 digit):", ui.ButtonSet.OK_CANCEL);
   if (owner.getSelectedButton() !== ui.Button.OK) return "Rotasi dibatalkan.";
-  var team = ui.prompt("CSK PIN Rotation", "Masukkan PIN Tim baru (4 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
+  var team = ui.prompt("CSK PIN Rotation", "Masukkan PIN Tim baru (8–12 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
   if (team.getSelectedButton() !== ui.Button.OK) return "Rotasi dibatalkan.";
   var result = cskStorePinCredentials_(owner.getResponseText(), team.getResponseText(), true);
   owner = null;
@@ -2091,7 +2091,7 @@ function setupCSKPinCredentials(ownerPin, teamPin) {
 function cskStorePinCredentials_(ownerPin, teamPin, allowReplace) {
   ownerPin = String(ownerPin || "");
   teamPin = String(teamPin || "");
-  if (!/^\d{4}$/.test(ownerPin) || !/^\d{4}$/.test(teamPin)) throw new Error("PIN harus terdiri dari 4 digit.");
+  if (!/^\d{8,12}$/.test(ownerPin) || !/^\d{8,12}$/.test(teamPin)) throw new Error("PIN Owner dan Tim harus terdiri dari 8–12 digit.");
   if (ownerPin === teamPin) throw new Error("PIN Owner dan Tim harus berbeda.");
 
   var props = PropertiesService.getScriptProperties();
@@ -2106,10 +2106,10 @@ function cskStorePinCredentials_(ownerPin, teamPin, allowReplace) {
     CSK_TEAM_EMAILS: "zefdas@gmail.com",
     CSK_OWNER_PIN_SALT: ownerSalt,
     CSK_OWNER_PIN_HASH: cskHashPin_(ownerPin, ownerSalt),
-    CSK_OWNER_PIN_LENGTH: "4",
+    CSK_OWNER_PIN_LENGTH: String(ownerPin.length),
     CSK_TEAM_PIN_SALT: teamSalt,
     CSK_TEAM_PIN_HASH: cskHashPin_(teamPin, teamSalt),
-    CSK_TEAM_PIN_LENGTH: "4"
+    CSK_TEAM_PIN_LENGTH: String(teamPin.length)
   }, false);
 
   return "PIN Owner dan Tim tersimpan sebagai hash. Properti Apps Script lainnya tetap dipertahankan; sesi lama akan kedaluwarsa saat masa aktifnya habis.";
