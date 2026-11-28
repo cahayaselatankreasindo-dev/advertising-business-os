@@ -8,6 +8,8 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - The UI calls `cskLabApiRequest` through `google.script.run`; the Owner bearer token is injected server-side and never returned to browser code.
 - Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
 - Existing 4-digit and 8–12 digit PIN hashes are verified as-is; this LAB auth layer does not create, reset, rotate, or rewrite PIN credentials.
+- Private browser data and Safe Sync queues use separate role-and-email namespaces. The legacy shared cache migrates only into the Owner namespace; Team login starts with its own local state.
+- Browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile. Use separate browser profiles/devices for different people; the LAB Web App remains `MYSELF` only.
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
