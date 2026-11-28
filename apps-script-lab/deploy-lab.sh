@@ -37,11 +37,15 @@ console.log('Preflight PASS — Script ID LAB, spreadsheet dummy, dan manifest p
 NODE
 
 node --check --input-type=commonjs < Code.gs
+node --check --input-type=commonjs < LabSessionAuth.gs
 node --check --input-type=commonjs < LabRequestGuard.gs
 node --check --input-type=commonjs < LabSelfTest.gs
 node --check --input-type=commonjs < LabHandlerVerification.gs
 node --check --input-type=commonjs < TinyFishService.gs
 node --check --input-type=commonjs < AppsScriptBridge.html
+node lab-session-auth.test.cjs
+node lab-apps-script-bridge.test.cjs
+node lab-role-storage.test.cjs
 node lab-deployment.test.cjs
 node tinyfish-service.test.cjs
 
