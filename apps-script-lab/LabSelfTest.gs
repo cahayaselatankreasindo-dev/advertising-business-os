@@ -162,8 +162,10 @@ function cskLabReadPost_(token) {
 function cskLabRunIsolatedSmokeTest_() {
   var ss = cskLabRequireDummySheet_();
   cskLabCheckReadiness_();
-  var tokenResult = cskLabEnsurePrivateToken_();
   var tokens = getApiTokens_();
+  if (!tokens.owner || !tokens.team) {
+    throw new Error("LAB API token properties must be explicitly provisioned before running the smoke test.");
+  }
   var token = tokens.owner;
   var teamToken = tokens.team;
   if (!token || !teamToken || token === teamToken ||
