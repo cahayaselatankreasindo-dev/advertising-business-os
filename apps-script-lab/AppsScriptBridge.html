@@ -1,6 +1,19 @@
 (function (root) {
   'use strict';
 
+  var activeSessionId = '';
+
+  function makeSessionId() {
+    if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
+      throw new Error('Browser tidak menyediakan generator sesi yang aman. Perbarui browser lalu coba lagi.');
+    }
+    var bytes = new Uint8Array(32);
+    root.crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (value) {
+      return ('0' + value.toString(16)).slice(-2);
+    }).join('');
+  }
+
   function callPrivateApi(payload) {
     return new Promise(function (resolve, reject) {
       if (!root.google || !root.google.script || !root.google.script.run) {
@@ -16,15 +29,46 @@
     });
   }
 
+  async function login(email, pin) {
+    var candidateSessionId = makeSessionId();
+    var result = await callPrivateApi({
+      action: 'login',
+      email: String(email || '').trim(),
+      pin: String(pin || ''),
+      sessionId: candidateSessionId
+    });
+    if (!result || result.status !== 'success' || !result.identity) {
+      throw new Error(result && result.message ? result.message : 'Login CSK LAB gagal.');
+    }
+    activeSessionId = candidateSessionId;
+    return result;
+  }
+
+  async function logout() {
+    var sessionId = activeSessionId;
+    if (!sessionId) return { status: 'success' };
+    try {
+      return await callPrivateApi({ action: 'logout', sessionId: sessionId });
+    } finally {
+      activeSessionId = '';
+    }
+  }
+
   function createTransport() {
     return async function (_url, init) {
+      if (!activeSessionId) throw new Error('Sesi login diperlukan sebelum sinkronisasi.');
       var payload;
       try {
         payload = JSON.parse(init && init.body ? init.body : '{}');
       } catch (_) {
         throw new Error('Payload sinkronisasi privat tidak valid.');
       }
+      delete payload.role;
+      payload.sessionId = activeSessionId;
       var result = await callPrivateApi(payload);
+      if (!result || result.status !== 'success') {
+        throw new Error(result && result.message ? result.message : 'Permintaan privat ditolak.');
+      }
       return {
         ok: true,
         type: 'basic',
@@ -35,21 +79,29 @@
 
   function callTinyFish(payload) {
     return new Promise(function (resolve, reject) {
+      if (!activeSessionId) {
+        reject(new Error('Sesi login diperlukan.'));
+        return;
+      }
       if (!root.google || !root.google.script || !root.google.script.run) {
         reject(new Error('Google Apps Script private bridge is unavailable.'));
         return;
       }
+      var request = Object.assign({}, payload || {}, { sessionId: activeSessionId });
       var runner = root.google.script.run
         .withSuccessHandler(resolve)
         .withFailureHandler(function (error) {
           reject(new Error(error && error.message ? error.message : String(error)));
         });
-      runner.cskLabTinyFishRequest(payload);
+      runner.cskLabTinyFishRequest(request);
     });
   }
 
   root.CSKAppsScriptTransport = {
+    login: login,
+    logout: logout,
     createTransport: createTransport,
-    callTinyFish: callTinyFish
+    callTinyFish: callTinyFish,
+    hasSession: function () { return !!activeSessionId; }
   };
 })(window);
