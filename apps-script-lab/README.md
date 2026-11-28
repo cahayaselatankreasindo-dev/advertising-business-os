@@ -5,7 +5,8 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - `.clasp.json` targets the exact LAB Script ID, not production.
 - `appsscript.json` is locked to `MYSELF` / `USER_DEPLOYING`.
 - `Code.gs` serves the owner-only UI at `.../exec?view=app`.
-- The UI calls `cskLabApiRequest` through `google.script.run`; the Owner bearer token is injected server-side and never returned to browser code.
+- The UI calls `cskLabApiRequest` through `google.script.run`; the server selects the role-specific internal API token and never returns it to browser code.
+- On first LAB access, `cskLabEnsurePrivateToken_` may migrate a legacy `API_TOKEN` to `OWNER_API_TOKEN` and generate missing LAB-only Owner/Team API tokens. Existing valid tokens are preserved; PIN hashes are not touched.
 - Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
 - Internal sheet helpers, setup routines, trigger handlers, and self-tests are also private. The only public server functions are `doGet`, `doPost`, `cskLabApiRequest`, and `cskLabTinyFishRequest`; the two RPC endpoints enforce the authenticated session.
 - Existing 4-digit and 8–12 digit PIN hashes are verified as-is; this LAB auth layer does not create, reset, rotate, or rewrite PIN credentials.
@@ -40,7 +41,7 @@ The script validates the exact LAB Script ID and private manifest before calling
 
 ## Access
 
-After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the same owner Google account on each device. Team access is intentionally not exposed by this owner-only LAB shell.
+After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved.
 
 ## Android tablet deployment
 
