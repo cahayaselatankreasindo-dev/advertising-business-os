@@ -53,12 +53,12 @@ function cskLabRequireDummySheet_() {
 function cskLabCheckReadiness() {
   var ss = cskLabRequireDummySheet_();
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
-      typeof getApiToken !== "function" ||
+      typeof getApiToken_ !== "function" ||
       typeof isAuthorized !== "function" ||
       typeof findRowById !== "function") {
     throw new Error("Handler backend wajib tidak ditemukan di Code.gs.");
   }
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   var ownerSecure = !!tokens.owner && tokens.owner.length >= 20 &&
     tokens.owner !== "GANTI-DENGAN-TOKEN-RAHASIA-ANDA";
   var teamSecure = !!tokens.team && tokens.team.length >= 20 &&
@@ -159,11 +159,11 @@ function cskLabReadPost_(token) {
  * - Finally cleanup a single QA-LAB- temporary ID even after an exception.
  * No deployment and no real client data.
  */
-function cskLabRunIsolatedSmokeTest() {
+function cskLabRunIsolatedSmokeTest_() {
   var ss = cskLabRequireDummySheet_();
   cskLabCheckReadiness();
   var tokenResult = cskLabEnsurePrivateToken_();
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   var token = tokens.owner;
   var teamToken = tokens.team;
   if (!token || !teamToken || token === teamToken ||
@@ -274,9 +274,9 @@ function cskLabRunIsolatedSmokeTest() {
  * Non-mutating Owner/Team isolation test against the actual guarded LAB handlers.
  * It checks Team read filtering and rejects Team writes/deletes to private sheets.
  */
-function cskLabRunRoleIsolationTests() {
+function cskLabRunRoleIsolationTests_() {
   var ss = cskLabRequireDummySheet_();
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
     throw new Error("LAB_ROLE_TEST_FAIL: separate Owner/Team tokens are required.");
   }
