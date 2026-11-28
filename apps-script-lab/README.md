@@ -32,7 +32,9 @@ cd apps-script-lab
 .\deploy-lab.ps1
 ```
 
-The default command is preflight only. To upload source to the isolated LAB project:
+The default command is preflight only: it checks the exact LAB target/private manifest, parses Apps Script sources, and runs the authentication, bridge, role-storage, deployment-contract, and TinyFish regression suites. Node.js 22 or newer is required.
+
+To upload source to the isolated LAB project:
 
 ```powershell
 .\deploy-lab.ps1 -Push
@@ -48,7 +50,7 @@ The script validates the exact LAB Script ID and private manifest before calling
 
 ## Access
 
-After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved.
+After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved. See LAB-AUTH-ACCEPTANCE.md for the manual Owner/Team and iPhone Safari acceptance checklist; do not run the first-open flow until the LAB Script Properties precheck has been reviewed.
 
 ## Android tablet deployment
 
