@@ -40,9 +40,9 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /setProperties\([\s\S]*?,\s*false\)/, path + ': PIN setup preserves unrelated Script Properties');
   assert.doesNotMatch(source, /setProperties\([\s\S]*?,\s*true\)/, path + ': PIN setup never clears all Script Properties');
   assert.doesNotMatch(source, /function getApiToken|function isAuthorized|API_TOKEN/, path + ': shared API token is not used');
-  assert.match(source, /function cskJsonResponse_\\(obj, callback\\)/, path + ': GET supports JSONP for cross-origin browser reads');
-  assert.match(source, /MimeType\\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
-  assert.match(source, /callback \\+ "\\(" \\+ JSON\\.stringify\\(obj\\) \\+ "\\);"/, path + ': JSONP response serializes data safely');
+  assert.match(source, /function cskJsonResponse_\(obj, callback\)/, path + ': GET supports JSONP for cross-origin browser reads');
+  assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
+  assert.match(source, /callback \+ "\(" \+ JSON\.stringify\(obj\) \+ "\);"/, path + ': JSONP response serializes data safely');
 
   assert.match(source, /if \(identity\.role === "team"\) cskAssertTeamLeadTransitions_/, path + ': team cannot promote a lead to won');
   assert.match(source, /if \(identity\.role === "owner"\) autoTriggerPillars\(ss\)/, path + ': automated project-queue trigger is owner-controlled');
@@ -110,8 +110,8 @@ assert.match(guard, /window\.deleteOnCloud = async function \(sheet, id\)[\s\S]*
 assert.match(guard, /if \(!Array\.isArray\(rows\)\) throw new Error\('Data penghapusan tidak dapat diverifikasi\.'\)/, 'frontend: deletion requires a valid cloud read-back');
 assert.match(guard, /return true;[\s\S]*?return false;/, 'frontend: deletion result is explicit for the caller');
 assert.match(guard, /normalizeSyncValue/, 'frontend: cloud sync verification compares field values');
-assert.match(guard, /function get\\(action\\)[\\s\\S]*?document\\.createElement\\('script'\\)/, 'frontend: authenticated GET uses JSONP to avoid Apps Script CORS restrictions');
-assert.match(guard, /target\\.searchParams\\.set\\('callback', callbackName\\)/, 'frontend: JSONP callback name is passed to the backend');
+assert.match(guard, /function get\(action\)[\s\S]*?document\.createElement\('script'\)/, 'frontend: authenticated GET uses JSONP to avoid Apps Script CORS restrictions');
+assert.match(guard, /target\.searchParams\.set\('callback', callbackName\)/, 'frontend: JSONP callback name is passed to the backend');
 
 assert.match(guard, /mismatches\.join/, 'frontend: sync reports field-level mismatches');
 assert.match(html, /security\/guard\.js/, 'frontend: authentication guard is loaded');
