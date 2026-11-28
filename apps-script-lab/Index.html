@@ -391,6 +391,7 @@
       <button onclick="syncWithGoogle()" class="w-full mt-2 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded text-center font-semibold transition flex items-center justify-center gap-2">
         <i class="fa fa-refresh"></i> Sinkron Google
       </button>
+      <button id="csk-logout-button" onclick="cskLogout()" hidden class="w-full mt-2 py-2 px-2 border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded text-center font-semibold transition">Keluar dari akun</button>
     </div>
   </aside>
 
@@ -1529,6 +1530,24 @@
     </div>
   </div>
 
+  <!-- CSK LAB authentication gate: no business data is initialized before login. -->
+  <div id="csk-auth-gate" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/95 p-4" role="dialog" aria-modal="true" aria-labelledby="csk-auth-title">
+    <form id="csk-auth-form" class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-2xl">
+      <div class="mb-5">
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-orange-400">Cahaya Selatan Kreasindo</p>
+        <h1 id="csk-auth-title" class="mt-2 text-2xl font-extrabold">Masuk Business OS</h1>
+        <p class="mt-2 text-sm leading-relaxed text-slate-300">Gunakan email terdaftar dan PIN akses CSK. Sesi berlaku 30 menit sejak aktivitas terakhir.</p>
+      </div>
+      <label class="mb-3 block text-xs font-semibold text-slate-300" for="csk-auth-email">Email akun</label>
+      <input id="csk-auth-email" name="email" type="email" autocomplete="username" required class="mb-4 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-base text-white" placeholder="nama@perusahaan.com">
+      <label class="mb-3 block text-xs font-semibold text-slate-300" for="csk-auth-pin">PIN (8–12 angka)</label>
+      <input id="csk-auth-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,12}" minlength="8" maxlength="12" autocomplete="current-password" required class="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-base tracking-[0.35em] text-white" placeholder="••••••••">
+      <p id="csk-auth-status" class="mt-4 min-h-10 text-sm text-slate-300" role="status" aria-live="polite">Autentikasi dilakukan di server LAB. PIN tidak disimpan di perangkat.</p>
+      <button id="csk-auth-submit" type="submit" class="mt-3 min-h-12 w-full rounded-xl bg-orange-400 px-4 py-3 font-bold text-slate-950 disabled:opacity-50">Masuk</button>
+      <p class="mt-4 text-[11px] leading-relaxed text-slate-500">Lingkungan TEST privat. Jika PIN belum dikonfigurasi, hubungi Owner; jangan jalankan setup atau rotasi PIN tanpa persetujuan.</p>
+    </form>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
     <i id="toast-icon" class="fa fa-check-circle text-emerald-400"></i>
@@ -1634,7 +1653,7 @@
       if (!db.settings || typeof db.settings !== 'object') db.settings = { googleSheetUrl: '', lastSync: '' };
       if (window.CSK_PRIVATE_APPS_SCRIPT) {
         db.settings.googleSheetUrl = window.CSK_GAS_API_URL || '';
-        db.role = 'owner';
+        db.role = serverRole === 'team' ? 'team' : 'owner';
       }
       delete db.settings.apiToken;
       document.getElementById('setting-google-url').value = db.settings.googleSheetUrl || '';
@@ -1655,7 +1674,6 @@
       document.getElementById('role-select').value = db.role || 'owner';
       const mobSel = document.getElementById('role-select-mob');
       if (mobSel) mobSel.value = db.role || 'owner';
-      serverRole = 'unknown';
       updateRoleControls();
       applyRoleUI();
       // Initial state is read without sending older local records to the cloud.
@@ -1720,30 +1738,21 @@
 
     function onRoleChange(role) {
       if (role !== 'owner' && role !== 'team') return;
-      if (serverRole !== 'owner' && role === 'owner') {
-        db.role = 'team';
-        updateRoleControls();
-        applyRoleUI();
-        showToast('Akses Owner memerlukan token Owner yang diverifikasi server.', true);
-        return;
-      }
-      db.role = role;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      db.role = serverRole === 'team' ? 'team' : 'owner';
       updateRoleControls();
       applyRoleUI();
-      nav('dashboard');
-      showToast('Mode tampilan diubah. Hak akses data tetap ditentukan server.');
+      if (role !== serverRole) showToast('Role mengikuti akun yang berhasil login. Keluar untuk mengganti akun.', true);
     }
 
     function updateRoleControls() {
       const verified = serverRole === 'owner' || serverRole === 'team';
-      const selectedRole = serverRole === 'team' ? 'team' : (db.role || 'team');
+      const selectedRole = verified ? serverRole : 'team';
       ['role-select', 'role-select-mob'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.value = selectedRole;
-        el.disabled = !verified || serverRole === 'team';
-        el.title = el.disabled ? 'Role ditentukan token server; verifikasi koneksi terlebih dahulu.' : 'Mode tampilan Owner/Tim.';
+        el.disabled = true;
+        el.title = verified ? 'Role ditentukan oleh autentikasi server.' : 'Login diperlukan.';
       });
     }
 
@@ -3914,10 +3923,10 @@
       });
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function cskInitializeBusinessOS() {
       loadDB();
       renderAll();
-      cskTinyFishCheckStatus();
+      if (serverRole === 'owner') cskTinyFishCheckStatus();
       if (window.CSKHPP && window.CSKHPPUI) {
         window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP);
       } else {
@@ -3942,7 +3951,6 @@
         if (opsRoot) opsRoot.textContent = 'Modul operasional belum tersedia di cache. Muat ulang saat online.';
       }
       initStarPicker('client-star-picker');
-      // Saat aplikasi dibuka: tarik & gabungkan data dari cloud (AMAN, tidak menimpa)
       pullAndMerge();
       window.addEventListener('online', () => {
         updateCloudIndicator();
@@ -3955,7 +3963,65 @@
           if (dialog) { event.preventDefault(); closeModal(dialog.id); }
         }
       });
-    });
+    }
+
+    async function cskHandlePrivateLogin(event) {
+      if (event) event.preventDefault();
+      const form = document.getElementById('csk-auth-form');
+      const email = document.getElementById('csk-auth-email');
+      const pin = document.getElementById('csk-auth-pin');
+      const status = document.getElementById('csk-auth-status');
+      const submit = document.getElementById('csk-auth-submit');
+      if (!form || !email || !pin || !status || !submit) return;
+      submit.disabled = true;
+      status.textContent = 'Memverifikasi akun dan PIN di server LAB…';
+      try {
+        const result = await window.CSKAppsScriptTransport.login(email.value, pin.value);
+        serverRole = result.identity.role;
+        db.role = serverRole;
+        pin.value = '';
+        document.getElementById('csk-auth-gate').classList.add('hidden');
+        cskInitializeBusinessOS();
+      } catch (error) {
+        pin.value = '';
+        status.textContent = error.message || 'Login gagal. Periksa email dan PIN.';
+        pin.focus();
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    async function cskLogout() {
+      try {
+        if (window.CSKAppsScriptTransport) await window.CSKAppsScriptTransport.logout();
+      } catch (error) {
+        console.warn('CSK logout:', error && error.message ? error.message : error);
+      }
+      serverRole = 'unknown';
+      sessionApiToken = '';
+      safeSync = null;
+      db.role = 'team';
+      document.getElementById('csk-auth-pin').value = '';
+      document.getElementById('csk-auth-status').textContent = 'Sesi ditutup. Login kembali untuk melanjutkan.';
+      document.getElementById('csk-auth-gate').classList.remove('hidden');
+      document.getElementById('csk-auth-gate').classList.add('flex');
+      document.getElementById('csk-auth-email').focus();
+      updateRoleControls();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const authGate = document.getElementById('csk-auth-gate');
+      const authForm = document.getElementById('csk-auth-form');
+      if (window.CSK_PRIVATE_APPS_SCRIPT) {
+        authGate.classList.remove('hidden');
+        authGate.classList.add('flex');
+        authForm.addEventListener('submit', cskHandlePrivateLogin);
+        const logoutButton = document.getElementById('csk-logout-button');
+        if (logoutButton) logoutButton.hidden = false;
+      } else {
+        cskInitializeBusinessOS();
+      }
+    });;
   </script>
 </body>
 </html>
