@@ -100,6 +100,9 @@ assert.match(index, /db = sanitizeDbForRole\(data\)/);
 assert.match(index, /window\.CSKHandleSessionExpired = function/);
 assert.match(index, /PIN Team hanya menguji pembatasan role/);
 assert.match(bridge, /function notifyAuthFailure\(result\)/);
+assert.match(bridge, /runner\.cskLabTinyFishRequest\(request\)/);
+assert.doesNotMatch(bridge, /runner\.withSuccessHandler/);
+
 
 assert.match(index, /function cskPrivateStoragePrefix\(/);
 assert.match(index, /function cskScopedStorage\(storage\)/);
@@ -112,7 +115,11 @@ assert.ok(index.includes('onclick="nav(\'analysis\')" class="nav-btn w-full flex
 assert.match(index, /window\.location\.reload\(\)/);
 assert.match(index, /cskStorage\.setItem\(DB_KEY, JSON\.stringify\(db\)\)/);
 assert.doesNotMatch(index, /localStorage\.setItem\(DB_KEY,/);
-assert.doesNotMatch(index, /localStorage\.getItem\(DB_KEY\)/);
+const legacyMigration = index.match(/function migrateLegacyPrivateStorage\(\) \{[\s\S]*?\n    \}/);
+assert.ok(legacyMigration, 'legacy localStorage migration must be isolated in one helper');
+assert.match(legacyMigration[0], /localStorage\.getItem\(DB_KEY\)/, 'the unscoped DB may be read only for one-time migration');
+assert.doesNotMatch(index.replace(legacyMigration[0], ''), /localStorage\.(?:getItem|setItem|removeItem)\(DB_KEY/);
+assert.match(index, /cskStorage\.getItem\(DB_KEY\)/);
 assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'\)/);
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
 
