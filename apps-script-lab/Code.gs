@@ -880,34 +880,10 @@ function doPost(e) {
  * A signed deal is not proof of payment (DP).
  */
 function autoTriggerPillars_(ss, forceLeadId) {
-  if (PropertiesService.getScriptProperties().getProperty("AUTO_PROJECT_FROM_WON") !== "true") {
-    return { financeCreated: 0, projectCreated: 0, disabled: true };
-  }
-  const leadsSheet = ss.getSheetByName("Leads");
-  if (!leadsSheet || leadsSheet.getLastRow() <= 1) return { financeCreated: 0, projectCreated: 0 };
-  const leads = readSheetData_(ss, "Leads");
-  let projectCreated = 0;
-  leads.forEach(lead => {
-    if (!isDealMenang_(lead.status)) return;
-    if (forceLeadId && String(lead.id).trim() !== String(forceLeadId).trim()) return;
-    const refToken = "[LEAD-" + lead.id + "]";
-    if (hasTokenInSheet_(ss, "Projects", refToken)) return;
-    const projectRow = {
-      id: "AUTO-PRJ-" + Date.now() + "-" + String(lead.id),
-      title: "Proyek " + (lead.name || ""),
-      client: lead.name || "",
-      value: Number(lead.value) || 0,
-      status: "plan",
-      deadline: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-      notes: "Antrean otomatis dari Lead " + refToken,
-      sopChecklist: "Brief:0;Produksi:0;Review:0;Revisi:0;Delivery:0"
-    };
-    insertRecord_(ss, "Projects", projectRow, ["id","title","client","value","status","deadline","notes","sopChecklist"]);
-    projectCreated++;
-  });
-  return { financeCreated: 0, projectCreated: projectCreated };
+  // This isolated LAB never performs automatic business conversion.
+  // This remains disabled even if an old Script Property was copied into TEST.
+  return { financeCreated: 0, projectCreated: 0, disabled: true };
 }
-
 function hasTokenInSheet_(ss, sheetName, token) {
   const sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return false;
@@ -976,14 +952,9 @@ function installAutoTrigger_() {
   throw new Error("LAB ONLY: automatic triggers are disabled. Do not install triggers in the isolated test project.");
 }
 function handleAutoTrigger_(e) {
-  // Jika triggered via edit, hanya proses jika sheet aktif adalah Leads dan kolom yang diedit adalah Status
-  if (e && e.range && e.source) {
-    const sheetName = e.range.getSheet().getName();
-    const colNum = e.range.getColumn();
-    // Kolom Status di tab Leads adalah kolom G (index 7)
-    if (sheetName === "Leads" && colNum !== 7) return;
-  }
-  autoTriggerPillars_(SpreadsheetApp.getActiveSpreadsheet());
+  // Keep any legacy LAB trigger inert; it must never mutate dummy business data.
+  Logger.log("LAB trigger disabled.");
+  return { disabled: true, projectCreated: 0, financeCreated: 0 };
 }
 
 // ============== OTOMASI CRON JAM 9 PAGI: COLD OUTREACH ==============
@@ -1016,7 +987,7 @@ function removeLegacyOutreachTriggers_() {
   var removed = 0;
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
     var handler = trigger.getHandlerFunction();
-    if (handler === "cronDailyOutreach" || handler === "cronDailyOutreach_") {
+    if (["cronDailyOutreach", "cronDailyOutreach_", "handleAutoTrigger", "handleAutoTrigger_"].indexOf(handler) !== -1) {
       ScriptApp.deleteTrigger(trigger);
       removed++;
     }
