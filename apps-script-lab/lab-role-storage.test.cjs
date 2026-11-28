@@ -71,10 +71,13 @@ assert.equal(otherTeamStore.getItem('csk_business_os_db'), null, 'different Team
 context.serverRole = 'owner';
 context.serverEmail = 'owner3@example.test';
 storage.setItem('csk_business_os_db', JSON.stringify({ leads: [{ id: 'QA-LAB-NO-ROLE' }] }));
+storage.setItem('csk_hpp_local_quotes_v1', JSON.stringify([{ id: 'QA-HPP-NO-ROLE' }]));
 context.helpers.migrateLegacyPrivateStorage();
 const owner3Store = context.helpers.cskScopedStorage(storage);
 assert.equal(owner3Store.getItem('csk_business_os_db'), null, 'legacy data without an explicit Owner role must not load automatically');
 assert.ok(owner3Store.getItem('legacy_quarantine_csk_business_os_db').includes('QA-LAB-NO-ROLE'));
+assert.equal(owner3Store.getItem('csk_hpp_local_quotes_v1'), null, 'unknown-role module data must not load automatically');
+assert.ok(owner3Store.getItem('legacy_quarantine_csk_hpp_local_quotes_v1').includes('QA-HPP-NO-ROLE'));
 
 context.serverRole = 'owner';
 context.serverEmail = 'owner4@example.test';
@@ -123,16 +126,6 @@ sanitizeContext.serverRole = 'owner';
 const sanitizedOwner = sanitizeContext.sanitize({ finance: [{ id: 'QA-LAB-OWNER-FINANCE' }], role: 'team' });
 assert.equal(sanitizedOwner.role, 'owner');
 assert.equal(sanitizedOwner.finance.length, 1, 'Owner data must remain available to Owner');
-
-context.serverEmail = 'owner3@example.test';
-storage.setItem('csk_business_os_db', JSON.stringify({ leads: [{ id: 'QA-LAB-UNKNOWN-ROLE' }] }));
-storage.setItem('csk_hpp_local_quotes_v1', JSON.stringify([{ id: 'QA-HPP-UNKNOWN-ROLE' }]));
-context.helpers.migrateLegacyPrivateStorage();
-const owner3Store = context.helpers.cskScopedStorage(storage);
-assert.equal(owner3Store.getItem('csk_business_os_db'), null, 'unknown-role legacy DB must not be loaded into Owner');
-assert.ok(owner3Store.getItem('legacy_quarantine_csk_business_os_db').includes('QA-LAB-UNKNOWN-ROLE'));
-assert.equal(owner3Store.getItem('csk_hpp_local_quotes_v1'), null, 'unknown-role module data must not be loaded into Owner');
-assert.ok(owner3Store.getItem('legacy_quarantine_csk_hpp_local_quotes_v1').includes('QA-HPP-UNKNOWN-ROLE'));
 
 console.log('CSK LAB role/email scoped local storage tests passed.');
 
