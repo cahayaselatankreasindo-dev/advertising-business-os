@@ -30,6 +30,10 @@ function cskLabTinyFishRequest(request) {
     if (!request || typeof request !== "object" || Array.isArray(request)) {
       throw cskTinyFishError_("INVALID_REQUEST", "Permintaan TinyFish tidak valid.");
     }
+    var identity = cskLabRequireSession_(request.sessionId);
+    if (identity.role !== "owner") {
+      throw cskTinyFishError_("FORBIDDEN", "Fitur riset web hanya tersedia untuk Owner.");
+    }
     var action = String(request.action || "").toLowerCase();
     if (["status", "configure", "test", "search", "fetch", "agent_start", "agent_status"].indexOf(action) === -1) {
       throw cskTinyFishError_("ACTION_NOT_ALLOWED", "Aksi TinyFish tidak diizinkan.");
