@@ -43,6 +43,13 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes("function cskJsonResponse_(obj, callback)"), path + ': GET supports JSONP for cross-origin browser reads');
   assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
   assert.ok(source.includes('callback + "(" + JSON.stringify(obj) + ");'), path + ': JSONP response serializes data safely');
+  assert.match(source, /function beginCSKPinRotationMobile\(\)/, path + ': mobile Owner and Team PIN rotation can be initiated from Apps Script editor');
+  assert.match(source, /CSK_PIN_ROTATION_TOKEN_EXPIRES: String\(Date\.now\(\) \+ 10 \* 60 \* 1000\)/, path + ': mobile rotation token expires after ten minutes');
+  assert.match(source, /function cskValidatePinRotationToken_\(token\)/, path + ': mobile rotation uses a one-time token validator');
+  assert.match(source, /if \(action === "rotate_pins"\) return cskRotatePinsFromMobile_\(payload\)/, path + ': mobile PIN rotation is routed through the Web App POST handler');
+  assert.match(source, /function cskRotatePinsFromMobile_\(payload\)[\s\S]*?cskValidatePinRotationToken_\(token\)[\s\S]*?cskStorePinCredentials_\(ownerPin, teamPin, true\)/, path + ': mobile rotation validates token before changing credentials');
+  assert.match(source, /CSK_PIN_ROTATION_TOKEN_HASH/, path + ': one-time rotation token hash is stored server-side');
+
   assert.match(source, /function parseRequestPayload_\(e\)[\s\S]*?JSON\.parse\(raw\)[\s\S]*?e\.parameter/, path + ': POST accepts form-encoded login payloads for Safari');
 
   assert.match(source, /if \(identity\.role === "team"\) cskAssertTeamLeadTransitions_/, path + ': team cannot promote a lead to won');
