@@ -20,6 +20,19 @@ try {
       $SelfTest -notmatch "19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y") {
     throw "STOP: guard atau spreadsheet LAB tidak cocok."
   }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js >= 22 wajib tersedia untuk menjalankan preflight." }
+  $NodeMajor = [int](& node -p "process.versions.node.split('.')[0]")
+  if ($NodeMajor -lt 22) { throw "Node.js >= 22 diperlukan. Versi saat ini: $(& node -v)" }
+  $Sources = @("Code.gs", "LabSessionAuth.gs", "LabRequestGuard.gs", "LabSelfTest.gs", "LabHandlerVerification.gs", "TinyFishService.gs", "AppsScriptBridge.html")
+  foreach ($Source in $Sources) {
+    & node -e "new Function(require('node:fs').readFileSync(process.argv[1], 'utf8'))" $Source
+    if ($LASTEXITCODE -ne 0) { throw "Pemeriksaan sintaks gagal: $Source" }
+  }
+  $Tests = @("lab-session-auth.test.cjs", "lab-apps-script-bridge.test.cjs", "lab-role-storage.test.cjs", "lab-deployment.test.cjs", "tinyfish-service.test.cjs")
+  foreach ($Test in $Tests) {
+    & node $Test
+    if ($LASTEXITCODE -ne 0) { throw "Pengujian gagal: $Test" }
+  }
   Write-Host "Preflight PASS: target LAB exact, source guarded, manifest private." -ForegroundColor Green
   if (-not $Push -and -not $Deploy) {
     Write-Host "Preflight only. Use -Push to upload source; use -Deploy to upload and deploy."
