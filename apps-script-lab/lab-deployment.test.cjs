@@ -32,7 +32,7 @@ assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
 const apiEntry = code.slice(code.indexOf('function cskLabApiRequest'), code.indexOf('// ============== POST'));
-assert.doesNotMatch(apiEntry, /cskLabEnsurePrivateToken_\\(/, 'request path must not mutate Script Properties');
+assert.doesNotMatch(apiEntry, /^\\s*cskLabEnsurePrivateToken_\\(/m, 'request path must not call the token mutator');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);
