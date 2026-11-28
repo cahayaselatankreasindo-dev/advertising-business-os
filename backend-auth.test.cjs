@@ -29,17 +29,45 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /function cskCheckLoginLock_\(/, path + ': persistent lock is checked before credential verification');
   assert.match(source, /function cskRecordLoginFailure_\(/, path + ': failed attempts are persisted');
   assert.match(source, /function cskClearLoginFailures_\(/, path + ': successful login clears failed attempts');
-  assert.match(source, /CSK_OWNER_PIN_LENGTH:\s*"4"/, path + ': Owner credentials are configured for four digits');
-  assert.match(source, /CSK_TEAM_PIN_LENGTH:\s*"4"/, path + ': Team credentials are configured for four digits');
-  assert.match(source, /PIN harus terdiri dari 4 digit/, path + ': setup and rotation require exactly four digits');
-  assert.match(source, /configuredPinLength === "4"/, path + ': rotated credentials reject legacy PIN lengths');
-  assert.match(source, /!configuredPinLength && !\/\^\\d\{8,12\}\$\//, path + ': unrotated legacy credentials remain compatible');
+  assert.match(source, /CSK_OWNER_PIN_LENGTH:\s*String\(ownerPin\.length\)/, path + ': Owner PIN length metadata matches the new PIN length');
+  assert.match(source, /CSK_TEAM_PIN_LENGTH:\s*String\(teamPin\.length\)/, path + ': Team PIN length metadata matches the new PIN length');
+  assert.match(source, /PIN Owner dan Tim harus terdiri dari 8–12 digit/, path + ': setup and rotation require 8–12 digit PINs');
+  assert.doesNotMatch(source, /configuredPinLength === "4"/, path + ': PIN length metadata does not invalidate an existing credential hash');
+  assert.match(source, /stored salted hash is authoritative/, path + ': existing PIN length is verified against its stored hash');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
   assert.match(source, /CSK_PIN_HASH_ROUNDS_\s*=\s*3000/, path + ': PIN hash uses repeated SHA-256');
   assert.match(source, /function cskLoginWithPin_\([\s\S]*?\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$/, path + ': login accepts four-digit PINs and legacy PINs during transition');
-  assert.match(source, /setProperties\([\s\S]*?,\s*false\)/, path + ': PIN setup preserves unrelated Script Properties');
-  assert.doesNotMatch(source, /setProperties\([\s\S]*?,\s*true\)/, path + ': PIN setup never clears all Script Properties');
+  const pinStoreStart = source.indexOf('function cskStorePinCredentials_(');
+  const pinStoreEnd = source.indexOf('function cskLoginWithPin_', pinStoreStart);
+  const pinStoreFunction = pinStoreStart >= 0 && pinStoreEnd > pinStoreStart
+    ? source.slice(pinStoreStart, pinStoreEnd)
+    : '';
+  assert.ok(pinStoreFunction, path + ': credential storage helper exists');
+  assert.ok(pinStoreFunction.includes('props.setProperties({'), path + ': PIN setup uses Script Properties');
+  assert.ok(pinStoreFunction.includes('}, false);'), path + ': PIN setup preserves unrelated Script Properties');
+  assert.equal(pinStoreFunction.includes('}, true);'), false, path + ': PIN setup never clears all Script Properties');
   assert.doesNotMatch(source, /function getApiToken|function isAuthorized|API_TOKEN/, path + ': shared API token is not used');
+  assert.ok(source.includes("function cskJsonResponse_(obj, callback)"), path + ': GET supports JSONP for cross-origin browser reads');
+  assert.match(source, /MimeType\.JAVASCRIPT/, path + ': JSONP responses use JavaScript MIME type');
+  assert.ok(source.includes('callback + "(" + JSON.stringify(obj) + ");'), path + ': JSONP response serializes data safely');
+  assert.match(source, /function beginCSKPinRotationMobile\(\)/, path + ': mobile Owner and Team PIN rotation can be initiated from Apps Script editor');
+  assert.match(source, /CSK_PIN_ROTATION_TOKEN_EXPIRES: String\(Date\.now\(\) \+ 10 \* 60 \* 1000\)/, path + ': mobile rotation token expires after ten minutes');
+  assert.match(source, /function cskValidatePinRotationToken_\(token\)/, path + ': mobile rotation uses a one-time token validator');
+  assert.match(source, /function cskRotatePinsFromMobile_\(payload\)[\s\S]*?cskValidatePinRotationToken_\(token\)[\s\S]*?cskStorePinCredentials_\(ownerPin, teamPin, true\)/, path + ': mobile rotation validates token before changing credentials');
+  assert.ok(source.includes('if (action === "rotate_pins") return cskRotatePinsFromMobile_(payload);'), path + ': mobile PIN rotation is routed through the Web App POST handler');
+  const mobileBeginStart = source.indexOf('function beginCSKPinRotationMobile()');
+  const mobileBeginEnd = source.indexOf('function cskPinRotationPage_', mobileBeginStart);
+  const mobileBegin = mobileBeginStart >= 0 && mobileBeginEnd > mobileBeginStart
+    ? source.slice(mobileBeginStart, mobileBeginEnd)
+    : '';
+  assert.ok(mobileBegin, path + ': mobile rotation token generator exists');
+  assert.equal(mobileBegin.includes('CSK_OWNER_PIN_HASH:'), false, path + ': creating a rotation link does not replace the Owner PIN');
+  assert.equal(mobileBegin.includes('CSK_TEAM_PIN_HASH:'), false, path + ': creating a rotation link does not replace the Team PIN');
+  assert.equal(mobileBegin.includes('cskStorePinCredentials_('), false, path + ': existing PINs remain unchanged until the rotation form is submitted');
+  assert.ok(source.includes('props.deleteProperty("CSK_PIN_ROTATION_TOKEN_HASH")'), path + ': successful rotation consumes the one-time token');
+
+  assert.match(source, /function parseRequestPayload_\(e\)[\s\S]*?JSON\.parse\(raw\)[\s\S]*?e\.parameter/, path + ': POST accepts form-encoded login payloads for Safari');
+
   assert.match(source, /if \(identity\.role === "team"\) cskAssertTeamLeadTransitions_/, path + ': team cannot promote a lead to won');
   assert.match(source, /if \(identity\.role === "owner"\) autoTriggerPillars\(ss\)/, path + ': automated project-queue trigger is owner-controlled');
   const autoTrigger = source.match(/function autoTriggerPillars\(ss, forceLeadId\)[\s\S]*?\n\}/);
@@ -85,10 +113,10 @@ assert.match(appScript, /isOwnerSession\(\) \? '<button onclick="deleteLead/, 'f
 assert.match(appScript, /isOwnerSession\(\)\?'<button onclick="deleteClient/, 'frontend: Team does not see the Clients delete button');
 assert.match(appScript, /isOwnerSession\(\) \? '<button onclick="deleteProject/, 'frontend: Team does not see the Projects delete button');
 
-assert.match(guard, /PIN \(4 digit\)/, 'frontend: login clearly requests a four-digit PIN');
+assert.match(guard, /PIN \(4 digit atau 8–12 digit\)/, 'frontend: login clearly requests supported legacy and current PIN lengths');
 assert.match(guard, /maxlength="12"/, 'frontend: login keeps room for a legacy PIN during credential rotation');
-assert.match(guard, /PIN lama 8–12 digit masih berlaku sampai diganti/, 'frontend: login explains the temporary legacy-PIN path');
-assert.match(guard, /if \(!\/\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$\/.test\(pin\)\)/, 'frontend: login accepts four-digit and temporary legacy PIN lengths');
+assert.match(guard, /PIN 4 digit dan PIN lama 8–12 digit tetap didukung/, 'frontend: login explains supported legacy and current PIN lengths');
+assert.match(guard, /if \(!\/\^\(\?:\\d\{4\}\|\\d\{8,12\}\)\$\/.test\(pin\)\)/, 'frontend: login preserves four-digit and 8–12 digit credential compatibility');
 assert.match(guard, /legacyOwnerCache/, 'frontend: legacy Owner migration uses a temporary recovery cache');
 assert.doesNotMatch(guard, /safeLocalSet\(OWNER_KEY/, 'frontend: Owner database is not written to a persistent Owner cache');
 const ownerSave = guard.match(/function saveScoped\(\)[\s\S]*?\n  }/);
@@ -106,6 +134,11 @@ assert.match(guard, /window\.deleteOnCloud = async function \(sheet, id\)[\s\S]*
 assert.match(guard, /if \(!Array\.isArray\(rows\)\) throw new Error\('Data penghapusan tidak dapat diverifikasi\.'\)/, 'frontend: deletion requires a valid cloud read-back');
 assert.match(guard, /return true;[\s\S]*?return false;/, 'frontend: deletion result is explicit for the caller');
 assert.match(guard, /normalizeSyncValue/, 'frontend: cloud sync verification compares field values');
+assert.match(guard, /function get\(action\)[\s\S]*?document\.createElement\('script'\)/, 'frontend: authenticated GET uses JSONP to avoid Apps Script CORS restrictions');
+assert.match(guard, /target\.searchParams\.set\('callback', callbackName\)/, 'frontend: JSONP callback name is passed to the backend');
+assert.match(guard, /function submitLoginForm\(url, payload\)[\s\S]*?form\.enctype = 'application\/x-www-form-urlencoded'[\s\S]*?form\.submit\(\)/, 'frontend: login uses a form POST compatible with Safari and Apps Script');
+assert.match(guard, /await submitLoginForm\(url, \{ action: 'login'/, 'frontend: PIN login uses the Safari-compatible form transport');
+
 assert.match(guard, /mismatches\.join/, 'frontend: sync reports field-level mismatches');
 assert.match(html, /security\/guard\.js/, 'frontend: authentication guard is loaded');
 assert.doesNotMatch(html, /getApiToken|setting-api-token|API token|\?token=/i, 'frontend: no shared API token flow remains');
@@ -214,7 +247,7 @@ assert.equal(roleSandbox.filterData(roleData, 'owner'), roleData, 'Owner receive
 
 
 
-// Four-digit credential storage and persistent login throttling are exercised
+// 8–12 digit credential storage and persistent login throttling are exercised
 // with isolated Apps Script service doubles; no live credentials are accessed.
 const pinStore = new Map();
 const pinProperties = {
@@ -234,15 +267,15 @@ vm.runInNewContext(
   '\nthis.storePinCredentials = cskStorePinCredentials_;',
   pinSetupSandbox
 );
-pinSetupSandbox.storePinCredentials('1357', '8642', false);
-assert.equal(pinProperties.getProperty('CSK_OWNER_PIN_LENGTH'), '4');
-assert.equal(pinProperties.getProperty('CSK_TEAM_PIN_LENGTH'), '4');
+pinSetupSandbox.storePinCredentials('13572468', '86429753', false);
+assert.equal(pinProperties.getProperty('CSK_OWNER_PIN_LENGTH'), '8');
+assert.equal(pinProperties.getProperty('CSK_TEAM_PIN_LENGTH'), '8');
 assert.match(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /^HASH:/);
-assert.doesNotMatch(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /1357/, 'four-digit PIN is not stored as plaintext');
-assert.throws(() => pinSetupSandbox.storePinCredentials('123', '8642', true), /4 digit/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('12345', '8642', true), /4 digit/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('1357', '1357', true), /harus berbeda/);
-assert.throws(() => pinSetupSandbox.storePinCredentials('2468', '9753', false), /PIN sudah pernah disetel/);
+assert.doesNotMatch(pinProperties.getProperty('CSK_OWNER_PIN_HASH'), /13572468/, 'PIN is not stored as plaintext');
+assert.throws(() => pinSetupSandbox.storePinCredentials('123', '12345678', true), /8–12 digit/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('1234567890123', '12345678', true), /8–12 digit/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('13572468', '13572468', true), /harus berbeda/);
+assert.throws(() => pinSetupSandbox.storePinCredentials('24681357', '97531975', false), /PIN sudah pernah disetel/);
 
 const loginStateStore = new Map();
 const loginStateProperties = {

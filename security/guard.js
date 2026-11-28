@@ -62,7 +62,7 @@
     document.head.appendChild(style);
     gate = document.createElement('div');
     gate.id = 'csk-auth-gate';
-    gate.innerHTML = '<div id="csk-auth-card"><div style="font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em">CSK BUSINESS OS</div><p style="font-size:13px;color:#64748b;margin:7px 0 20px">Masuk dengan email terdaftar dan PIN pribadi.</p><label for="csk-login-email" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px">Email akun</label><input id="csk-login-email" type="email" autocomplete="username" placeholder="nama@email.com"><label for="csk-login-pin" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">PIN (4 digit)</label><input id="csk-login-pin" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="12" autocomplete="current-password" placeholder="Masukkan PIN 4 digit"><p style="font-size:10px;color:#94a3b8;margin:5px 0 0">PIN lama 8–12 digit masih berlaku sampai diganti.</p><label for="csk-backend-url" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">Google Apps Script Web App URL</label><input id="csk-backend-url" type="url" autocomplete="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:11px"><button id="csk-auth-save-url" type="button" style="margin-top:8px">Simpan URL Backend</button><button id="csk-auth-login" type="button" style="margin-top:12px">Masuk</button><p id="csk-auth-status" style="margin:12px 0 0">Siapkan URL backend dan masukkan email serta PIN.</p><p style="font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p></div>';
+    gate.innerHTML = '<div id="csk-auth-card"><div style="font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em">CSK BUSINESS OS</div><p style="font-size:13px;color:#64748b;margin:7px 0 20px">Masuk dengan email terdaftar dan PIN pribadi.</p><label for="csk-login-email" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px">Email akun</label><input id="csk-login-email" type="email" autocomplete="username" placeholder="nama@email.com"><label for="csk-login-pin" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">PIN (4 digit atau 8–12 digit)</label><input id="csk-login-pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="current-password" placeholder="Masukkan PIN Anda"><p style="font-size:10px;color:#94a3b8;margin:5px 0 0">PIN 4 digit dan PIN lama 8–12 digit tetap didukung.</p><label for="csk-backend-url" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">Google Apps Script Web App URL</label><input id="csk-backend-url" type="url" autocomplete="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:11px"><button id="csk-auth-save-url" type="button" style="margin-top:8px">Simpan URL Backend</button><button id="csk-auth-login" type="button" style="margin-top:12px">Masuk</button><p id="csk-auth-status" style="margin:12px 0 0">Siapkan URL backend dan masukkan email serta PIN.</p><p style="font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p></div>';
     document.body.appendChild(gate);
     var save = document.getElementById('csk-auth-save-url');
     if (save) save.addEventListener('click', function () {
@@ -136,14 +136,44 @@
   async function get(action) {
     var url = apiUrl();
     if (!url || !sessionId) throw new Error('URL backend atau sesi belum tersedia.');
-    var target = new URL(url);
-    target.searchParams.set('sessionId', sessionId);
-    if (action) target.searchParams.set('action', action);
-    var response = await fetch(target.toString(), { cache: 'no-store' });
-    if (!response.ok) throw new Error('Backend tidak merespons (' + response.status + ').');
-    var json = await response.json();
-    if (json.status !== 'success') throw new Error(json.code || json.message || 'Permintaan ditolak.');
-    return json;
+    var target;
+    try {
+      target = new URL(url);
+      target.searchParams.set('sessionId', sessionId);
+      if (action) target.searchParams.set('action', action);
+      var callbackName = '__csk_jsonp_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      target.searchParams.set('callback', callbackName);
+    } catch (e) {
+      throw new Error('URL backend tidak dapat diproses oleh browser.');
+    }
+    return new Promise(function(resolve, reject) {
+      var script = document.createElement('script');
+      var timer = setTimeout(function() {
+        cleanup();
+        reject(new Error('Backend tidak merespons dalam batas waktu.'));
+      }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        script.onerror = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+      }
+      window[callbackName] = function(json) {
+        cleanup();
+        if (!json || json.status !== 'success') {
+          reject(new Error((json && (json.code || json.message)) || 'Permintaan ditolak.'));
+          return;
+        }
+        resolve(json);
+      };
+      script.onerror = function() {
+        cleanup();
+        reject(new Error('Koneksi ke Google Apps Script gagal. Periksa URL dan akses Web App.'));
+      };
+      script.async = true;
+      script.src = target.toString();
+      document.head.appendChild(script);
+    });
   }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
@@ -285,13 +315,64 @@
     if (pin) pin.value = '';
     status(message || 'Silakan masuk kembali.');
   }
+  function submitLoginForm(url, payload) {
+    return new Promise(function(resolve, reject) {
+      var frameName = 'csk_login_frame_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      var iframe = document.createElement('iframe');
+      iframe.name = frameName;
+      iframe.style.display = 'none';
+      iframe.src = 'about:blank';
+      var form = document.createElement('form');
+      form.method = 'POST';
+      form.action = url;
+      form.target = frameName;
+      form.enctype = 'application/x-www-form-urlencoded';
+      form.style.display = 'none';
+      Object.keys(payload).forEach(function(key) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = String(payload[key] == null ? '' : payload[key]);
+        form.appendChild(input);
+      });
+      var awaitingResponse = false;
+      var timer = setTimeout(function() {
+        cleanup();
+        reject(new Error('Permintaan login ke backend melewati batas waktu.'));
+      }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        iframe.onload = null;
+        if (form.parentNode) form.parentNode.removeChild(form);
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }
+      iframe.onload = function() {
+        // Ignore the initial about:blank load. Submit only after the target frame is ready.
+        if (!awaitingResponse) {
+          awaitingResponse = true;
+          try { form.submit(); }
+          catch (e) { cleanup(); reject(e); }
+          return;
+        }
+        cleanup();
+        resolve({ submitted: true });
+      };
+      iframe.onerror = function() {
+        cleanup();
+        reject(new Error('Pengiriman login ke Google Apps Script gagal.'));
+      };
+      document.body.appendChild(form);
+      document.body.appendChild(iframe);
+    });
+  }
+
   async function loginWithPin() {
     var email = (document.getElementById('csk-login-email').value || '').trim().toLowerCase();
     var pin = document.getElementById('csk-login-pin').value || '';
     var urlInput = document.getElementById('csk-backend-url');
     var url = (urlInput && urlInput.value || apiUrl()).trim();
     if (![OWNER_EMAIL, TEAM_EMAIL].includes(email)) return status('Email tidak terdaftar.', true);
-    if (!/^(?:\d{4}|\d{8,12})$/.test(pin)) return status('Masukkan PIN 4 digit. PIN lama 8-12 digit masih berlaku sampai diganti.', true);
+    if (!/^(?:\d{4}|\d{8,12})$/.test(pin)) return status('Masukkan PIN 4 digit atau 8–12 digit.', true);
     if (!validApiUrl(url)) return status('Masukkan URL Web App Google Apps Script yang valid.', true);
     safeLocalSet(URL_KEY, url);
     if (typeof db !== 'undefined') {
@@ -302,12 +383,7 @@
     if (button) { button.disabled = true; button.textContent = 'Memverifikasi...'; }
     try {
       sessionId = randomSessionId();
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })
-      });
+      await submitLoginForm(url, { action: 'login', email: email, pin: pin, sessionId: sessionId });
       var response = await get('get_data');
       identity = response.identity;
       if (!identity || !['owner','team'].includes(identity.role) || identity.email !== email) throw new Error('LOGIN_INVALID');
@@ -348,9 +424,10 @@
       identity = null;
       ready = false;
       if (typeof db !== 'undefined') resetDb();
-      var msg = /LOGIN_INVALID|SESSION_EXPIRED|AUTH_REQUIRED/.test(String(e && e.message || e))
-        ? 'Login gagal. Periksa email, PIN, atau konfigurasi backend.'
-        : String(e && e.message || e);
+      var rawMessage = String(e && e.message || e);
+      var msg = /LOGIN_INVALID|SESSION_EXPIRED|AUTH_REQUIRED/.test(rawMessage)
+        ? 'Login belum berhasil. Periksa email, PIN, dan sesi backend.'
+        : 'Koneksi login gagal: ' + rawMessage;
       status(msg, true);
     } finally {
       if (button) { button.disabled = false; button.textContent = 'Masuk'; }
