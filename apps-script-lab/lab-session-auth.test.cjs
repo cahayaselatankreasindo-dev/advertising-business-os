@@ -54,12 +54,13 @@ const teamPin = '64192837';
 const ownerSalt = 'OWNER_TEST_SALT_ONLY';
 const teamSalt = 'TEAM_TEST_SALT_ONLY';
 
+properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
 assert.throws(
   () => context.cskLabLogin_('owner@example.test', ownerPin, 'a'.repeat(64)),
   /PIN_NOT_CONFIGURED/,
-  'login must not silently create missing PIN credentials'
+  'an allowlisted account without an existing hash must fail closed'
 );
-assert.equal(properties.size, 0, 'preflight must not write Script Properties');
+assert.equal(properties.size, 1, 'preflight must not create or modify PIN credentials');
 
 properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
 properties.set('CSK_TEAM_EMAILS', 'team@example.test');
