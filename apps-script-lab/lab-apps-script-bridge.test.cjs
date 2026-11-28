@@ -10,10 +10,23 @@ const responses = [
   { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
   { status: 'error', code: 'SESSION_EXPIRED', message: 'Sesi berakhir. Silakan login kembali.' },
   { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
-  { status: 'error', code: 'SESSION_REVOKED', message: 'Sesi berakhir. Silakan login kembali.' }
+  { status: 'error', code: 'SESSION_REVOKED', message: 'Sesi berakhir. Silakan login kembali.' },
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
+  { status: 'success' }
 ];
 const requests = [];
 const expiredCodes = [];
+const timers = new Map();
+let timerSequence = 0;
+function fakeSetTimeout(callback, delay) {
+  const id = ++timerSequence;
+  timers.set(id, { callback, delay });
+  return id;
+}
+function fakeClearTimeout(id) {
+  timers.delete(id);
+}
 const run = {
   success: null,
   failure: null,
@@ -35,7 +48,11 @@ const root = {
   google: { script: { run } },
   CSKHandleSessionExpired(code) { expiredCodes.push(code); }
 };
-const context = { window: root, Uint8Array, Promise, Object, Array, String, Error, JSON };
+const context = {
+  window: root, Uint8Array, Promise, Object, Array, String, Error, JSON,
+  setTimeout: fakeSetTimeout,
+  clearTimeout: fakeClearTimeout
+};
 vm.createContext(context);
 vm.runInContext(source, context);
 
@@ -45,6 +62,8 @@ vm.runInContext(source, context);
   assert.equal(login.identity.role, 'owner');
   assert.equal(transport.hasSession(), true);
   assert.match(requests[0].payload.sessionId, /^[a-f0-9]{64}$/);
+  assert.equal(timers.size, 1, 'login must arm the client inactivity timeout');
+  assert.equal(Array.from(timers.values())[0].delay, 30 * 60 * 1000);
 
   const privateFetch = transport.createTransport();
   await assert.rejects(
@@ -52,6 +71,7 @@ vm.runInContext(source, context);
     /Sesi berakhir/
   );
   assert.equal(transport.hasSession(), false, 'expired API session must be cleared');
+  assert.equal(timers.size, 0, 'server expiry must clear the client timer');
   assert.deepEqual(expiredCodes, ['SESSION_EXPIRED']);
   assert.equal(requests[1].payload.role, undefined, 'client-supplied role must be stripped');
 
@@ -59,10 +79,27 @@ vm.runInContext(source, context);
   const tinyFishResult = await transport.callTinyFish({ action: 'status' });
   assert.equal(tinyFishResult.code, 'SESSION_REVOKED');
   assert.equal(transport.hasSession(), false, 'revoked TinyFish session must be cleared');
+  assert.equal(timers.size, 0, 'revocation must clear the client timer');
   assert.deepEqual(expiredCodes, ['SESSION_EXPIRED', 'SESSION_REVOKED']);
   assert.equal(requests[3].method, 'tinyfish');
 
-  console.log('CSK Apps Script bridge session expiry and revocation tests passed.');
+  await transport.login('owner@example.test', '1234');
+  const idleTimer = Array.from(timers.values())[0];
+  assert.ok(idleTimer, 'successful login must arm an inactivity timer');
+  idleTimer.callback();
+  assert.equal(transport.hasSession(), false, '30-minute client inactivity must expire the session');
+  assert.equal(timers.size, 0);
+  assert.deepEqual(expiredCodes, ['SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_EXPIRED']);
+
+  await transport.login('owner@example.test', '1234');
+  assert.equal(timers.size, 1);
+  const logoutResult = await transport.logout();
+  assert.equal(logoutResult.status, 'success');
+  assert.equal(transport.hasSession(), false, 'logout must clear the session');
+  assert.equal(timers.size, 0, 'logout must clear the client inactivity timer');
+  assert.equal(requests.at(-1).payload.action, 'logout');
+
+  console.log('CSK Apps Script bridge session expiry, inactivity, logout, and revocation tests passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
