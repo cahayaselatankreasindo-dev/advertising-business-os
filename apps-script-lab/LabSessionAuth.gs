@@ -124,7 +124,7 @@ function cskLabLogin_(email, pin, sessionId) {
   email = String(email || "").trim().toLowerCase();
   pin = String(pin || "");
   if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
-      !/^[0-9]{8,12}$/.test(pin)) throw new Error("LOGIN_INVALID");
+      !/^(?:[0-9]{4}|[0-9]{8,12})$/.test(pin)) throw new Error("LOGIN_INVALID");
   if (!/^[A-Za-z0-9_-]{40,100}$/.test(String(sessionId || ""))) throw new Error("LOGIN_INVALID");
 
   var props = PropertiesService.getScriptProperties();
@@ -136,7 +136,13 @@ function cskLabLogin_(email, pin, sessionId) {
   var salt = role ? String(props.getProperty(prefix + "_PIN_SALT") || "") : "";
   var expected = role ? String(props.getProperty(prefix + "_PIN_HASH") || "") : "";
 
-  if (!role || !salt || !expected) throw new Error("PIN_NOT_CONFIGURED");
+  if (!role) {
+    // Keep unknown-account timing closer to a real PIN verification without
+    // revealing whether an email is present in the Owner/Team allowlist.
+    cskLabHashPin_(pin, "unknown-account-salt");
+    throw new Error("LOGIN_INVALID");
+  }
+  if (!salt || !expected) throw new Error("PIN_NOT_CONFIGURED");
   cskLabCheckLoginLock_(email);
   var actual = cskLabHashPin_(pin, salt);
   if (!cskLabConstantTimeEquals_(actual, expected)) {
