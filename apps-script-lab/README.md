@@ -6,6 +6,8 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - `appsscript.json` is locked to `MYSELF` / `USER_DEPLOYING`.
 - `Code.gs` serves the owner-only UI at `.../exec?view=app`.
 - The UI calls `cskLabApiRequest` through `google.script.run`; the Owner bearer token is injected server-side and never returned to browser code.
+- Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
+- Existing 4-digit and 8–12 digit PIN hashes are verified as-is; this LAB auth layer does not create, reset, rotate, or rewrite PIN credentials.
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
