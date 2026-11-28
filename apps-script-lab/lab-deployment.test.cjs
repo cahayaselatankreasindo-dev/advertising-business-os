@@ -133,9 +133,9 @@ assert.match(index, /csk_email_marketing_local_v1/);
 assert.match(index, /csk_ops_local_v1/);
 
 
-assert.match(index, /cdn\\.jsdelivr\\.net\\/gh\\/cahayaselatankreasindo-dev\\/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756\\/hpp-ui\\.js/);
-assert.match(index, /cdn\\.jsdelivr\\.net\\/gh\\/cahayaselatankreasindo-dev\\/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756\\/email-marketing-ui\\.js/);
-assert.match(index, /cdn\\.jsdelivr\\.net\\/gh\\/cahayaselatankreasindo-dev\\/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756\\/operations-ui\\.js/);
+assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/hpp-ui.js'));
+assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/email-marketing-ui.js'));
+assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/operations-ui.js'));
 
 assert.match(index, /function cskPrivateStoragePrefix\(/);
 assert.match(index, /function cskScopedStorage\(storage\)/);
