@@ -1577,6 +1577,7 @@
     let sessionApiToken = ''; // Memory only: never persist bearer credentials in browser storage.
     let serverRole = 'unknown'; // Only updated from a successful authenticated server read.
     let autoSyncTimer = null;
+    let cskModulesInitialized = false;
     function scheduleCloudSync() {
       if (!db.settings || !safeSync || cloudConfigError(db.settings.googleSheetUrl, getApiToken())) return;
       if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -3927,6 +3928,10 @@
       loadDB();
       renderAll();
       if (serverRole === 'owner') cskTinyFishCheckStatus();
+      if (cskModulesInitialized) {
+        pullAndMerge();
+        return;
+      }
       if (window.CSKHPP && window.CSKHPPUI) {
         window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP);
       } else {
@@ -3948,10 +3953,9 @@
         );
       } else {
         const opsRoot = document.getElementById('ops-root');
-        if (opsRoot) opsRoot.textContent = 'Modul operasional belum tersedia di cache. Muat ulang saat online.';
+        if (opsRoot) opsRoot.textContent = 'Modul operasional belum tersedia di cache. Muat ulang halaman saat online.';
       }
       initStarPicker('client-star-picker');
-      pullAndMerge();
       window.addEventListener('online', () => {
         updateCloudIndicator();
         if (safeSync && safeSync.countPending()) scheduleCloudSync();
@@ -3963,6 +3967,8 @@
           if (dialog) { event.preventDefault(); closeModal(dialog.id); }
         }
       });
+      cskModulesInitialized = true;
+      pullAndMerge();
     }
 
     async function cskHandlePrivateLogin(event) {
@@ -3981,6 +3987,7 @@
         db.role = serverRole;
         pin.value = '';
         document.getElementById('csk-auth-gate').classList.add('hidden');
+        document.getElementById('csk-auth-gate').classList.remove('flex');
         cskInitializeBusinessOS();
       } catch (error) {
         pin.value = '';
