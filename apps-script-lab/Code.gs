@@ -571,7 +571,8 @@ function doGet(e) {
   try {
     // Bootstrap missing LAB-only Owner/Team tokens without rotating valid credentials.
     cskLabRequireDummySheet_();
-    cskLabEnsurePrivateToken_();
+    // Authentication must never create, migrate, or rotate Script Properties.
+    // Required LAB tokens are provisioned explicitly by the owner beforehand.
     cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "app") {
       var apiUrl = ScriptApp.getService().getUrl();
