@@ -34,7 +34,7 @@ const serverFiles = [
   'LabSessionAuth.gs', 'LabHandlerVerification.gs', 'TinyFishService.gs'
 ];
 const exposedServerFunctions = serverFiles.flatMap(file =>
-  Array.from(read(file).matchAll(/^\\s*function\\s+([A-Za-z0-9_$]+)\\s*\\(/gm), match => match[1])
+  Array.from(read(file).matchAll(/^\s*function\s+([A-Za-z0-9_$]+)\s*\(/gm), match => match[1])
 ).filter(name => !name.endsWith('_')).sort();
 assert.deepEqual(
   exposedServerFunctions,
