@@ -55,6 +55,22 @@ const otherTeamStore = context.helpers.cskScopedStorage(storage);
 assert.equal(otherTeamStore.getItem('csk_business_os_db'), null, 'different Team accounts must have separate local data');
 
 context.serverRole = 'owner';
+context.serverEmail = 'owner3@example.test';
+storage.setItem('csk_business_os_db', JSON.stringify({ leads: [{ id: 'QA-LAB-NO-ROLE' }] }));
+context.helpers.migrateLegacyPrivateStorage();
+const owner3Store = context.helpers.cskScopedStorage(storage);
+assert.equal(owner3Store.getItem('csk_business_os_db'), null, 'legacy data without an explicit Owner role must not load automatically');
+assert.ok(owner3Store.getItem('legacy_quarantine_csk_business_os_db').includes('QA-LAB-NO-ROLE'));
+
+context.serverRole = 'owner';
+context.serverEmail = 'owner4@example.test';
+storage.setItem('csk_business_os_safe_sync_v1', JSON.stringify({ queue: { unknownRole: true } }));
+context.helpers.migrateLegacyPrivateStorage();
+const owner4Store = context.helpers.cskScopedStorage(storage);
+assert.equal(owner4Store.getItem('csk_business_os_safe_sync_v1'), null, 'sync state without a role-identifiable DB must be quarantined');
+assert.ok(owner4Store.getItem('legacy_quarantine_csk_business_os_safe_sync_v1'));
+
+context.serverRole = 'owner';
 context.serverEmail = 'owner2@example.test';
 storage.setItem('csk_business_os_db', JSON.stringify({ role: 'team', leads: [{ id: 'QA-LAB-AMBIGUOUS' }] }));
 context.helpers.migrateLegacyPrivateStorage();
