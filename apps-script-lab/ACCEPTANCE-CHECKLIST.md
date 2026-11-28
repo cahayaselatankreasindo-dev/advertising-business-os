@@ -9,7 +9,8 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Confirm `apps-script-lab/appsscript.json` remains `MYSELF` / `USER_DEPLOYING`.
 - [ ] Confirm the bound spreadsheet is the TEST ONLY spreadsheet and contains synthetic QA records only.
 - [ ] Confirm no production Script ID, production spreadsheet, production API token, or production customer record is in use.
-- [ ] Review the first-run behavior of `cskLabEnsurePrivateToken_`: it may migrate the LAB `API_TOKEN` to `OWNER_API_TOKEN` and create missing LAB-only Owner/Team API tokens. Existing valid tokens are preserved.
+- [ ] Confirm `OWNER_API_TOKEN` and `TEAM_API_TOKEN` already exist in LAB Script Properties before first login. API requests fail closed if either is missing; the request path does not create, migrate, or rotate them.
+- [ ] If the Owner explicitly chooses to provision them, run `cskLabEnsurePrivateToken_` manually from the Apps Script editor in the LAB project only, after reviewing the existing token properties. It may migrate legacy `API_TOKEN` and generate missing LAB-only Owner/Team API tokens. Never run it in production.
 - [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
 - [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test.
 
