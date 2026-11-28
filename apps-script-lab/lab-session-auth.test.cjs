@@ -1,0 +1,136 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, 'LabSessionAuth.gs'), 'utf8');
+const properties = new Map();
+const sessions = new Map();
+let now = 1_800_000_000_000;
+let dummyGuardCalls = 0;
+
+const context = {
+  Date: class FakeDate extends Date { static now() { return now; } },
+  JSON, String, Number, Boolean, Object, Array, Math, RegExp, Error,
+  Utilities: {
+    DigestAlgorithm: { SHA_256: 'sha256' },
+    Charset: { UTF_8: 'utf8' },
+    computeDigest: (_algorithm, value) => Array.from(
+      crypto.createHash('sha256').update(String(value), 'utf8').digest()
+    )
+  },
+  PropertiesService: {
+    getScriptProperties: () => ({
+      getProperty: key => properties.has(key) ? properties.get(key) : null,
+      setProperty: (key, value) => { properties.set(key, String(value)); },
+      deleteProperty: key => { properties.delete(key); }
+    })
+  },
+  CacheService: {
+    getScriptCache: () => ({
+      put: (key, value, ttl) => sessions.set(key, { value: String(value), expires: now + ttl * 1000 }),
+      get: key => {
+        const item = sessions.get(key);
+        if (!item || item.expires <= now) { sessions.delete(key); return null; }
+        return item.value;
+      },
+      remove: key => sessions.delete(key)
+    })
+  },
+  LockService: {
+    getScriptLock: () => ({ waitLock: () => true, releaseLock: () => {} })
+  },
+  cskLabRequireDummySheet_: () => { dummyGuardCalls += 1; return { getId: () => 'TEST_ONLY' }; }
+};
+
+vm.createContext(context);
+vm.runInContext(source, context);
+
+const ownerPin = '82517394';
+const teamPin = '64192837';
+const ownerSalt = 'OWNER_TEST_SALT_ONLY';
+const teamSalt = 'TEAM_TEST_SALT_ONLY';
+
+assert.throws(
+  () => context.cskLabLogin_('owner@example.test', ownerPin, 'a'.repeat(64)),
+  /PIN_NOT_CONFIGURED/,
+  'login must not silently create missing PIN credentials'
+);
+assert.equal(properties.size, 0, 'preflight must not write Script Properties');
+
+properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
+properties.set('CSK_TEAM_EMAILS', 'team@example.test');
+properties.set('CSK_OWNER_PIN_SALT', ownerSalt);
+properties.set('CSK_OWNER_PIN_HASH', context.cskLabHashPin_(ownerPin, ownerSalt));
+properties.set('CSK_TEAM_PIN_SALT', teamSalt);
+properties.set('CSK_TEAM_PIN_HASH', context.cskLabHashPin_(teamPin, teamSalt));
+
+const hashesBefore = {
+  ownerSalt: properties.get('CSK_OWNER_PIN_SALT'),
+  ownerHash: properties.get('CSK_OWNER_PIN_HASH'),
+  teamSalt: properties.get('CSK_TEAM_PIN_SALT'),
+  teamHash: properties.get('CSK_TEAM_PIN_HASH')
+};
+
+const ownerSession = 'o'.repeat(64);
+let result = context.cskLabLogin_('OWNER@example.test', ownerPin, ownerSession);
+assert.equal(result.status, 'success');
+assert.equal(result.identity.role, 'owner');
+assert.equal(context.cskLabRequireSession_(ownerSession).role, 'owner');
+
+const teamSession = 't'.repeat(64);
+result = context.cskLabLogin_('team@example.test', teamPin, teamSession);
+assert.equal(result.status, 'success');
+assert.equal(result.identity.role, 'team');
+assert.equal(context.cskLabRequireSession_(teamSession).role, 'team');
+
+assert.throws(
+  () => context.cskLabRequireSession_('bad-session'),
+  /AUTH_REQUIRED/,
+  'session IDs must be high-entropy opaque values'
+);
+
+const revokedSession = 'r'.repeat(64);
+context.cskLabLogin_('owner@example.test', ownerPin, revokedSession);
+properties.set('CSK_OWNER_PIN_HASH', 'changed-credential-hash');
+assert.throws(
+  () => context.cskLabRequireSession_(revokedSession),
+  /SESSION_REVOKED/,
+  'a changed PIN hash must revoke existing sessions'
+);
+properties.set('CSK_OWNER_PIN_HASH', hashesBefore.ownerHash);
+
+const logoutSession = 'l'.repeat(64);
+context.cskLabLogin_('owner@example.test', ownerPin, logoutSession);
+assert.equal(context.cskLabLogout_(logoutSession).status, 'success');
+assert.throws(() => context.cskLabRequireSession_(logoutSession), /SESSION_EXPIRED/);
+
+const expirySession = 'e'.repeat(64);
+context.cskLabLogin_('owner@example.test', ownerPin, expirySession);
+now += 30 * 60 * 1000 + 1;
+assert.throws(() => context.cskLabRequireSession_(expirySession), /SESSION_EXPIRED/);
+
+for (let i = 0; i < 5; i++) {
+  assert.throws(
+    () => context.cskLabLogin_('team@example.test', '00000000', 'f'.repeat(64)),
+    i === 4 ? /LOGIN_LOCKED_15_MIN/ : /LOGIN_INVALID/
+  );
+}
+assert.throws(
+  () => context.cskLabLogin_('team@example.test', teamPin, 't'.repeat(64)),
+  /LOGIN_LOCKED_15_MIN/,
+  'five failed attempts must lock the account for 15 minutes'
+);
+
+assert.deepEqual({
+  ownerSalt: properties.get('CSK_OWNER_PIN_SALT'),
+  ownerHash: properties.get('CSK_OWNER_PIN_HASH'),
+  teamSalt: properties.get('CSK_TEAM_PIN_SALT'),
+  teamHash: properties.get('CSK_TEAM_PIN_HASH')
+}, hashesBefore, 'login/session tests must not reset or rotate PIN credentials');
+assert.ok(dummyGuardCalls >= 1, 'login must verify the exact TEST spreadsheet guard');
+
+console.log('CSK LAB PIN session authentication tests passed (Owner, Team, expiry, revoke, lockout, no PIN mutation).');
