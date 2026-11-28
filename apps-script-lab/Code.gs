@@ -569,7 +569,7 @@ function forbiddenResponse_(message) {
 
 function doGet(e) {
   try {
-    // Bootstrap missing LAB-only Owner/Team tokens without rotating valid credentials.
+    // Read-only guard: required LAB tokens are provisioned explicitly by the Owner.
     cskLabRequireDummySheet_();
     // Authentication must never create, migrate, or rotate Script Properties.
     // Required LAB tokens are provisioned explicitly by the owner beforehand.
