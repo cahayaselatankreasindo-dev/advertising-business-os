@@ -33,6 +33,11 @@ const context = {
   cskLabRequireDummySheet_: () => ({}),
   cskLabEnsurePrivateToken_: () => ({ configured: true }),
   cskLabGuardRead_: () => ({}),
+  cskLabRequireSession_: sessionId => {
+    if (sessionId === 'TEST_SESSION_OWNER') return { email: 'owner@example.test', role: 'owner' };
+    if (sessionId === 'TEST_SESSION_TEAM') return { email: 'team@example.test', role: 'team' };
+    throw new Error('SESSION_EXPIRED');
+  },
   encodeURIComponent,
   JSON,
   String,
@@ -46,7 +51,12 @@ vm.createContext(context);
 vm.runInContext(source, context);
 
 function resetRate(key) { props.delete(key); now += 2000; }
-function invoke(action, payload) { return context.cskLabTinyFishRequest(Object.assign({ action }, payload || {})); }
+function invoke(action, payload) {
+  return context.cskLabTinyFishRequest(Object.assign({
+    action,
+    sessionId: 'TEST_SESSION_OWNER'
+  }, payload || {}));
+}
 
 let result = invoke('status');
 assert.equal(result.status, 'success');
@@ -56,6 +66,14 @@ assert.equal(JSON.stringify(result).includes('sk-tinyfish'), false);
 result = invoke('search', { query: 'percetakan signage Jakarta' });
 assert.equal(result.status, 'error');
 assert.equal(result.code, 'TINYFISH_NOT_CONFIGURED');
+
+result = invoke('status', { sessionId: 'TEST_SESSION_TEAM' });
+assert.equal(result.status, 'error');
+assert.equal(result.code, 'FORBIDDEN');
+
+result = invoke('status', { sessionId: '' });
+assert.equal(result.status, 'error');
+assert.equal(result.code, 'TINYFISH_REQUEST_FAILED');
 
 result = invoke('configure', { apiKey: 'TEST_ONLY_TINYFISH_KEY_0123456789abcdef' });
 assert.equal(result.status, 'success');
