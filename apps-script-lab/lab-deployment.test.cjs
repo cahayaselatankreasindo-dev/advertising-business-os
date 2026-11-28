@@ -82,6 +82,15 @@ assert.doesNotMatch(bridge, /localStorage|sessionStorage/);
 assert.doesNotMatch(bridge, /fetch\s*\(/);
 assert.match(index, /id="csk-auth-gate"/);
 assert.match(index, /function cskHandlePrivateLogin\(/);
+assert.match(index, /let cskStorage = window\.CSK_PRIVATE_APPS_SCRIPT \? null : window\.localStorage/);
+assert.match(index, /cskStorage = cskScopedStorage\(window\.localStorage\)/);
+assert.match(index, /createEngine\(cskStorage, privateTransport\)/);
+assert.match(index, /function sanitizeDbForRole\(/);
+assert.match(index, /db = sanitizeDbForRole\(data\)/);
+assert.match(index, /window\.CSKHandleSessionExpired = function/);
+assert.match(index, /PIN Team hanya menguji pembatasan role/);
+assert.match(bridge, /function notifyAuthFailure\(result\)/);
+
 assert.match(index, /function cskPrivateStoragePrefix\(/);
 assert.match(index, /function cskScopedStorage\(storage\)/);
 assert.match(index, /function migrateLegacyPrivateStorage\(/);
