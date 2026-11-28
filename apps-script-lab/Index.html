@@ -1614,8 +1614,10 @@
         try {
           const parsed = JSON.parse(legacyDb);
           ambiguousLegacyRole = !parsed || typeof parsed !== 'object' ||
-            Array.isArray(parsed) || parsed.role === 'team';
+            Array.isArray(parsed) || parsed.role !== 'owner';
         } catch (_) { ambiguousLegacyRole = true; }
+      } else {
+        ambiguousLegacyRole = keys.some(key => key !== DB_KEY && localStorage.getItem(key) !== null);
       }
       keys.forEach(key => {
         const legacy = localStorage.getItem(key);
@@ -1689,9 +1691,11 @@
         DB_KEY, getDbStorageKey(),
         'csk_business_os_legacy_local_backup_v1',
         'csk_business_os_before_manual_pull', 'csk_business_os_before_import',
+        'csk_business_os_conflict_recovery_v1',
         prefix + 'csk_business_os_legacy_local_backup_v1',
         prefix + 'csk_business_os_before_manual_pull',
-        prefix + 'csk_business_os_before_import'
+        prefix + 'csk_business_os_before_import',
+        prefix + 'csk_business_os_conflict_recovery_v1'
       ].forEach(scrubStoredApiToken);
     }
 
