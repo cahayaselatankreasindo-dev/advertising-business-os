@@ -321,6 +321,7 @@
       var iframe = document.createElement('iframe');
       iframe.name = frameName;
       iframe.style.display = 'none';
+      iframe.src = 'about:blank';
       var form = document.createElement('form');
       form.method = 'POST';
       form.action = url;
@@ -334,7 +335,7 @@
         input.value = String(payload[key] == null ? '' : payload[key]);
         form.appendChild(input);
       });
-      var submitted = false;
+      var awaitingResponse = false;
       var timer = setTimeout(function() {
         cleanup();
         reject(new Error('Permintaan login ke backend melewati batas waktu.'));
@@ -346,7 +347,13 @@
         if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
       }
       iframe.onload = function() {
-        if (!submitted) return;
+        // Ignore the initial about:blank load. Submit only after the target frame is ready.
+        if (!awaitingResponse) {
+          awaitingResponse = true;
+          try { form.submit(); }
+          catch (e) { cleanup(); reject(e); }
+          return;
+        }
         cleanup();
         resolve({ submitted: true });
       };
@@ -354,11 +361,8 @@
         cleanup();
         reject(new Error('Pengiriman login ke Google Apps Script gagal.'));
       };
-      document.body.appendChild(iframe);
       document.body.appendChild(form);
-      submitted = true;
-      try { form.submit(); }
-      catch (e) { cleanup(); reject(e); }
+      document.body.appendChild(iframe);
     });
   }
 
