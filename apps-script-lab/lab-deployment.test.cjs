@@ -28,6 +28,16 @@ assert.match(code, /e\.parameter\.view === "app"/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
+assert.match(self, /typeof readSheetData_ !== "function"/);
+assert.match(self, /typeof isAuthorized_ !== "function"/);
+assert.match(self, /typeof findRowById_ !== "function"/);
+assert.doesNotMatch(self, /typeof (?:readSheetData|isAuthorized|findRowById) !== "function"/);
+const autoTriggerBlock = code.match(/function autoTriggerPillars_\([\s\S]*?\n\}/);
+assert.ok(autoTriggerBlock, 'LAB auto-trigger function must exist');
+assert.match(autoTriggerBlock[0], /disabled: true/);
+assert.doesNotMatch(autoTriggerBlock[0], /AUTO_PROJECT_FROM_WON/);
+assert.match(code, /function handleAutoTrigger_\(e\)[\s\S]*?LAB trigger disabled/);
+
 
 const serverFiles = [
   'Code.gs', 'LabRequestGuard.gs', 'LabSelfTest.gs',
