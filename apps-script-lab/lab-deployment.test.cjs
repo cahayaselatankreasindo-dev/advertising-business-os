@@ -40,8 +40,8 @@ assert.doesNotMatch(smokeTestBlock[0], /cskLabEnsurePrivateToken_/);
 assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
 assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
 
-const apiEntry = code.slice(code.indexOf('function cskLabApiRequest'), code.indexOf('// ============== POST'));
-assert.doesNotMatch(apiEntry, /^\\s*cskLabEnsurePrivateToken_\\(/m, 'request path must not call the token mutator');
+const getEntry = code.slice(code.indexOf('function doGet'), code.indexOf('function cskPrivateInclude_'));
+assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);
