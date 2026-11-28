@@ -6,7 +6,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - `appsscript.json` is locked to `MYSELF` / `USER_DEPLOYING`.
 - `Code.gs` serves the owner-only UI at `.../exec?view=app`.
 - The UI calls `cskLabApiRequest` through `google.script.run`; the server selects the role-specific internal API token and never returns it to browser code.
-- Login and API requests never create, migrate, or rotate Script Properties. Owner must explicitly provision both LAB API tokens before testing; `cskLabEnsurePrivateToken_` remains a separate owner-run maintenance helper and is not called by the request path.
+- Login/API requests never create, migrate, or rotate API-token or PIN-credential properties. They may update short-lived login lockout counters for rate limiting. Owner must explicitly provision both LAB API tokens before testing; `cskLabEnsurePrivateToken_` remains a separate owner-run maintenance helper and is not called by the request path.
 - If token provisioning is needed, the Owner may manually run the private `cskLabEnsurePrivateToken_` helper in the LAB Apps Script editor after reviewing existing properties. Do not run `setupApiTokens_` during routine acceptance because it intentionally rotates both tokens.
 - Secret-returning token helpers and token-provisioning functions end with `_`, so they are private to Apps Script and cannot be invoked directly through `google.script.run`.
 - Internal sheet helpers, setup routines, trigger handlers, and self-tests are also private. The only public server functions are `doGet`, `doPost`, `cskLabApiRequest`, and `cskLabTinyFishRequest`; the two RPC endpoints enforce the authenticated session.
