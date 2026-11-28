@@ -21,6 +21,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
+- Manual Owner/Team, session, storage-isolation, migration, and iPhone Safari acceptance steps are documented in [ACCEPTANCE-CHECKLIST.md](./ACCEPTANCE-CHECKLIST.md).
 
 ## Preflight and deployment
 
