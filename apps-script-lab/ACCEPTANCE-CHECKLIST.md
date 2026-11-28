@@ -1,0 +1,101 @@
+# CSK Business OS — LAB acceptance checklist
+
+This checklist is for the isolated TEST ONLY Apps Script project. It is not permission to deploy, change Script Properties, rotate credentials, or modify production.
+
+## 1. Safety preflight
+
+- [ ] Confirm the active repository branch is `lab/session-auth-bridge-20261129`.
+- [ ] Confirm `apps-script-lab/.clasp.json` points to the documented LAB Script ID.
+- [ ] Confirm `apps-script-lab/appsscript.json` remains `MYSELF` / `USER_DEPLOYING`.
+- [ ] Confirm the bound spreadsheet is the TEST ONLY spreadsheet and contains synthetic QA records only.
+- [ ] Confirm no production Script ID, production spreadsheet, production API token, or production customer record is in use.
+- [ ] Review the first-run behavior of `cskLabEnsurePrivateToken_`: it may migrate the LAB `API_TOKEN` to `OWNER_API_TOKEN` and create missing LAB-only Owner/Team API tokens. Existing valid tokens are preserved.
+- [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
+- [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test.
+
+## 2. Source and deployment gate
+
+- [ ] Run the default LAB preflight from `apps-script-lab`: `.\deploy-lab.ps1`.
+- [ ] Confirm the script reports the expected LAB Script ID and private manifest.
+- [ ] Review the complete source diff and latest GitHub Actions result.
+- [ ] Obtain explicit approval before running `.\deploy-lab.ps1 -Push`.
+- [ ] Obtain separate explicit approval before running `.\deploy-lab.ps1 -Deploy`.
+- [ ] Do not merge this Draft PR or deploy to production as part of LAB acceptance.
+
+## 3. Owner authentication
+
+- [ ] Open the LAB Web App using the Owner's Google account and `?view=app`.
+- [ ] Confirm the login gate appears before business data is initialized.
+- [ ] Log in using the existing Owner email and PIN.
+- [ ] Confirm the server returns the Owner role and the UI displays Owner-only Finance, Marketing, Costings, Project Costs, Memory, and Analysis views.
+- [ ] Confirm the browser never receives or persists the internal Owner API token.
+- [ ] Confirm the Owner can read and write only synthetic QA records in the TEST ONLY spreadsheet.
+
+## 4. Team authentication and authorization
+
+The deployment remains `MYSELF`. Therefore, Team-role testing must be performed inside the Owner-accessible LAB shell using the configured Team email/PIN. A separate Team Google account cannot open this Web App under the current manifest.
+
+- [ ] Log out from Owner and log in using the Team email/PIN inside the Owner Google session.
+- [ ] Confirm the server returns the Team role; do not rely on a browser-selected role.
+- [ ] Confirm Finance, Memory, Marketing Spend, Costings, Project Costs, and Analysis are hidden and not rendered.
+- [ ] Confirm Team reads return only Leads, Clients, and Projects.
+- [ ] Confirm Team writes are accepted only for the permitted areas and rejected for Owner-only areas.
+- [ ] Confirm the Operations module receives no Owner Finance or Marketing arrays.
+- [ ] Confirm photo-uploader URL settings and launch controls are hidden and blocked for Team.
+- [ ] Confirm a Team request to the TinyFish endpoint is rejected.
+
+## 5. Local storage isolation
+
+Use synthetic test records only. The browser storage namespace is role-and-email scoped, but browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile.
+
+- [ ] As Owner, create one HPP draft/history item, one Email Marketing draft/consent-ledger entry, and one Operations test record.
+- [ ] Log out and log in as Team.
+- [ ] Confirm none of the Owner-only local items appear in the Team session.
+- [ ] Create separate Team test items and log back in as Owner.
+- [ ] Confirm Team items do not appear in the Owner namespace.
+- [ ] Confirm a second Team email receives a separate namespace.
+- [ ] Confirm logout and page reload return to the login gate.
+- [ ] Confirm session expiry clears the in-memory session and reloads the app; the role-specific pending queue remains in that account's own namespace.
+
+## 6. Legacy data migration and recovery
+
+- [ ] Confirm legacy local data explicitly marked with `role: "owner"` migrates only into the matching Owner/email namespace.
+- [ ] Confirm legacy data marked Team, missing a role, malformed, or conflicting is quarantined rather than loaded automatically.
+- [ ] Confirm old HPP, Email Marketing, Operations, photo-uploader, Safe Sync, backup, and conflict-recovery keys follow the same migration/quarantine decision.
+- [ ] Do not delete quarantined values during acceptance. Record their presence and preserve them for a separately approved recovery procedure.
+
+## 7. Session, logout, and PIN compatibility
+
+- [ ] Confirm a successful server request refreshes the 30-minute inactivity window.
+- [ ] Confirm an expired or revoked session clears the client session ID and returns the user to the login gate.
+- [ ] Confirm logout revokes the server session and a subsequent request is rejected.
+- [ ] Confirm existing 4-digit legacy PINs and 8–12 digit PINs remain accepted according to the configured account; do not change their hashes.
+- [ ] If testing the five-failure lockout, use only a designated LAB test account and allow the 15-minute lockout to expire. Avoid locking out the Owner account.
+- [ ] Do not change a real PIN hash merely to simulate revocation; revocation behavior is covered by automated tests.
+
+## 8. Mobile browser acceptance
+
+- [ ] Test the login gate and role views in iPhone Safari.
+- [ ] Confirm buttons, forms, scrolling, and navigation remain usable at mobile width.
+- [ ] Confirm session expiry and logout return to the login gate without exposing the prior role's module UI.
+- [ ] Confirm the pinned HPP, Email Marketing, and Operations assets load successfully.
+
+## 9. Acceptance record
+
+Record the result without including credentials or customer data.
+
+| Item | Result |
+|---|---|
+| Tested source commit | |
+| LAB deployment version | |
+| Tester / date | |
+| Owner login | Pass / Fail |
+| Team login | Pass / Fail |
+| Owner-only data restrictions | Pass / Fail |
+| Local storage isolation | Pass / Fail |
+| Legacy migration/quarantine | Pass / Fail |
+| Session expiry and logout | Pass / Fail |
+| iPhone Safari | Pass / Fail |
+| Outstanding issues | |
+
+**Release gate:** Keep PR #58 Draft until automated checks pass and the Owner completes the LAB acceptance above. Production merge or deployment requires a separate explicit approval.
