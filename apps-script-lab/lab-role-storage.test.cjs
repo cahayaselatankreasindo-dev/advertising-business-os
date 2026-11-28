@@ -79,4 +79,35 @@ assert.equal(owner2Store.getItem('csk_business_os_db'), null, 'ambiguous legacy 
 assert.equal(storage.getItem('csk_business_os_db'), null, 'ambiguous legacy data must not remain under the active global key');
 assert.ok(owner2Store.getItem('legacy_quarantine_csk_business_os_db').includes('QA-LAB-AMBIGUOUS'));
 
+
+const sanitizeStart = index.indexOf('    function sanitizeDbForRole(value) {');
+const sanitizeEnd = index.indexOf('    let db = createEmptyDb();', sanitizeStart);
+assert.ok(sanitizeStart >= 0 && sanitizeEnd > sanitizeStart, 'role sanitizer must remain present');
+const sanitizeSource = index.slice(sanitizeStart, sanitizeEnd);
+const sanitizeContext = {
+  window: { CSK_PRIVATE_APPS_SCRIPT: true },
+  serverRole: 'team',
+  createEmptyDb: () => ({ leads: [], finance: [], memory: [], marketingSpend: [], costings: [], projectCosts: [], role: 'team' })
+};
+vm.createContext(sanitizeContext);
+vm.runInContext(sanitizeSource + '\\nthis.sanitize = sanitizeDbForRole;', sanitizeContext);
+const teamData = {
+  role: 'owner', leads: [{ id: 'QA-LAB-SHARED' }],
+  finance: [{ id: 'QA-LAB-PRIVATE-FINANCE' }],
+  memory: [{ id: 'QA-LAB-PRIVATE-MEMORY' }],
+  marketingSpend: [{ id: 'QA-LAB-PRIVATE-MARKETING' }],
+  costings: [{ id: 'QA-LAB-PRIVATE-COSTING' }],
+  projectCosts: [{ id: 'QA-LAB-PRIVATE-PROJECT-COST' }]
+};
+const sanitizedTeam = sanitizeContext.sanitize(teamData);
+assert.equal(sanitizedTeam.role, 'team');
+assert.equal(sanitizedTeam.leads.length, 1);
+for (const key of ['finance', 'memory', 'marketingSpend', 'costings', 'projectCosts']) {
+  assert.deepEqual(Array.from(sanitizedTeam[key]), [], 'Team must not retain Owner-only ' + key);
+}
+sanitizeContext.serverRole = 'owner';
+const sanitizedOwner = sanitizeContext.sanitize({ finance: [{ id: 'QA-LAB-OWNER-FINANCE' }], role: 'team' });
+assert.equal(sanitizedOwner.role, 'owner');
+assert.equal(sanitizedOwner.finance.length, 1, 'Owner data must remain available to Owner');
 console.log('CSK LAB role/email scoped local storage tests passed.');
+
