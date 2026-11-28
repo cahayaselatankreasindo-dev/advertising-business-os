@@ -54,6 +54,14 @@
     }
   }
 
+  function notifyAuthFailure(result) {
+    var code = result && result.status === 'error' ? String(result.code || '') : '';
+    if (['AUTH_REQUIRED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) === -1) return result;
+    activeSessionId = '';
+    if (typeof root.CSKHandleSessionExpired === 'function') root.CSKHandleSessionExpired(code);
+    return result;
+  }
+
   function createTransport() {
     return async function (_url, init) {
       if (!activeSessionId) throw new Error('Sesi login diperlukan sebelum sinkronisasi.');
@@ -65,7 +73,7 @@
       }
       delete payload.role;
       payload.sessionId = activeSessionId;
-      var result = await callPrivateApi(payload);
+      var result = notifyAuthFailure(await callPrivateApi(payload));
       if (!result || result.status !== 'success') {
         throw new Error(result && result.message ? result.message : 'Permintaan privat ditolak.');
       }
@@ -93,7 +101,7 @@
         .withFailureHandler(function (error) {
           reject(new Error(error && error.message ? error.message : String(error)));
         });
-      runner.cskLabTinyFishRequest(request);
+      runner.withSuccessHandler(function (result) { resolve(notifyAuthFailure(result)); }).cskLabTinyFishRequest(request);
     });
   }
 
