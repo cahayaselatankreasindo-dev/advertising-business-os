@@ -136,14 +136,44 @@
   async function get(action) {
     var url = apiUrl();
     if (!url || !sessionId) throw new Error('URL backend atau sesi belum tersedia.');
-    var target = new URL(url);
-    target.searchParams.set('sessionId', sessionId);
-    if (action) target.searchParams.set('action', action);
-    var response = await fetch(target.toString(), { cache: 'no-store' });
-    if (!response.ok) throw new Error('Backend tidak merespons (' + response.status + ').');
-    var json = await response.json();
-    if (json.status !== 'success') throw new Error(json.code || json.message || 'Permintaan ditolak.');
-    return json;
+    var target;
+    try {
+      target = new URL(url);
+      target.searchParams.set('sessionId', sessionId);
+      if (action) target.searchParams.set('action', action);
+      var callbackName = '__csk_jsonp_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      target.searchParams.set('callback', callbackName);
+    } catch (e) {
+      throw new Error('URL backend tidak dapat diproses oleh browser.');
+    }
+    return new Promise(function(resolve, reject) {
+      var script = document.createElement('script');
+      var timer = setTimeout(function() {
+        cleanup();
+        reject(new Error('Backend tidak merespons dalam batas waktu.'));
+      }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        script.onerror = null;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+      }
+      window[callbackName] = function(json) {
+        cleanup();
+        if (!json || json.status !== 'success') {
+          reject(new Error((json && (json.code || json.message)) || 'Permintaan ditolak.'));
+          return;
+        }
+        resolve(json);
+      };
+      script.onerror = function() {
+        cleanup();
+        reject(new Error('Koneksi ke Google Apps Script gagal. Periksa URL dan akses Web App.'));
+      };
+      script.async = true;
+      script.src = target.toString();
+      document.head.appendChild(script);
+    });
   }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
