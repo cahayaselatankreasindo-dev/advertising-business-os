@@ -26,7 +26,13 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Obtain separate explicit approval before running `.\deploy-lab.ps1 -Deploy`.
 - [ ] Do not merge this Draft PR or deploy to production as part of LAB acceptance.
 
-## 3. Owner authentication
+## 3. Data-scope boundary
+
+- [ ] Confirm the current `sync_all` allowlist is limited to Leads, Clients, Projects, Finance, Memory, Marketing Spend, Costings, and Project Costs.
+- [ ] Treat Materials, Cost Sheets, Services, Purchase Orders, Sales Orders, Inventory Transactions, Inventory Reservations, Quotations, Commercial Quotations, Invoices, and Invoice Payments as out of scope for this LAB acceptance; do not assume they are active or synchronized.
+- [ ] Confirm the additional Leads/Projects columns remain intact after a supported-record update; do not overwrite them through manual test edits.
+
+## 4. Owner authentication
 
 - [ ] Open the LAB Web App using the Owner's Google account and `?view=app`.
 - [ ] Confirm the login gate appears before business data is initialized.
