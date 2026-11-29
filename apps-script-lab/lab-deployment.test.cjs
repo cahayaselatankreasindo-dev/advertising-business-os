@@ -207,6 +207,6 @@ console.log('CSK LAB readiness dropdown wrapper is read-only.');
 
 
 const readinessSource = read('LabSelfTest.gs');
-assert.match(readinessSource, /typeof findRowById !== "function"/);
-assert.doesNotMatch(readinessSource, /typeof findRowById_ !== "function"/);
+assert.match(readinessSource, /typeof findRowById_ !== "function"/);
+assert.doesNotMatch(readinessSource, /typeof findRowById !== "function"/);
 console.log('LAB readiness handler names match Code.gs.');
