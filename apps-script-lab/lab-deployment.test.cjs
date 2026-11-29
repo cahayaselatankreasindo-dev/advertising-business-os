@@ -85,6 +85,12 @@ assert.match(session, /CSK_LAB_LOGIN_MAX_FAILURES_ = 5/);
 assert.doesNotMatch(session, /setProperty\(["']CSK_(?:OWNER|TEAM)_PIN_HASH/);
 assert.match(tinyfish, /cskLabRequireSession_\(request\.sessionId\)/);
 assert.match(tinyfish, /identity\.role !== "owner"/);
+const tinyfishEntry = tinyfish.slice(tinyfish.indexOf('function cskLabTinyFishRequest'));
+assert.doesNotMatch(tinyfishEntry, /cskLabEnsurePrivateToken_/, 'TinyFish requests must not create or migrate API credentials');
+assert.ok(
+  tinyfishEntry.indexOf('cskLabRequireSession_') < tinyfishEntry.indexOf('cskLabGuardRead_'),
+  'TinyFish must authenticate the Owner session before checking LAB configuration'
+);
 assert.match(code, /cskLabGuardRead_\(\)/);
 assert.match(code, /cskLabGuardPost_\(payload\)/);
 assert.match(index, /CSK_PRIVATE_APPS_SCRIPT = true/);
