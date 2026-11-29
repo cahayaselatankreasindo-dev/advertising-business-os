@@ -50,6 +50,15 @@ function cskLabRequireDummySheet_() {
 }
 
 /** Read-only preflight; never prints or changes an API token. */
+/**
+ * Public, read-only entry point for the LAB readiness check.
+ * Safe to select from the Apps Script editor function dropdown.
+ * Returns status flags only; never returns PINs, hashes, or API tokens.
+ */
+function cskLabReadinessCheck() {
+  return cskLabCheckReadiness_();
+}
+
 function cskLabCheckReadiness_() {
   var ss = cskLabRequireDummySheet_();
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
