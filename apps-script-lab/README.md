@@ -19,6 +19,9 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - The manifest remains `MYSELF` / `USER_DEPLOYING`: only the Owner's Google account can open this LAB. Team PIN validates role isolation inside the Owner-accessible test shell; it does not grant Google-account access to Team members.
 - Private browser data and Safe Sync queues use separate role-and-email namespaces. Only legacy data explicitly marked as Owner migrates into the Owner namespace; Team, unknown-role, or conflicting legacy data is quarantined for manual recovery and never loaded automatically.
 - Browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile. Use separate browser profiles/devices for different people; the LAB Web App remains `MYSELF` only.
+- The current client `sync_all` contract is intentionally limited to eight areas: `Leads`, `Clients`, `Projects`, `Finance`, `Memory`, `Marketing_Spend`, `Costings`, and `Project_Costs`.
+- The TEST spreadsheet also contains legacy/placeholder tabs `Materials`, `Cost_Sheets`, `Services`, `Purchase_Orders`, `Sales_Orders`, `Inventory_Transactions`, `Inventory_Reservations`, `Quotations`, `Commercial_Quotations`, `Invoices`, and `Invoice_Payments`. These are not in `CSK_SYNC_PAYLOAD_AREAS_` and are not wired as active master-data, procurement, or inventory workflows in this LAB UI. Their presence in the spreadsheet does not mean those modules are ready; leave these tabs untouched until separately implemented and tested.
+- Existing extra columns on the supported `Leads` and `Projects` sheets are preserved during updates even when the current UI does not map them; do not treat them as editable fields in the LAB UI.
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
