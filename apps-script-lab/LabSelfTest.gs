@@ -64,7 +64,7 @@ function cskLabCheckReadiness_() {
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
       typeof getApiToken_ !== "function" ||
       typeof isAuthorized_ !== "function" ||
-      typeof findRowById_ !== "function") {
+      typeof findRowById !== "function") {
     throw new Error("Handler backend wajib tidak ditemukan di Code.gs.");
   }
   var tokens = getApiTokens_();
