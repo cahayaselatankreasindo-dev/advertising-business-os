@@ -23,17 +23,17 @@ var CSK_TINYFISH_ENDPOINTS_ = {
 
 function cskLabTinyFishRequest(request) {
   try {
-    cskLabRequireDummySheet_();
-    cskLabEnsurePrivateToken_();
-    cskLabGuardRead_();
-
     if (!request || typeof request !== "object" || Array.isArray(request)) {
       throw cskTinyFishError_("INVALID_REQUEST", "Permintaan TinyFish tidak valid.");
     }
+
+    // Authenticate and authorize before touching LAB configuration or data.
+    // API credentials must be provisioned deliberately by the Owner, never by a request.
     var identity = cskLabRequireSession_(request.sessionId);
     if (identity.role !== "owner") {
       throw cskTinyFishError_("FORBIDDEN", "Fitur riset web hanya tersedia untuk Owner.");
     }
+    cskLabGuardRead_();
     var action = String(request.action || "").toLowerCase();
     if (["status", "configure", "test", "search", "fetch", "agent_start", "agent_status"].indexOf(action) === -1) {
       throw cskTinyFishError_("ACTION_NOT_ALLOWED", "Aksi TinyFish tidak diizinkan.");
