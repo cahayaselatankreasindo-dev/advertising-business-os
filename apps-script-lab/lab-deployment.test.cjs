@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const clasp = JSON.parse(read('.clasp.json'));
@@ -210,3 +211,105 @@ const readinessSource = read('LabSelfTest.gs');
 assert.match(readinessSource, /typeof findRowById_ !== "function"/);
 assert.doesNotMatch(readinessSource, /typeof findRowById !== "function"/);
 console.log('LAB readiness handler names match Code.gs.');
+ 
+// Existing TEST sheets can contain columns newer than this backend's FIELD_MAP.
+// Updating a mapped record must preserve those unmapped values, while new rows
+// should leave unknown columns blank until a supported module owns them.
+const backendSandbox = {};
+vm.runInNewContext(code, backendSandbox, { filename: 'apps-script-lab/Code.gs' });
+
+function createFakeSheet(initialRows) {
+  const rows = initialRows.map(row => row.slice());
+  return {
+    rows,
+    getLastRow() { return rows.length; },
+    getLastColumn() { return rows[0] ? rows[0].length : 0; },
+    getDataRange() {
+      return { getValues: () => rows.map(row => row.slice()) };
+    },
+    getRange(startRow, startColumn, rowCount, columnCount) {
+      return {
+        getValues() {
+          return Array.from({ length: rowCount }, (_, r) =>
+            Array.from({ length: columnCount }, (_, c) =>
+              rows[startRow - 1 + r]?.[startColumn - 1 + c] ?? ''
+            )
+          );
+        },
+        setValues(values) {
+          values.forEach((valueRow, r) => {
+            const targetIndex = startRow - 1 + r;
+            if (!rows[targetIndex]) rows[targetIndex] = [];
+            valueRow.forEach((value, c) => {
+              rows[targetIndex][startColumn - 1 + c] = value;
+            });
+          });
+        }
+      };
+    }
+  };
+}
+
+function assertUnmappedColumnsPreserved(sheetName, extraHeaders, baseItem, updatedItem, extraValues) {
+  const contractHeaders = Array.from(backendSandbox.FIELD_MAP[sheetName].headers);
+  const headers = contractHeaders.concat(extraHeaders);
+  const existingRow = Array.from(backendSandbox.recordToRow_(sheetName, baseItem)).concat(extraValues);
+  const sheet = createFakeSheet([headers, existingRow]);
+  const spreadsheet = { getSheetByName: name => name === sheetName ? sheet : null };
+
+  const updateResult = backendSandbox.mergeSheet_(spreadsheet, sheetName, [updatedItem]);
+  assert.equal(updateResult.updated, 1, sheetName + ' existing record should update');
+  extraValues.forEach((value, index) => {
+    assert.equal(
+      sheet.rows[1][contractHeaders.length + index],
+      value,
+      sheetName + ' extra column ' + extraHeaders[index] + ' must survive an update'
+    );
+  });
+
+  const insertedItem = Object.assign({}, baseItem, { id: 'TEST-NEW-' + sheetName });
+  const insertResult = backendSandbox.mergeSheet_(spreadsheet, sheetName, [insertedItem]);
+  assert.equal(insertResult.inserted, 1, sheetName + ' new record should insert');
+  extraHeaders.forEach((header, index) => {
+    assert.equal(
+      sheet.rows[2][contractHeaders.length + index],
+      '',
+      sheetName + ' new record should leave unmapped column ' + header + ' blank'
+    );
+  });
+}
+
+assertUnmappedColumnsPreserved(
+  'Leads',
+  ['NextFollowUp', 'LastContactAt', 'FollowUpNote'],
+  {
+    id: 'TEST-LEAD-1', date: '2026-11-29', name: 'Lead lama', phone: '000000000',
+    source: 'QA', value: 100, status: 'new', notes: 'catatan lama', email: '',
+    website: '', industry: '', pic: '', picTitle: '', linkedin: '', score: 0
+  },
+  {
+    id: 'TEST-LEAD-1', date: '2026-11-29', name: 'Lead diperbarui', phone: '000000000',
+    source: 'QA', value: 100, status: 'new', notes: 'catatan baru', email: '',
+    website: '', industry: '', pic: '', picTitle: '', linkedin: '', score: 0
+  },
+  ['2026-12-01', '2026-11-28', 'Jadwalkan tindak lanjut']
+);
+
+assertUnmappedColumnsPreserved(
+  'Projects',
+  ['SuggestedPrice', 'SourceQuotationID', 'SourceInvoiceID'],
+  {
+    id: 'TEST-PROJECT-1', title: 'Proyek lama', client: 'Klien dummy', value: 100,
+    status: 'planning', deadline: '2026-12-15', notes: 'catatan lama',
+    sopChecklist: '', pic: 'Tim QA'
+  },
+  {
+    id: 'TEST-PROJECT-1', title: 'Proyek diperbarui', client: 'Klien dummy', value: 100,
+    status: 'planning', deadline: '2026-12-15', notes: 'catatan baru',
+    sopChecklist: '', pic: 'Tim QA'
+  },
+  [250000, 'TEST-QUOTE-1', 'TEST-INVOICE-1']
+);
+
+console.log('LAB sync preserves unmapped Leads and Projects columns.');
+
