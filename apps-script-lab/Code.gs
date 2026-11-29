@@ -1046,17 +1046,25 @@ function mergeSheet_(ss, sheetName, items) {
     });
   }
 
-  function buildRow_(item) {
+  function buildRow_(item, existingRow) {
     if (!map) {
-      return headerRow.map(function (h) {
-        return item[String(h).trim().toLowerCase()] === undefined
-          ? "" : item[String(h).trim().toLowerCase()];
+      return headerRow.map(function (h, index) {
+        var key = String(h).trim().toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(item, key)) {
+          var value = item[key];
+          return value === undefined || value === null ? "" : value;
+        }
+        // Preserve columns unknown to this client when an existing row is updated.
+        return existingRow && index < existingRow.length ? existingRow[index] : "";
       });
     }
     var contractRow = recordToRow_(sheetName, item);
-    return headerRow.map(function (h) {
+    return headerRow.map(function (h, index) {
       var pos = contractPos[String(h).trim().toLowerCase()];
-      return pos === undefined ? "" : contractRow[pos];
+      if (pos !== undefined) return contractRow[pos];
+      // A legacy or newer sheet may contain extra columns outside FIELD_MAP.
+      // Never blank those values during an otherwise valid record update.
+      return existingRow && index < existingRow.length ? existingRow[index] : "";
     });
   }
 
@@ -1073,10 +1081,10 @@ function mergeSheet_(ss, sheetName, items) {
     }
     seenPayloadIds[id] = true;
 
-    var newRow = buildRow_(item);
     if (Object.prototype.hasOwnProperty.call(idToRow, id)) {
       var rowIdx = idToRow[id] - 2;
       var oldRow = dataRange[rowIdx] || [];
+      var newRow = buildRow_(item, oldRow);
       var changed = false;
       for (var c = 0; c < newRow.length; c++) {
         if (String(oldRow[c]) !== String(newRow[c])) { changed = true; break; }
@@ -1088,7 +1096,7 @@ function mergeSheet_(ss, sheetName, items) {
         result.skipped++;
       }
     } else {
-      rowsToAppend.push(newRow);
+      rowsToAppend.push(buildRow_(item, null));
       result.inserted++;
     }
   });
