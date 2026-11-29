@@ -196,3 +196,11 @@ assert.match(deploy, /if \(-not \$Push -and -not \$Deploy\)/);
 assert.match(deploy, /clasp push/);
 assert.match(deploy, /clasp deploy/);
 console.log('CSK private LAB app shell and deployment isolation contract passed.');
+
+
+const selfTestSource = read('LabSelfTest.gs');
+assert.match(selfTestSource, /function cskLabReadinessCheck\(\)\s*\{\s*return cskLabCheckReadiness_\(\);/);
+const readinessWrapper = selfTestSource.match(/function cskLabReadinessCheck\(\)\s*\{[\s\S]*?\n\}/);
+assert.ok(readinessWrapper, 'readiness wrapper must be available in Apps Script function dropdown');
+assert.doesNotMatch(readinessWrapper[0], /setProperty|deleteProperty|generateApiToken_|setupCSKPinCredentials|rotateCSKPinCredentials/);
+console.log('CSK LAB readiness dropdown wrapper is read-only.');
