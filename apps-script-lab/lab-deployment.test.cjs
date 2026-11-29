@@ -217,6 +217,21 @@ console.log('LAB readiness handler names match Code.gs.');
 // should leave unknown columns blank until a supported module owns them.
 const backendSandbox = {};
 vm.runInNewContext(code, backendSandbox, { filename: 'apps-script-lab/Code.gs' });
+const syncAreaMap = JSON.parse(JSON.stringify(backendSandbox.CSK_SYNC_PAYLOAD_AREAS_));
+assert.deepEqual(Object.keys(syncAreaMap).sort(), [
+  'clients', 'costings', 'finance', 'leads', 'marketingSpend', 'memory',
+  'projectCosts', 'projects'
+].sort());
+assert.deepEqual(Object.values(syncAreaMap).sort(), [
+  'Clients', 'Costings', 'Finance', 'Leads', 'Marketing_Spend', 'Memory',
+  'Project_Costs', 'Projects'
+].sort());
+assert.ok(!Object.values(syncAreaMap).some(name => [
+  'Materials', 'Cost_Sheets', 'Services', 'Purchase_Orders', 'Sales_Orders',
+  'Inventory_Transactions', 'Inventory_Reservations', 'Quotations',
+  'Commercial_Quotations', 'Invoices', 'Invoice_Payments'
+].includes(name)));
+
 
 function createFakeSheet(initialRows) {
   const rows = initialRows.map(row => row.slice());
