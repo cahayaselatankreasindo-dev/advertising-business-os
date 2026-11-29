@@ -41,7 +41,7 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Confirm the browser never receives or persists the internal Owner API token.
 - [ ] Confirm the Owner can read and write only synthetic QA records in the TEST ONLY spreadsheet.
 
-## 4. Team authentication and authorization
+## 5. Team authentication and authorization
 
 The deployment remains `MYSELF`. Therefore, Team-role testing must be performed inside the Owner-accessible LAB shell using the configured Team email/PIN. A separate Team Google account cannot open this Web App under the current manifest.
 
@@ -54,7 +54,7 @@ The deployment remains `MYSELF`. Therefore, Team-role testing must be performed 
 - [ ] Confirm photo-uploader URL settings and launch controls are hidden and blocked for Team.
 - [ ] Confirm a Team request to the TinyFish endpoint is rejected.
 
-## 5. Local storage isolation
+## 6. Local storage isolation
 
 Use synthetic test records only. The browser storage namespace is role-and-email scoped, but browser `localStorage` is not a confidentiality boundary against someone with access to the same browser profile.
 
@@ -67,14 +67,14 @@ Use synthetic test records only. The browser storage namespace is role-and-email
 - [ ] Confirm logout and page reload return to the login gate.
 - [ ] Confirm session expiry clears the in-memory session and reloads the app; the role-specific pending queue remains in that account's own namespace.
 
-## 6. Legacy data migration and recovery
+## 7. Legacy data migration and recovery
 
 - [ ] Confirm legacy local data explicitly marked with `role: "owner"` migrates only into the matching Owner/email namespace.
 - [ ] Confirm legacy data marked Team, missing a role, malformed, or conflicting is quarantined rather than loaded automatically.
 - [ ] Confirm old HPP, Email Marketing, Operations, photo-uploader, Safe Sync, backup, and conflict-recovery keys follow the same migration/quarantine decision.
 - [ ] Do not delete quarantined values during acceptance. Record their presence and preserve them for a separately approved recovery procedure.
 
-## 7. Session, logout, and PIN compatibility
+## 8. Session, logout, and PIN compatibility
 
 - [ ] Confirm a successful server request refreshes the 30-minute inactivity window.
 - [ ] Confirm an expired or revoked session clears the client session ID and returns the user to the login gate.
@@ -83,14 +83,14 @@ Use synthetic test records only. The browser storage namespace is role-and-email
 - [ ] If testing the five-failure lockout, use only a designated LAB test account and allow the 15-minute lockout to expire. Avoid locking out the Owner account.
 - [ ] Do not change a real PIN hash merely to simulate revocation; revocation behavior is covered by automated tests.
 
-## 8. Mobile browser acceptance
+## 9. Mobile browser acceptance
 
 - [ ] Test the login gate and role views in iPhone Safari.
 - [ ] Confirm buttons, forms, scrolling, and navigation remain usable at mobile width.
 - [ ] Confirm session expiry and logout return to the login gate without exposing the prior role's module UI.
 - [ ] Confirm the pinned HPP, Email Marketing, and Operations assets load successfully.
 
-## 9. Acceptance record
+## 10. Acceptance record
 
 Record the result without including credentials or customer data.
 
