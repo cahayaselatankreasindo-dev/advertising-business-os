@@ -204,3 +204,9 @@ const readinessWrapper = selfTestSource.match(/function cskLabReadinessCheck\(\)
 assert.ok(readinessWrapper, 'readiness wrapper must be available in Apps Script function dropdown');
 assert.doesNotMatch(readinessWrapper[0], /setProperty|deleteProperty|generateApiToken_|setupCSKPinCredentials|rotateCSKPinCredentials/);
 console.log('CSK LAB readiness dropdown wrapper is read-only.');
+
+
+const readinessSource = read('LabSelfTest.gs');
+assert.match(readinessSource, /typeof findRowById !== "function"/);
+assert.doesNotMatch(readinessSource, /typeof findRowById_ !== "function"/);
+console.log('LAB readiness handler names match Code.gs.');
