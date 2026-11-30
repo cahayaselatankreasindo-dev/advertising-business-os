@@ -572,6 +572,10 @@ function doGet(e) {
     // GET is read-only; required LAB API tokens are provisioned explicitly by the Owner.
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
+    if (e && e.parameter && e.parameter.view === "pin-setup") {
+      var setupTemplate = HtmlService.createTemplateFromFile("PinSetup");
+      return setupTemplate.evaluate().setTitle("CSK LAB — PIN Setup");
+    }
     if (e && e.parameter && e.parameter.view === "app") {
       var apiUrl = ScriptApp.getService().getUrl();
       if (!apiUrl) throw new Error("URL Web App belum tersedia. Deploy LAB privat terlebih dahulu.");
@@ -1134,6 +1138,6 @@ function jsonResponse_(obj) {
 function onOpen(e) {
   SpreadsheetApp.getUi()
     .createMenu("CSK LAB")
-    .addItem("Configure Owner & Team PIN", "cskLabConfigurePinCredentials")
+    .addItem("Readiness Check", "cskLabReadinessCheck")
     .addToUi();
 }
