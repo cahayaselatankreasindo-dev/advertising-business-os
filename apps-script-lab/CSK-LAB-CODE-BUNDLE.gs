@@ -1205,12 +1205,12 @@ function cskLabConfigurePinCredentialsFromWeb(input) {
   var ownerEmail = String(input.ownerEmail || "").trim().toLowerCase();
   if (ownerEmail !== effectiveEmail) throw new Error("OWNER_EMAIL_MISMATCH");
 
-  var teamEmails = String(input.teamEmails || "").split(/[;,\\n]/)
+  var teamEmails = String(input.teamEmails || "").split(/[;,\n]/)
     .map(function(email) { return email.trim().toLowerCase(); })
     .filter(Boolean);
   var ownerPin = String(input.ownerPin || "");
   var teamPin = String(input.teamPin || "");
-  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/;
+  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
   if (!emailPattern.test(ownerEmail) || !teamEmails.length ||
       teamEmails.some(function(email) { return !emailPattern.test(email); })) {
     throw new Error("INVALID_OWNER_OR_TEAM_EMAIL");
