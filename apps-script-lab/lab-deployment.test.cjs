@@ -61,7 +61,11 @@ assert.doesNotMatch(indexBundle, /cskPrivateInclude_\('AppsScriptBridge'\)/, 'si
 assert.ok(self.includes(LAB_SHEET_ID));
 assert.ok(self.includes('function cskLabProvisionTokens()'), 'token provisioning must have a public editor entry point');
 assert.ok(self.includes('function cskLabEnsurePrivateToken_()'), 'private token helper must remain internal');
-assert.ok(session.includes('function cskLabConfigurePinCredentials()'), 'PIN setup must have a public editor entry point');
+assert.ok(session.includes('function cskLabConfigurePinCredentials()'), 'legacy editor entry point must provide mobile Web App guidance');
+assert.ok(session.includes('function cskLabConfigurePinCredentialsFromWeb(input)'), 'private Web App must expose first-time PIN setup');
+assert.match(session, /Session\.getEffectiveUser\(\)\.getEmail\(\)/, 'Owner identity must come from the executing Google account');
+assert.doesNotMatch(session, /SpreadsheetApp\.getUi\(\)/, 'PIN setup must not depend on editor UI context');
+assert.match(pinSetup, /cskLabConfigurePinCredentialsFromWeb\(payload\)/, 'mobile setup form must call the private server function');
 assert.match(session, /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/, 'PIN setup must refuse to overwrite existing or partial credentials');
 
 assert.match(code, /function doGet\(e\)/);
