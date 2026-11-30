@@ -152,8 +152,7 @@ function recordToRow_(sheetName, obj) {
 
 function setupSheet_() {
   // This setup helper is intentionally locked to the verified dummy LAB spreadsheet.
-  cskLabRequireDummySheet_();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = cskLabRequireDummySheet_();
 
   // 5 Tab lama — tidak diubah strukturnya
   const legacySheets = [
@@ -685,7 +684,7 @@ function doPost(e) {
     apiLock = LockService.getScriptLock();
     apiLock.waitLock(30000);
     lockAcquired = true;
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = cskLabRequireDummySheet_();
     const action = (payload.action || "").toLowerCase();
 
     switch (action) {
@@ -1695,7 +1694,7 @@ function cskLabRunGuardNegativeTests_() {
 
 /**
  * CSK BUSINESS OS — LAB ONLY integration smoke test.
- * Paste this file only into the container-bound Apps Script project for
+ * Install this file only in the private Apps Script project configured for
  * "TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI".
  *
  * This file MUST NOT be deployed or copied into the production script.
@@ -1708,7 +1707,7 @@ var CSK_LAB_TABLES = [
 ];
 
 function cskLabRequireDummySheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.openById(CSK_LAB_SHEET_ID);
   if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
     throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
   }
