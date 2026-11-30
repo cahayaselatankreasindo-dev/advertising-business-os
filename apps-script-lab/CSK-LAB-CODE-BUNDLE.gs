@@ -583,6 +583,10 @@ function doGet(e) {
     // GET is read-only; required LAB API tokens are provisioned explicitly by the Owner.
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
+    if (e && e.parameter && e.parameter.view === "pin-setup") {
+      var setupTemplate = HtmlService.createTemplateFromFile("PinSetup");
+      return setupTemplate.evaluate().setTitle("CSK LAB — PIN Setup");
+    }
     if (e && e.parameter && e.parameter.view === "app") {
       var apiUrl = ScriptApp.getService().getUrl();
       if (!apiUrl) throw new Error("URL Web App belum tersedia. Deploy LAB privat terlebih dahulu.");
@@ -1145,7 +1149,7 @@ function jsonResponse_(obj) {
 function onOpen(e) {
   SpreadsheetApp.getUi()
     .createMenu("CSK LAB")
-    .addItem("Configure Owner & Team PIN", "cskLabConfigurePinCredentials")
+    .addItem("Readiness Check", "cskLabReadinessCheck")
     .addToUi();
 }
 
@@ -1181,51 +1185,33 @@ function cskLabHashPin_(pin, salt) {
 
 
 /**
- * Owner-run, LAB-only first-time PIN setup.
- * Existing PIN hashes/salts are never overwritten. If any PIN hash/salt exists,
- * setup stops so a partial configuration can be reviewed manually.
- * PIN values are collected through editor prompts and are never logged/returned.
+ * Legacy editor entry point. PIN setup now uses the private mobile Web App form.
+ * Apps Script editor executions do not provide a spreadsheet UI context.
  */
 function cskLabConfigurePinCredentials() {
+  throw new Error("PIN_SETUP_USE_PRIVATE_WEB_APP: open the LAB Web App with ?view=pin-setup.");
+}
+
+/**
+ * First-time PIN setup submitted by the private Web App.
+ * The deployment must remain MYSELF / USER_DEPLOYING. The effective Google
+ * account is authoritative for the Owner email; browser-supplied identity
+ * cannot choose another Owner.
+ */
+function cskLabConfigurePinCredentialsFromWeb(input) {
   cskLabRequireDummySheet_();
-  var props = PropertiesService.getScriptProperties();
-  var credentialKeys = [
-    "CSK_OWNER_PIN_SALT", "CSK_OWNER_PIN_HASH",
-    "CSK_TEAM_PIN_SALT", "CSK_TEAM_PIN_HASH"
-  ];
-  var configuredKeys = credentialKeys.filter(function(key) {
-    return !!props.getProperty(key);
-  });
-  if (configuredKeys.length) {
-    throw new Error("PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED; no values were changed.");
-  }
+  input = input && typeof input === "object" ? input : {};
+  var effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  if (!effectiveEmail) throw new Error("OWNER_IDENTITY_UNAVAILABLE");
+  var ownerEmail = String(input.ownerEmail || "").trim().toLowerCase();
+  if (ownerEmail !== effectiveEmail) throw new Error("OWNER_EMAIL_MISMATCH");
 
-  var ui = SpreadsheetApp.getUi();
-  function ask_(label, existingValue) {
-    if (existingValue) return String(existingValue).trim();
-    var response = ui.prompt(
-      "CSK LAB PIN Setup",
-      label,
-      ui.ButtonSet.OK_CANCEL
-    );
-    if (response.getSelectedButton() !== ui.Button.OK) return null;
-    return String(response.getResponseText() || "").trim();
-  }
-
-  var ownerEmail = ask_("Masukkan email Owner yang diizinkan:", props.getProperty("CSK_OWNER_EMAIL"));
-  if (ownerEmail === null) return { status: "cancelled", configured: false };
-  var teamEmailsRaw = ask_("Masukkan email Team yang diizinkan (satu atau beberapa, pisahkan dengan koma):", props.getProperty("CSK_TEAM_EMAILS"));
-  if (teamEmailsRaw === null) return { status: "cancelled", configured: false };
-  var ownerPin = ask_("Masukkan PIN Owner (4 digit atau 8-12 digit):", "");
-  if (ownerPin === null) return { status: "cancelled", configured: false };
-  var teamPin = ask_("Masukkan PIN Team (4 digit atau 8-12 digit, harus berbeda):", "");
-  if (teamPin === null) return { status: "cancelled", configured: false };
-
-  ownerEmail = String(ownerEmail || "").trim().toLowerCase();
-  var teamEmails = String(teamEmailsRaw || "").split(/[;,\n]/)
+  var teamEmails = String(input.teamEmails || "").split(/[;,\\n]/)
     .map(function(email) { return email.trim().toLowerCase(); })
     .filter(Boolean);
-  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+  var ownerPin = String(input.ownerPin || "");
+  var teamPin = String(input.teamPin || "");
+  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/;
   if (!emailPattern.test(ownerEmail) || !teamEmails.length ||
       teamEmails.some(function(email) { return !emailPattern.test(email); })) {
     throw new Error("INVALID_OWNER_OR_TEAM_EMAIL");
@@ -1240,29 +1226,47 @@ function cskLabConfigurePinCredentials() {
     throw new Error("INVALID_OR_DUPLICATE_PIN");
   }
 
-  var ownerSalt = Utilities.getUuid() + Utilities.getUuid();
-  var teamSalt = Utilities.getUuid() + Utilities.getUuid();
-  var values = {
-    CSK_OWNER_EMAIL: ownerEmail,
-    CSK_TEAM_EMAILS: teamEmails.join(","),
-    CSK_OWNER_PIN_SALT: ownerSalt,
-    CSK_OWNER_PIN_HASH: cskLabHashPin_(ownerPin, ownerSalt),
-    CSK_TEAM_PIN_SALT: teamSalt,
-    CSK_TEAM_PIN_HASH: cskLabHashPin_(teamPin, teamSalt)
-  };
-  props.setProperties(values, false);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var credentialKeys = [
+      "CSK_OWNER_EMAIL", "CSK_TEAM_EMAILS",
+      "CSK_OWNER_PIN_SALT", "CSK_OWNER_PIN_HASH",
+      "CSK_TEAM_PIN_SALT", "CSK_TEAM_PIN_HASH"
+    ];
+    var configuredKeys = credentialKeys.filter(function(key) {
+      return !!props.getProperty(key);
+    });
+    if (configuredKeys.length) {
+      throw new Error("PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED; no values were changed.");
+    }
 
-  var status = {
-    status: "success",
-    ownerEmailConfigured: true,
-    teamEmailsConfigured: teamEmails.length,
-    ownerPinHashConfigured: true,
-    teamPinHashConfigured: true
-  };
-  Logger.log(JSON.stringify(status));
-  ownerPin = "";
-  teamPin = "";
-  return status;
+    var ownerSalt = Utilities.getUuid() + Utilities.getUuid();
+    var teamSalt = Utilities.getUuid() + Utilities.getUuid();
+    props.setProperties({
+      CSK_OWNER_EMAIL: ownerEmail,
+      CSK_TEAM_EMAILS: teamEmails.join(","),
+      CSK_OWNER_PIN_SALT: ownerSalt,
+      CSK_OWNER_PIN_HASH: cskLabHashPin_(ownerPin, ownerSalt),
+      CSK_TEAM_PIN_SALT: teamSalt,
+      CSK_TEAM_PIN_HASH: cskLabHashPin_(teamPin, teamSalt)
+    }, false);
+
+    ownerPin = "";
+    teamPin = "";
+    input.ownerPin = "";
+    input.teamPin = "";
+    return {
+      status: "success",
+      ownerEmailConfigured: true,
+      teamEmailsConfigured: teamEmails.length,
+      ownerPinHashConfigured: true,
+      teamPinHashConfigured: true
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function cskLabConstantTimeEquals_(left, right) {
