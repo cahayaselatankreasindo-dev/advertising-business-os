@@ -58,9 +58,9 @@ assert.doesNotMatch(indexBundle, /<script>\s*<script>/i, 'single-file HTML bundl
 assert.doesNotMatch(indexBundle, /<\/script>\s*<\/script>/i, 'single-file HTML bundle must not duplicate closing script tags');
 assert.doesNotMatch(indexBundle, /cskPrivateInclude_\('AppsScriptBridge'\)/, 'single-file HTML bundle must inline its bridge');
 assert.ok(self.includes(LAB_SHEET_ID));
-assert.match(self, /function cskLabProvisionTokens\\(\\)/, 'token provisioning must have a public editor entry point');
-assert.match(self, /function cskLabEnsurePrivateToken_\\(\\)/, 'private token helper must remain internal');
-assert.match(session, /function cskLabConfigurePinCredentials\\(\\)/, 'PIN setup must have a public editor entry point');
+assert.ok(self.includes('function cskLabProvisionTokens()'), 'token provisioning must have a public editor entry point');
+assert.ok(self.includes('function cskLabEnsurePrivateToken_()'), 'private token helper must remain internal');
+assert.ok(session.includes('function cskLabConfigurePinCredentials()'), 'PIN setup must have a public editor entry point');
 assert.match(session, /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/, 'PIN setup must refuse to overwrite existing or partial credentials');
 
 assert.match(code, /function doGet\(e\)/);
