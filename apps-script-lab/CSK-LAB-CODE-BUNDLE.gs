@@ -7,9 +7,7 @@
  * LabHandlerVerification.gs, and TinyFishService.gs.
  */
 
-/* ==================== Code.gs ==================== */
-
-/**
+/* ==================== Code.gs ==================== */\n\n/**
  * CSK BUSINESS OS — APPS SCRIPT LAB BACKEND (TEST ONLY).
  *
  * This file is ONLY for the spreadsheet:
@@ -1138,11 +1136,7 @@ function mergeSheet_(ss, sheetName, items) {
 function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-/* ==================== LabSessionAuth.gs ==================== */
-
-/**
+}\n\n/* ==================== LabSessionAuth.gs ==================== */\n\n/**
  * CSK LAB session authentication.
  * PIN hashes and email allowlists must already exist in this LAB project's
  * Script Properties. This module never creates, resets, or rotates PINs.
@@ -1168,6 +1162,92 @@ function cskLabHashPin_(pin, salt) {
     ));
   }
   return value;
+}
+
+
+/**
+ * Owner-run, LAB-only first-time PIN setup.
+ * Existing PIN hashes/salts are never overwritten. If any PIN hash/salt exists,
+ * setup stops so a partial configuration can be reviewed manually.
+ * PIN values are collected through editor prompts and are never logged/returned.
+ */
+function cskLabConfigurePinCredentials() {
+  cskLabRequireDummySheet_();
+  var props = PropertiesService.getScriptProperties();
+  var credentialKeys = [
+    "CSK_OWNER_PIN_SALT", "CSK_OWNER_PIN_HASH",
+    "CSK_TEAM_PIN_SALT", "CSK_TEAM_PIN_HASH"
+  ];
+  var configuredKeys = credentialKeys.filter(function(key) {
+    return !!props.getProperty(key);
+  });
+  if (configuredKeys.length) {
+    throw new Error("PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED; no values were changed.");
+  }
+
+  var ui = SpreadsheetApp.getUi();
+  function ask_(label, existingValue) {
+    if (existingValue) return String(existingValue).trim();
+    var response = ui.prompt(
+      "CSK LAB PIN Setup",
+      label,
+      ui.ButtonSet.OK_CANCEL
+    );
+    if (response.getSelectedButton() !== ui.Button.OK) return null;
+    return String(response.getResponseText() || "").trim();
+  }
+
+  var ownerEmail = ask_("Masukkan email Owner yang diizinkan:", props.getProperty("CSK_OWNER_EMAIL"));
+  if (ownerEmail === null) return { status: "cancelled", configured: false };
+  var teamEmailsRaw = ask_("Masukkan email Team yang diizinkan (satu atau beberapa, pisahkan dengan koma):", props.getProperty("CSK_TEAM_EMAILS"));
+  if (teamEmailsRaw === null) return { status: "cancelled", configured: false };
+  var ownerPin = ask_("Masukkan PIN Owner (4 digit atau 8-12 digit):", "");
+  if (ownerPin === null) return { status: "cancelled", configured: false };
+  var teamPin = ask_("Masukkan PIN Team (4 digit atau 8-12 digit, harus berbeda):", "");
+  if (teamPin === null) return { status: "cancelled", configured: false };
+
+  ownerEmail = String(ownerEmail || "").trim().toLowerCase();
+  var teamEmails = String(teamEmailsRaw || "").split(/[;,\\n]/)
+    .map(function(email) { return email.trim().toLowerCase(); })
+    .filter(Boolean);
+  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/;
+  if (!emailPattern.test(ownerEmail) || !teamEmails.length ||
+      teamEmails.some(function(email) { return !emailPattern.test(email); })) {
+    throw new Error("INVALID_OWNER_OR_TEAM_EMAIL");
+  }
+  if (teamEmails.indexOf(ownerEmail) >= 0 ||
+      teamEmails.some(function(email, index) { return teamEmails.indexOf(email) !== index; })) {
+    throw new Error("OWNER_AND_TEAM_EMAILS_MUST_BE_DISTINCT");
+  }
+  if (!/^(?:[0-9]{4}|[0-9]{8,12})$/.test(ownerPin) ||
+      !/^(?:[0-9]{4}|[0-9]{8,12})$/.test(teamPin) ||
+      ownerPin === teamPin) {
+    throw new Error("INVALID_OR_DUPLICATE_PIN");
+  }
+
+  var ownerSalt = Utilities.getUuid() + Utilities.getUuid();
+  var teamSalt = Utilities.getUuid() + Utilities.getUuid();
+  var values = {
+    CSK_OWNER_EMAIL: ownerEmail,
+    CSK_TEAM_EMAILS: teamEmails.join(","),
+    CSK_OWNER_PIN_SALT: ownerSalt,
+    CSK_OWNER_PIN_HASH: cskLabHashPin_(ownerPin, ownerSalt),
+    CSK_TEAM_PIN_SALT: teamSalt,
+    CSK_TEAM_PIN_HASH: cskLabHashPin_(teamPin, teamSalt)
+  };
+  props.setProperties(values, false);
+
+  var status = {
+    status: "success",
+    ownerEmailConfigured: true,
+    teamEmailsConfigured: teamEmails.length,
+    ownerPinHashConfigured: true,
+    teamPinHashConfigured: true
+  };
+  Logger.log(JSON.stringify(status));
+  ownerPin = "";
+  teamPin = "";
+  return status;
 }
 
 function cskLabConstantTimeEquals_(left, right) {
@@ -1347,11 +1427,7 @@ function cskLabRequireSession_(sessionId) {
 function cskLabLogout_(sessionId) {
   CacheService.getScriptCache().remove(cskLabSessionKey_(sessionId));
   return { status: "success", message: "Sesi ditutup." };
-}
-
-/* ==================== LabRequestGuard.gs ==================== */
-
-/**
+}\n\n/* ==================== LabRequestGuard.gs ==================== */\n\n/**
  * CSK Business OS — LAB TEST ONLY, NOT PRODUCTION.
  *
  * The private Google Apps Script LAB Web App currently uses Code.gs doGet/doPost.
@@ -1590,11 +1666,7 @@ function cskLabRunGuardNegativeTests_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}
-
-/* ==================== LabSelfTest.gs ==================== */
-
-/**
+}\n\n/* ==================== LabSelfTest.gs ==================== */\n\n/**
  * CSK BUSINESS OS — LAB ONLY integration smoke test.
  * Paste this file only into the container-bound Apps Script project for
  * "TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI".
@@ -1729,6 +1801,29 @@ function cskLabEnsurePrivateToken_() {
     configured: true,
     rolesConfigured: 2
   };
+}
+
+
+/**
+ * Public Apps Script editor entry point for LAB-only token provisioning.
+ * Preserves an existing Owner token, creates only missing LAB tokens, and
+ * returns configuration flags only. Never returns secret values.
+ */
+function cskLabProvisionTokens() {
+  var provisioned = cskLabEnsurePrivateToken_();
+  var tokens = getApiTokens_();
+  if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
+    throw new Error("LAB_TOKEN_PROVISIONING_FAILED");
+  }
+  var status = {
+    status: "success",
+    ownerApiTokenConfigured: true,
+    teamApiTokenConfigured: true,
+    createdOwner: !!provisioned.createdOwner,
+    createdTeam: !!provisioned.createdTeam
+  };
+  Logger.log(JSON.stringify(status));
+  return status;
 }
 
 function cskLabParseOutput_(output) {
@@ -1990,11 +2085,7 @@ function cskLabRunRoleIsolationTests_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}
-
-/* ==================== LabHandlerVerification.gs ==================== */
-
-/**
+}\n\n/* ==================== LabHandlerVerification.gs ==================== */\n\n/**
  * CSK Business OS — LAB ONLY: safe handler integration check.
  * Non-mutating real doPost rejection test; no email actions and no writes.
  * DO NOT use in production Apps Script.
@@ -2066,11 +2157,7 @@ function cskLabVerifyActiveHandlers_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}
-
-/* ==================== TinyFishService.gs ==================== */
-
-/**
+}\n\n/* ==================== TinyFishService.gs ==================== */\n\n/**
  * CSK Business OS — TinyFish server-side integration.
  *
  * LAB ONLY. The TinyFish API key is read from Apps Script Script Properties:
@@ -2418,4 +2505,4 @@ function cskTinyFishAgentStatus_(request) {
     } : null,
     steps: steps
   };
-}
+}\n
