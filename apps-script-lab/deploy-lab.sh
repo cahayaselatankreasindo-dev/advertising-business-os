@@ -45,6 +45,8 @@ node --check --input-type=commonjs < TinyFishService.gs
 node --check --input-type=commonjs < AppsScriptBridge.html
 node lab-session-auth.test.cjs
 node lab-apps-script-bridge.test.cjs
+node lab-api-session-routing.test.cjs
+node lab-backend-role-isolation.test.cjs
 node lab-role-storage.test.cjs
 node lab-deployment.test.cjs
 node tinyfish-service.test.cjs
