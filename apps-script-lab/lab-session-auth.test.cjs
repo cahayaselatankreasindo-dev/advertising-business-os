@@ -60,6 +60,7 @@ vm.runInContext(source, context);
 const ownerPin = '8251'; // legacy 4-digit PIN hash must remain verifiable
 const teamPin = '64192837';
 const ownerSalt = 'OWNER_TEST_SALT_ONLY';
+properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
 const teamSalt = 'TEAM_TEST_SALT_ONLY';
 
 const setupResult = context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'owner@example.test', teamEmails: 'team@example.test', ownerPin, teamPin });
