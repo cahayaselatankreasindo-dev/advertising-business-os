@@ -11,7 +11,6 @@ const properties = new Map();
 const sessions = new Map();
 let now = 1_800_000_000_000;
 let dummyGuardCalls = 0;
-let promptAnswers = [];
 let uuidCounter = 0;
 
 const context = {
@@ -36,13 +35,7 @@ const context = {
       }
     })
   },
-  SpreadsheetApp: {
-    getUi: () => ({
-      ButtonSet: { OK_CANCEL: 'OK_CANCEL' },
-      Button: { OK: 'OK', CANCEL: 'CANCEL' },
-      prompt: () => promptAnswers.shift()
-    })
-  },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.test' }) },
   CacheService: {
     getScriptCache: () => ({
       put: (key, value, ttl) => sessions.set(key, { value: String(value), expires: now + ttl * 1000 }),
@@ -69,13 +62,7 @@ const teamPin = '64192837';
 const ownerSalt = 'OWNER_TEST_SALT_ONLY';
 const teamSalt = 'TEAM_TEST_SALT_ONLY';
 
-properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
-promptAnswers = [
-  { getSelectedButton: () => 'OK', getResponseText: () => 'team@example.test' },
-  { getSelectedButton: () => 'OK', getResponseText: () => ownerPin },
-  { getSelectedButton: () => 'OK', getResponseText: () => teamPin }
-];
-const setupResult = context.cskLabConfigurePinCredentials();
+const setupResult = context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'owner@example.test', teamEmails: 'team@example.test', ownerPin, teamPin });
 assert.equal(setupResult.status, 'success');
 assert.equal(setupResult.ownerEmailConfigured, true);
 assert.equal(setupResult.teamEmailsConfigured, 1);
@@ -89,11 +76,13 @@ assert.ok(![...properties.values()].includes(ownerPin), 'raw Owner PIN must neve
 assert.ok(![...properties.values()].includes(teamPin), 'raw Team PIN must never be stored');
 const propertiesAfterSetup = new Map(properties);
 assert.throws(
-  () => context.cskLabConfigurePinCredentials(),
+  () => context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'owner@example.test', teamEmails: 'team@example.test', ownerPin, teamPin }),
   /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/,
   're-running setup must not overwrite existing PIN credentials'
 );
 assert.deepEqual(new Map(properties), propertiesAfterSetup, 'existing PIN properties must remain unchanged');
+assert.throws(() => context.cskLabConfigurePinCredentials(), /PIN_SETUP_USE_PRIVATE_WEB_APP/, 'editor setup must direct the owner to the mobile Web App form');
+assert.throws(() => context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'attacker@example.test', teamEmails: 'team@example.test', ownerPin, teamPin }), /OWNER_EMAIL_MISMATCH/, 'browser cannot nominate another Owner identity');
 
 assert.throws(
   () => context.cskLabLogin_('unknown@example.test', ownerPin, 'u'.repeat(64)),
