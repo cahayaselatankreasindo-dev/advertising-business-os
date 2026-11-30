@@ -3,6 +3,7 @@
 This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY Apps Script project.
 
 - `.clasp.json` targets the exact LAB Script ID, not production.
+- All backend database access uses `SpreadsheetApp.openById()` with the exact approved LAB spreadsheet ID. It does not depend on the Apps Script project's active/container spreadsheet.
 - `appsscript.json` is locked to `MYSELF` / `USER_DEPLOYING`.
 - `Code.gs` serves the owner-only UI at `.../exec?view=app`.
 - The UI calls `cskLabApiRequest` through `google.script.run`; the server selects the role-specific internal API token and never returns it to browser code.
