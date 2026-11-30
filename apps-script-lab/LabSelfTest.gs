@@ -135,6 +135,29 @@ function cskLabEnsurePrivateToken_() {
   };
 }
 
+
+/**
+ * Public Apps Script editor entry point for LAB-only token provisioning.
+ * Preserves an existing Owner token, creates only missing LAB tokens, and
+ * returns configuration flags only. Never returns secret values.
+ */
+function cskLabProvisionTokens() {
+  var provisioned = cskLabEnsurePrivateToken_();
+  var tokens = getApiTokens_();
+  if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
+    throw new Error("LAB_TOKEN_PROVISIONING_FAILED");
+  }
+  var status = {
+    status: "success",
+    ownerApiTokenConfigured: true,
+    teamApiTokenConfigured: true,
+    createdOwner: !!provisioned.createdOwner,
+    createdTeam: !!provisioned.createdTeam
+  };
+  Logger.log(JSON.stringify(status));
+  return status;
+}
+
 function cskLabParseOutput_(output) {
   if (!output || typeof output.getContent !== "function") {
     throw new Error("Apps Script tidak mengembalikan respons TextOutput.");
