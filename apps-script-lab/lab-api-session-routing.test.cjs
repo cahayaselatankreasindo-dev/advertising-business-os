@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
-const match = source.match(/function cskLabApiRequest\\(payload\\) \\{[\\s\\S]*?\\n\\}/);
+const match = source.match(/function cskLabApiRequest\(payload\) \{[\s\S]*?\n\}/);
 assert.ok(match, 'private API bridge entry point must exist');
 
 const calls = {
