@@ -1139,6 +1139,15 @@ function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+/** Spreadsheet UI menu: PIN setup must be launched from the bound spreadsheet,
+ * not from the Apps Script editor Run button (editor executions have no UI context).
+ */
+function onOpen(e) {
+  SpreadsheetApp.getUi()
+    .createMenu("CSK LAB")
+    .addItem("Configure Owner & Team PIN", "cskLabConfigurePinCredentials")
+    .addToUi();
+}
 
 /* ==================== LabSessionAuth.gs ==================== */
 
