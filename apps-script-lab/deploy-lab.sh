@@ -29,7 +29,7 @@ const guard = fs.readFileSync('LabRequestGuard.gs', 'utf8');
 const self = fs.readFileSync('LabSelfTest.gs', 'utf8');
 const expected = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
 const production = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
-const sheet = '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y';
+const sheet = '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg';
 if (clasp.scriptId !== expected || clasp.scriptId === production) throw new Error('STOP: target bukan Script ID LAB.');
 if (manifest.webapp?.access !== 'MYSELF' || manifest.webapp?.executeAs !== 'USER_DEPLOYING') throw new Error('STOP: manifest wajib private MYSELF / USER_DEPLOYING.');
 if (!self.includes(sheet) || !guard.includes('cskLabRequireDummySheet_') || !code.includes('cskLabGuardPost_(payload)')) throw new Error('STOP: guard atau spreadsheet LAB tidak cocok.');
