@@ -1230,7 +1230,6 @@ function cskLabConfigurePinCredentialsFromWeb(input) {
   try {
     var props = PropertiesService.getScriptProperties();
     var credentialKeys = [
-      "CSK_OWNER_EMAIL", "CSK_TEAM_EMAILS",
       "CSK_OWNER_PIN_SALT", "CSK_OWNER_PIN_HASH",
       "CSK_TEAM_PIN_SALT", "CSK_TEAM_PIN_HASH"
     ];
@@ -1239,6 +1238,17 @@ function cskLabConfigurePinCredentialsFromWeb(input) {
     });
     if (configuredKeys.length) {
       throw new Error("PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED; no values were changed.");
+    }
+
+    var savedOwnerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
+    if (savedOwnerEmail && savedOwnerEmail !== ownerEmail) {
+      throw new Error("OWNER_EMAIL_ALREADY_CONFIGURED_MISMATCH");
+    }
+    var savedTeamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
+      .split(/[;,\\n]/).map(function(email) { return email.trim().toLowerCase(); }).filter(Boolean);
+    if (savedTeamEmails.length &&
+        savedTeamEmails.slice().sort().join(",") !== teamEmails.slice().sort().join(",")) {
+      throw new Error("TEAM_EMAILS_ALREADY_CONFIGURED_MISMATCH");
     }
 
     var ownerSalt = Utilities.getUuid() + Utilities.getUuid();
