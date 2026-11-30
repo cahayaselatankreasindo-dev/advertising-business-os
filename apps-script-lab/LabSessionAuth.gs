@@ -69,10 +69,10 @@ function cskLabConfigurePinCredentials() {
   if (teamPin === null) return { status: "cancelled", configured: false };
 
   ownerEmail = String(ownerEmail || "").trim().toLowerCase();
-  var teamEmails = String(teamEmailsRaw || "").split(/[;,\\n]/)
+  var teamEmails = String(teamEmailsRaw || "").split(/[;,\n]/)
     .map(function(email) { return email.trim().toLowerCase(); })
     .filter(Boolean);
-  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/;
+  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
   if (!emailPattern.test(ownerEmail) || !teamEmails.length ||
       teamEmails.some(function(email) { return !emailPattern.test(email); })) {
     throw new Error("INVALID_OWNER_OR_TEAM_EMAIL");
