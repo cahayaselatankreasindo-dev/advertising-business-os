@@ -55,6 +55,9 @@ assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend
 assert.doesNotMatch(codeBundle, /tokenResult\.created/, 'manual backend bundle must not retain the stale smoke-test reference');
 assert.ok(codeBundle.includes('teamPrivateSyncRejected'), 'manual backend bundle must include current Team private-write tests');
 assert.ok(indexBundle.includes('root.CSKAppsScriptTransport'), 'manual HTML bundle must include the current private bridge');
+assert.ok(indexBundle.includes(bridge.trimEnd()), 'manual HTML bundle must inline the exact current bridge source');
+assert.doesNotMatch(indexBundle, /<script>\\s*<script>/i, 'single-file HTML bundle must not nest script tags around the bridge');
+assert.doesNotMatch(indexBundle, /<\\/script>\\s*<\\/script>/i, 'single-file HTML bundle must not duplicate closing script tags');
 assert.doesNotMatch(indexBundle, /cskPrivateInclude_\('AppsScriptBridge'\)/, 'single-file HTML bundle must inline its bridge');
 assert.ok(self.includes(LAB_SHEET_ID));
 assert.match(code, /function doGet\(e\)/);
