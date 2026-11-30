@@ -47,8 +47,9 @@ for (const [name, source] of [
     'single-file backend bundle must contain current ' + name);
 }
 const bridgeInclude = "    <?!= cskPrivateInclude_('AppsScriptBridge'); ?>";
-assert.ok(index.includes(bridgeInclude), 'Index.html must include the private bridge template');
-assert.equal(indexBundle, index.replace(bridgeInclude, '  <script>\n' + bridge.trimEnd() + '\n  </script>'),
+const bridgeIncludeBlock = "  <script>\n" + bridgeInclude + "\n  </script>";
+assert.ok(index.includes(bridgeIncludeBlock), 'Index.html must include the private bridge template');
+assert.equal(indexBundle, index.replace(bridgeIncludeBlock, '  <script>\n' + bridge.trimEnd() + '\n  </script>'),
   'single-file HTML bundle must match current Index.html and AppsScriptBridge.html');
 assert.ok(codeBundle.includes('function cskLabRunAllAcceptanceTests_()'), 'manual backend bundle must include the current acceptance runner');
 assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend bundle must parse as JavaScript');
@@ -56,8 +57,8 @@ assert.doesNotMatch(codeBundle, /tokenResult\.created/, 'manual backend bundle m
 assert.ok(codeBundle.includes('teamPrivateSyncRejected'), 'manual backend bundle must include current Team private-write tests');
 assert.ok(indexBundle.includes('root.CSKAppsScriptTransport'), 'manual HTML bundle must include the current private bridge');
 assert.ok(indexBundle.includes(bridge.trimEnd()), 'manual HTML bundle must inline the exact current bridge source');
-assert.doesNotMatch(indexBundle, /<script>\\s*<script>/i, 'single-file HTML bundle must not nest script tags around the bridge');
-assert.doesNotMatch(indexBundle, /<\\/script>\\s*<\\/script>/i, 'single-file HTML bundle must not duplicate closing script tags');
+assert.doesNotMatch(indexBundle, /<script>\s*<script>/i, 'single-file HTML bundle must not nest script tags around the bridge');
+assert.doesNotMatch(indexBundle, /<\/script>\s*<\/script>/i, 'single-file HTML bundle must not duplicate closing script tags');
 assert.doesNotMatch(indexBundle, /cskPrivateInclude_\('AppsScriptBridge'\)/, 'single-file HTML bundle must inline its bridge');
 assert.ok(self.includes(LAB_SHEET_ID));
 assert.match(code, /function doGet\(e\)/);
