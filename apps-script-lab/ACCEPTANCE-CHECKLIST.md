@@ -10,12 +10,12 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Confirm the bound spreadsheet is the TEST ONLY spreadsheet and contains synthetic QA records only.
 - [ ] Confirm no production Script ID, production spreadsheet, production API token, or production customer record is in use.
 - [ ] Confirm `OWNER_API_TOKEN` and `TEAM_API_TOKEN` already exist in LAB Script Properties before first login. API requests fail closed if either is missing; the request path does not create, migrate, or rotate them.
-- [ ] If the Owner explicitly chooses to provision them, run `cskLabEnsurePrivateToken_` manually from the Apps Script editor in the LAB project only, after reviewing the existing token properties. It may migrate legacy `API_TOKEN` and generate missing LAB-only Owner/Team API tokens. Never run it in production.
+- [ ] If either LAB API token is missing, run the public editor function `cskLabProvisionTokens()`. It preserves a valid Owner token, creates only missing LAB tokens, and returns status flags only. Never run it in production.
 - [ ] Do not run `setupApiTokens_` during routine acceptance; it intentionally rotates both API tokens and deletes the legacy `API_TOKEN` property.
-- [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
+- [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. If PIN hashes/salts are absent, run `cskLabConfigurePinCredentials()` from the LAB editor. It prompts for the allowlisted emails and PINs, stores salted hashes only, and refuses to overwrite existing/partial hashes. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
 - [ ] Run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor and confirm the TEST ONLY spreadsheet, Owner/Team API tokens, PIN configuration, and session-auth module are ready. The function returns status flags only and never exposes credentials.
 - [ ] Inspect installable triggers. Confirm no automatic project-conversion or email-outreach triggers are active. If legacy handlers exist, run removeLegacyOutreachTriggers_() in the LAB editor only, then verify they are gone.
-- [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test.
+- [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test. The setup helper is first-time-only and refuses existing/partial PIN credentials.
 
 ## 2. Source and deployment gate
 
