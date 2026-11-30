@@ -6,6 +6,8 @@ const vm = require('node:vm');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const clasp = JSON.parse(read('.clasp.json'));
+const claspIgnore = read('.claspignore');
+
 const manifest = JSON.parse(read('appsscript.json'));
 const code = read('Code.gs');
 const guard = read('LabRequestGuard.gs');
@@ -26,6 +28,8 @@ assert.equal(clasp.scriptId, LAB_SCRIPT_ID);
 assert.equal(manifest.webapp.access, 'MYSELF');
 assert.equal(manifest.webapp.executeAs, 'USER_DEPLOYING');
 assert.notEqual(clasp.scriptId, PRODUCTION_SCRIPT_ID);
+assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\\.gs$/m, 'manual backend bundle must not be uploaded beside individual source files');
+assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
 assert.ok(self.includes(LAB_SHEET_ID));
 assert.match(code, /function doGet\(e\)/);
 assert.match(code, /e\.parameter\.view === "app"/);
