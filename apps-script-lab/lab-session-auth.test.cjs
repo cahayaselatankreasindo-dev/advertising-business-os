@@ -55,6 +55,7 @@ const context = {
   LockService: {
     getScriptLock: () => ({ waitLock: () => true, releaseLock: () => {} })
   },
+  Logger: { log: () => {} },
   cskLabRequireDummySheet_: () => { dummyGuardCalls += 1; return { getId: () => 'TEST_ONLY' }; }
 };
 
