@@ -33,6 +33,7 @@ assert.notEqual(clasp.scriptId, PRODUCTION_SCRIPT_ID);
 assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\.gs$/m, 'manual backend bundle must not be uploaded beside individual source files');
 assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
 assert.ok(codeBundle.includes('function cskLabRunAllAcceptanceTests_()'), 'manual backend bundle must include the current acceptance runner');
+assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend bundle must parse as JavaScript');
 assert.doesNotMatch(codeBundle, /tokenResult\.created/, 'manual backend bundle must not retain the stale smoke-test reference');
 assert.ok(codeBundle.includes('teamPrivateSyncRejected'), 'manual backend bundle must include current Team private-write tests');
 assert.ok(indexBundle.includes('root.CSKAppsScriptTransport'), 'manual HTML bundle must include the current private bridge');
