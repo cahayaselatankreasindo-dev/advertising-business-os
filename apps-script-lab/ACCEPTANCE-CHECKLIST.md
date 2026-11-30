@@ -7,7 +7,7 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Confirm the active repository branch is `lab/session-auth-bridge-20261129`.
 - [ ] Confirm `apps-script-lab/.clasp.json` points to the documented LAB Script ID.
 - [ ] Confirm `apps-script-lab/appsscript.json` remains `MYSELF` / `USER_DEPLOYING`.
-- [ ] Confirm the bound spreadsheet is the TEST ONLY spreadsheet and contains synthetic QA records only.
+- [ ] Confirm the LAB backend opens the exact TEST ONLY spreadsheet ID through `SpreadsheetApp.openById()` and that it contains synthetic QA records only. The script must not rely on whichever spreadsheet happens to be active.
 - [ ] Confirm no production Script ID, production spreadsheet, production API token, or production customer record is in use.
 - [ ] Confirm `OWNER_API_TOKEN` and `TEAM_API_TOKEN` already exist in LAB Script Properties before first login. API requests fail closed if either is missing; the request path does not create, migrate, or rotate them.
 - [ ] If either LAB API token is missing, run the public editor function `cskLabProvisionTokens()`. It preserves a valid Owner token, creates only missing LAB tokens, and returns status flags only. Never run it in production.
