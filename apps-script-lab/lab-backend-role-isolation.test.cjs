@@ -49,7 +49,7 @@ const context = {
   LockService: {
     getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
   },
-  SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet },
+  SpreadsheetApp: { openById: id => { assert.equal(id, '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg'); return spreadsheet; } },
   cskLabRequireDummySheet_: () => spreadsheet
 };
 
