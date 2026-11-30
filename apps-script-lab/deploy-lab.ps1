@@ -17,7 +17,7 @@ try {
   $SelfTest = Get-Content "LabSelfTest.gs" -Raw
   if ($Code -notmatch "cskLabRequireDummySheet_" -or
       $Code -notmatch "cskLabGuardPost_\(payload\)" -or
-      $SelfTest -notmatch "19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y") {
+      $SelfTest -notmatch "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg") {
     throw "STOP: guard atau spreadsheet LAB tidak cocok."
   }
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js >= 22 wajib tersedia untuk menjalankan preflight." }
