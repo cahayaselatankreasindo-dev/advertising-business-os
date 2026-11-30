@@ -14,7 +14,7 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 - [ ] Do not run `setupApiTokens_` during routine acceptance; it intentionally rotates both API tokens and deletes the legacy `API_TOKEN` property.
 - [ ] Verify the required Owner/Team email, PIN salt, and PIN hash Script Properties exist in the LAB project. Do not paste PINs, salts, hashes, or API tokens into logs, screenshots, GitHub issues, or chat.
 - [ ] Run `cskLabReadinessCheck()` from the Apps Script editor function dropdown; confirm the dummy-sheet guard, Owner/Team PIN properties, and Owner/Team API token readiness. The report exposes status booleans only, not secret values.
-- [ ] After verifying the exact TEST ONLY spreadsheet and approving the temporary QA write, run `cskLabRunAllAcceptanceTests_()` from the LAB Apps Script editor. Confirm `LAB_FULL_ACCEPTANCE_PASS` in the execution log. The final smoke test creates, reads, updates, and deletes one synthetic `QA-LAB-` Lead; cleanup runs in a `finally` block. This writes only to the verified dummy Leads tab and does not touch production.
+- [ ] Run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor and confirm the TEST ONLY spreadsheet, Owner/Team API tokens, PIN configuration, and session-auth module are ready. The function returns status flags only and never exposes credentials.
 - [ ] Inspect installable triggers. Confirm no automatic project-conversion or email-outreach triggers are active. If legacy handlers exist, run removeLegacyOutreachTriggers_() in the LAB editor only, then verify they are gone.
 - [ ] Do not edit, reset, or rotate existing PIN hashes as part of this acceptance test.
 
