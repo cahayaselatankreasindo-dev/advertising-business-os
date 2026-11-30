@@ -33,6 +33,7 @@ assert.equal(manifest.webapp.executeAs, 'USER_DEPLOYING');
 assert.notEqual(clasp.scriptId, PRODUCTION_SCRIPT_ID);
 assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\.gs$/m, 'manual backend bundle must not be uploaded beside individual source files');
 assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
+assert.ok(!claspIgnore.split(/\r?\n/).includes('PinSetup.html'), 'mobile PIN setup page must be included in the Clasp deployment');
 
 for (const [name, source] of [
   ['Code.gs', code],
