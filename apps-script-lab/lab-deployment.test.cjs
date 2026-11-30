@@ -37,6 +37,7 @@ assert.doesNotMatch(privateApiBody, /cskLabEnsurePrivateToken_/);
 const smokeTestBlock = self.match(/function cskLabRunIsolatedSmokeTest_\([\s\S]*?\n\}/);
 assert.ok(smokeTestBlock, 'isolated smoke test must exist');
 assert.doesNotMatch(smokeTestBlock[0], /cskLabEnsurePrivateToken_/);
+assert.doesNotMatch(smokeTestBlock[0], /\\btokenResult\\b/, 'smoke test must not reference an undefined token provisioning result');
 
 assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
 assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
