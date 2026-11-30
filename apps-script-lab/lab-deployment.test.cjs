@@ -108,7 +108,7 @@ const exposedServerFunctions = serverFiles.flatMap(file =>
 ).filter(name => !name.endsWith('_')).sort();
 assert.deepEqual(
   exposedServerFunctions,
-  ['cskLabApiRequest', 'cskLabConfigurePinCredentials', 'cskLabProvisionTokens', 'cskLabReadinessCheck', 'cskLabTinyFishRequest', 'doGet', 'doPost'].sort(),
+  ['cskLabApiRequest', 'cskLabConfigurePinCredentials', 'cskLabProvisionTokens', 'cskLabReadinessCheck', 'cskLabTinyFishRequest', 'doGet', 'doPost', 'onOpen'].sort(),
   'only approved API entry points, read-only readiness, and explicit Owner-only credential setup wrappers may remain public'
 );
 assert.match(code, /function getApiTokens_\(\)/);
