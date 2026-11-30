@@ -291,65 +291,93 @@ function cskLabRunRoleIsolationTests_() {
   if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
     throw new Error("LAB_ROLE_TEST_FAIL: separate Owner/Team tokens are required.");
   }
-  var privateSheets = ["Finance","Memory","Marketing_Spend","Costings","Project_Costs"];
+
+  var privateCases = [
+    {sheet:"Finance", key:"finance"},
+    {sheet:"Memory", key:"memory"},
+    {sheet:"Marketing_Spend", key:"marketingSpend"},
+    {sheet:"Costings", key:"costings"},
+    {sheet:"Project_Costs", key:"projectCosts"}
+  ];
+  var publicAreas = ["leads", "clients", "projects"];
   var beforeRows = {};
-  privateSheets.forEach(function(name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) throw new Error("LAB_ROLE_TEST_FAIL: missing sheet " + name);
-    beforeRows[name] = sheet.getLastRow();
+  privateCases.forEach(function(testCase) {
+    var sheet = ss.getSheetByName(testCase.sheet);
+    if (!sheet) throw new Error("LAB_ROLE_TEST_FAIL: missing sheet " + testCase.sheet);
+    beforeRows[testCase.sheet] = sheet.getLastRow();
   });
 
   var ownerRead = JSON.parse(cskLabReadPost_(tokens.owner).getContent());
-  if (ownerRead.status !== "success" || ownerRead.data.role !== "owner") {
+  if (ownerRead.status !== "success" || !ownerRead.data || ownerRead.data.role !== "owner") {
     throw new Error("LAB_ROLE_TEST_FAIL: Owner read was not authorized.");
   }
+  publicAreas.concat(privateCases.map(function(testCase) { return testCase.key; }))
+    .forEach(function(area) {
+      if (!Array.isArray(ownerRead.data[area])) {
+        throw new Error("LAB_ROLE_TEST_FAIL: Owner response missing array " + area + ".");
+      }
+    });
 
   var teamRead = JSON.parse(cskLabReadPost_(tokens.team).getContent());
-  if (teamRead.status !== "success" || teamRead.data.role !== "team") {
+  if (teamRead.status !== "success" || !teamRead.data || teamRead.data.role !== "team") {
     throw new Error("LAB_ROLE_TEST_FAIL: Team read was not authorized.");
   }
-  privateSheets.forEach(function(name) {
-    var area = ({
-      Finance:"finance", Memory:"memory", Marketing_Spend:"marketingSpend",
-      Costings:"costings", Project_Costs:"projectCosts"
-    })[name];
-    if (!Array.isArray(teamRead.data[area]) || teamRead.data[area].length !== 0) {
-      throw new Error("LAB_ROLE_TEST_FAIL: Team read exposed " + name + ".");
+  publicAreas.forEach(function(area) {
+    if (!Array.isArray(teamRead.data[area])) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team response missing permitted area " + area + ".");
+    }
+  });
+  privateCases.forEach(function(testCase) {
+    if (!Array.isArray(teamRead.data[testCase.key]) || teamRead.data[testCase.key].length !== 0) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team read exposed " + testCase.sheet + ".");
+    }
+  });
+  if (getRequestRole_({token:tokens.team,role:"owner"}) !== "team") {
+    throw new Error("LAB_ROLE_TEST_FAIL: browser-supplied role elevated Team privileges.");
+  }
+
+  // Every Team write test supplies a valid synthetic ID and expected version.
+  // This ensures the request guard passes and the live doPost role check is tested.
+  privateCases.forEach(function(testCase) {
+    var id = "QA-LAB-ROLE-DENY-" + testCase.key.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var versions = {};
+    versions[testCase.sheet] = {};
+    versions[testCase.sheet][id] = null;
+    var payload = {
+      action:"sync_all",
+      token:tokens.team,
+      protocolVersion:2,
+      expectedRecords:versions
+    };
+    var row = {id:id, description:"MUST NOT WRITE - synthetic role test"};
+    payload[testCase.key] = [row];
+    var response = JSON.parse(doPost({postData:{contents:JSON.stringify(payload)}}).getContent());
+    var expectedMessage = "Role team tidak boleh menyinkronkan " + testCase.sheet + ".";
+    if (response.status === "success" ||
+        String(response.message || "").indexOf(expectedMessage) === -1) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team sync restriction was not reached for " + testCase.sheet + ".");
     }
   });
 
-  var financeId = "QA-LAB-ROLE-DENY-FINANCE";
-  var financeSync = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"sync_all",token:tokens.team,protocolVersion:2,
-    expectedRecords:{Finance:{}},
-    finance:[{id:financeId,date:"2026-11-03",type:"income",category:"LAB",amount:1,description:"MUST NOT WRITE"}]
-  })}}).getContent());
-  if (financeSync.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team sync_all wrote Finance.");
-  }
+  // Team deletion is denied by the live handler before any row lookup or mutation.
+  privateCases.forEach(function(testCase) {
+    var id = "QA-LAB-ROLE-DENY-DELETE-" + testCase.key.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var response = JSON.parse(doPost({postData:{contents:JSON.stringify({
+      action:"delete",
+      token:tokens.team,
+      protocolVersion:2,
+      sheet:testCase.sheet,
+      id:id,
+      expectedFingerprint:"LAB-NEGATIVE-TEST-FINGERPRINT"
+    })}}).getContent());
+    if (response.status !== "error" || response.code !== "FORBIDDEN") {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team delete restriction was not enforced for " + testCase.sheet + ".");
+    }
+  });
 
-  var costId = "QA-LAB-ROLE-DENY-COSTING";
-  var costingSync = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"sync_all",token:tokens.team,protocolVersion:2,
-    expectedRecords:{Costings:{}},
-    costings:[{id:costId,client:"LAB",title:"MUST NOT WRITE",hpp:1}]
-  })}}).getContent());
-  if (costingSync.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team sync_all wrote Costings.");
-  }
-
-  var financeDelete = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"delete",token:tokens.team,protocolVersion:2,
-    sheet:"Finance",id:"QA-LAB-ROLE-DENY-DELETE",
-    expectedFingerprint:"LAB-NEGATIVE-TEST-FINGERPRINT"
-  })}}).getContent());
-  if (financeDelete.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team deleted Finance.");
-  }
-
-  privateSheets.forEach(function(name) {
-    if (ss.getSheetByName(name).getLastRow() !== beforeRows[name]) {
-      throw new Error("LAB_ROLE_TEST_FAIL: private sheet row count changed: " + name);
+  privateCases.forEach(function(testCase) {
+    if (ss.getSheetByName(testCase.sheet).getLastRow() !== beforeRows[testCase.sheet]) {
+      throw new Error("LAB_ROLE_TEST_FAIL: private sheet row count changed: " + testCase.sheet);
     }
   });
 
@@ -358,10 +386,10 @@ function cskLabRunRoleIsolationTests_() {
     labIdVerified:ss.getId() === CSK_LAB_SHEET_ID,
     ownerReadAllowed:true,
     teamReadAllowed:true,
-    teamPrivateAreasFiltered:privateSheets.length,
-    teamFinanceWriteRejected:true,
-    teamCostingsWriteRejected:true,
-    teamFinanceDeleteRejected:true,
+    teamPrivateAreasFiltered:privateCases.length,
+    teamPrivateSyncRejected:privateCases.length,
+    teamPrivateDeleteRejected:privateCases.length,
+    forgedTeamRoleRejected:true,
     privateSheetRowsUnchanged:true
   };
   Logger.log(JSON.stringify(result));
