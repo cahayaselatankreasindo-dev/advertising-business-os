@@ -10,7 +10,7 @@ const source = fs.readFileSync(path.join(__dirname, 'LabSessionAuth.gs'), 'utf8'
 const properties = new Map();
 const sessions = new Map();
 let now = 1_800_000_000_000;
-let dummyGuardCalls = 0;
+let dummyGuardCalls = 0;\nlet promptAnswers = [];\nlet uuidCounter = 0;
 
 const context = {
   Date: class FakeDate extends Date { static now() { return now; } },
@@ -20,13 +20,25 @@ const context = {
     Charset: { UTF_8: 'utf8' },
     computeDigest: (_algorithm, value) => Array.from(
       crypto.createHash('sha256').update(String(value), 'utf8').digest()
-    )
+    ),
+    getUuid: () => 'TEST-UUID-' + (++uuidCounter)
   },
   PropertiesService: {
     getScriptProperties: () => ({
       getProperty: key => properties.has(key) ? properties.get(key) : null,
       setProperty: (key, value) => { properties.set(key, String(value)); },
-      deleteProperty: key => { properties.delete(key); }
+      deleteProperty: key => { properties.delete(key); },
+      setProperties: (values, deleteAllOthers) => {
+        if (deleteAllOthers) properties.clear();
+        Object.keys(values).forEach(key => properties.set(key, String(values[key])));
+      }
+    })
+  },
+  SpreadsheetApp: {
+    getUi: () => ({
+      ButtonSet: { OK_CANCEL: 'OK_CANCEL' },
+      Button: { OK: 'OK', CANCEL: 'CANCEL' },
+      prompt: () => promptAnswers.shift()
     })
   },
   CacheService: {
@@ -55,19 +67,30 @@ const ownerSalt = 'OWNER_TEST_SALT_ONLY';
 const teamSalt = 'TEAM_TEST_SALT_ONLY';
 
 properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
+promptAnswers = [
+  { getSelectedButton: () => 'OK', getResponseText: () => 'team@example.test' },
+  { getSelectedButton: () => 'OK', getResponseText: () => ownerPin },
+  { getSelectedButton: () => 'OK', getResponseText: () => teamPin }
+];
+const setupResult = context.cskLabConfigurePinCredentials();
+assert.equal(setupResult.status, 'success');
+assert.equal(setupResult.ownerEmailConfigured, true);
+assert.equal(setupResult.teamEmailsConfigured, 1);
+assert.equal(setupResult.ownerPinHashConfigured, true);
+assert.equal(setupResult.teamPinHashConfigured, true);
+assert.equal(properties.get('CSK_OWNER_EMAIL'), 'owner@example.test', 'existing Owner email must be preserved');
+assert.equal(properties.get('CSK_TEAM_EMAILS'), 'team@example.test');
+assert.equal(properties.get('CSK_OWNER_PIN_HASH'), context.cskLabHashPin_(ownerPin, properties.get('CSK_OWNER_PIN_SALT')));
+assert.equal(properties.get('CSK_TEAM_PIN_HASH'), context.cskLabHashPin_(teamPin, properties.get('CSK_TEAM_PIN_SALT')));
+assert.ok(![...properties.values()].includes(ownerPin), 'raw Owner PIN must never be stored');
+assert.ok(![...properties.values()].includes(teamPin), 'raw Team PIN must never be stored');
+const propertiesAfterSetup = new Map(properties);
 assert.throws(
-  () => context.cskLabLogin_('owner@example.test', ownerPin, 'a'.repeat(64)),
-  /PIN_NOT_CONFIGURED/,
-  'an allowlisted account without an existing hash must fail closed'
+  () => context.cskLabConfigurePinCredentials(),
+  /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/,
+  're-running setup must not overwrite existing PIN credentials'
 );
-assert.equal(properties.size, 1, 'preflight must not create or modify PIN credentials');
-
-properties.set('CSK_OWNER_EMAIL', 'owner@example.test');
-properties.set('CSK_TEAM_EMAILS', 'team@example.test');
-properties.set('CSK_OWNER_PIN_SALT', ownerSalt);
-properties.set('CSK_OWNER_PIN_HASH', context.cskLabHashPin_(ownerPin, ownerSalt));
-properties.set('CSK_TEAM_PIN_SALT', teamSalt);
-properties.set('CSK_TEAM_PIN_HASH', context.cskLabHashPin_(teamPin, teamSalt));
+assert.deepEqual(new Map(properties), propertiesAfterSetup, 'existing PIN properties must remain unchanged');
 
 assert.throws(
   () => context.cskLabLogin_('unknown@example.test', ownerPin, 'u'.repeat(64)),
