@@ -43,12 +43,12 @@ for (const [name, source] of [
   ['LabHandlerVerification.gs', read('LabHandlerVerification.gs')],
   ['TinyFishService.gs', tinyfish]
 ]) {
-  assert.ok(codeBundle.includes('/* ==================== ' + name + ' ==================== */\\n\\n' + source.trimEnd()),
+  assert.ok(codeBundle.includes('/* ==================== ' + name + ' ==================== */\n\n' + source.trimEnd()),
     'single-file backend bundle must contain current ' + name);
 }
 const bridgeInclude = "    <?!= cskPrivateInclude_('AppsScriptBridge'); ?>";
 assert.ok(index.includes(bridgeInclude), 'Index.html must include the private bridge template');
-assert.equal(indexBundle, index.replace(bridgeInclude, '  <script>\\n' + bridge.trimEnd() + '\\n  </script>'),
+assert.equal(indexBundle, index.replace(bridgeInclude, '  <script>\n' + bridge.trimEnd() + '\n  </script>'),
   'single-file HTML bundle must match current Index.html and AppsScriptBridge.html');
 assert.ok(codeBundle.includes('function cskLabRunAllAcceptanceTests_()'), 'manual backend bundle must include the current acceptance runner');
 assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend bundle must parse as JavaScript');
