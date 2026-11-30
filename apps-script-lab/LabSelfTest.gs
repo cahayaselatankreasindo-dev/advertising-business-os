@@ -395,3 +395,52 @@ function cskLabRunRoleIsolationTests_() {
   Logger.log(JSON.stringify(result));
   return result;
 }
+
+/**
+ * One-click LAB acceptance runner for the Apps Script editor.
+ * Requires provisioned Owner/Team tokens and existing PIN properties.
+ * The final smoke test creates, updates, reads, and deletes one synthetic QA
+ * Lead in the exact TEST ONLY spreadsheet; cleanup runs in a finally block.
+ * This function is private to Apps Script and is not callable from the browser.
+ */
+function cskLabRunAllAcceptanceTests_() {
+  var readiness = cskLabCheckReadiness_();
+  var required = [
+    "labIdVerified",
+    "backendPresent",
+    "ownerApiTokenConfigured",
+    "teamApiTokenConfigured",
+    "sessionAuthModulePresent",
+    "pinCredentialsConfigured"
+  ];
+  required.forEach(function(key) {
+    if (readiness[key] !== true) {
+      throw new Error("LAB_ACCEPTANCE_BLOCKED: readiness check failed for " + key + ".");
+    }
+  });
+
+  var results = {};
+  results.guard = cskLabRunGuardNegativeTests_();
+  results.handlers = cskLabVerifyActiveHandlers_();
+  results.roles = cskLabRunRoleIsolationTests_();
+  results.crud = cskLabRunIsolatedSmokeTest_();
+
+  if (!results.crud || results.crud.verified !== true || results.crud.deleted !== true) {
+    throw new Error("LAB_ACCEPTANCE_FAILED: temporary synthetic Lead CRUD did not fully complete.");
+  }
+
+  var summary = {
+    status: "LAB_FULL_ACCEPTANCE_PASS",
+    labIdVerified: readiness.labIdVerified,
+    ownerAndTeamCredentialsReady: true,
+    requestGuard: results.guard.status,
+    liveHandlerGuard: results.handlers.status,
+    ownerTeamIsolation: results.roles.status,
+    syntheticLeadCrud: "PASS",
+    syntheticLeadCleanup: "PASS",
+    productionTouched: false
+  };
+  Logger.log(JSON.stringify(summary));
+  return summary;
+}
+
