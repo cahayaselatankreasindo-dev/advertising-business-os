@@ -98,6 +98,17 @@ assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
 assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
 
 const getEntry = code.slice(code.indexOf('function doGet'), code.indexOf('function cskPrivateInclude_'));
+const pinSetupRoute = getEntry.slice(
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")'),
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")')
+);
+assert.ok(pinSetupRoute.includes('setupTemplate.apiUrl = ScriptApp.getService().getUrl() || "";'),
+  'PIN Setup route must inject apiUrl into its HtmlTemplate before evaluation');
+assert.ok(
+  pinSetupRoute.indexOf('setupTemplate.apiUrl') >= 0 &&
+  pinSetupRoute.indexOf('setupTemplate.apiUrl') < pinSetupRoute.indexOf('setupTemplate.evaluate()'),
+  'PIN Setup template variables must be initialized before evaluate()'
+);
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
