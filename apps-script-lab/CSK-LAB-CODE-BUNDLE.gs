@@ -7,7 +7,9 @@
  * LabHandlerVerification.gs, and TinyFishService.gs.
  */
 
-/* ==================== Code.gs ==================== */\n\n/**
+/* ==================== Code.gs ==================== */
+
+/**
  * CSK BUSINESS OS — APPS SCRIPT LAB BACKEND (TEST ONLY).
  *
  * This file is ONLY for the spreadsheet:
@@ -1136,7 +1138,11 @@ function mergeSheet_(ss, sheetName, items) {
 function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}\n\n/* ==================== LabSessionAuth.gs ==================== */\n\n/**
+}
+
+/* ==================== LabSessionAuth.gs ==================== */
+
+/**
  * CSK LAB session authentication.
  * PIN hashes and email allowlists must already exist in this LAB project's
  * Script Properties. This module never creates, resets, or rotates PINs.
@@ -1207,10 +1213,10 @@ function cskLabConfigurePinCredentials() {
   if (teamPin === null) return { status: "cancelled", configured: false };
 
   ownerEmail = String(ownerEmail || "").trim().toLowerCase();
-  var teamEmails = String(teamEmailsRaw || "").split(/[;,\\n]/)
+  var teamEmails = String(teamEmailsRaw || "").split(/[;,\n]/)
     .map(function(email) { return email.trim().toLowerCase(); })
     .filter(Boolean);
-  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/;
+  var emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
   if (!emailPattern.test(ownerEmail) || !teamEmails.length ||
       teamEmails.some(function(email) { return !emailPattern.test(email); })) {
     throw new Error("INVALID_OWNER_OR_TEAM_EMAIL");
@@ -1427,7 +1433,11 @@ function cskLabRequireSession_(sessionId) {
 function cskLabLogout_(sessionId) {
   CacheService.getScriptCache().remove(cskLabSessionKey_(sessionId));
   return { status: "success", message: "Sesi ditutup." };
-}\n\n/* ==================== LabRequestGuard.gs ==================== */\n\n/**
+}
+
+/* ==================== LabRequestGuard.gs ==================== */
+
+/**
  * CSK Business OS — LAB TEST ONLY, NOT PRODUCTION.
  *
  * The private Google Apps Script LAB Web App currently uses Code.gs doGet/doPost.
@@ -1666,7 +1676,11 @@ function cskLabRunGuardNegativeTests_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}\n\n/* ==================== LabSelfTest.gs ==================== */\n\n/**
+}
+
+/* ==================== LabSelfTest.gs ==================== */
+
+/**
  * CSK BUSINESS OS — LAB ONLY integration smoke test.
  * Paste this file only into the container-bound Apps Script project for
  * "TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI".
@@ -2085,7 +2099,11 @@ function cskLabRunRoleIsolationTests_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}\n\n/* ==================== LabHandlerVerification.gs ==================== */\n\n/**
+}
+
+/* ==================== LabHandlerVerification.gs ==================== */
+
+/**
  * CSK Business OS — LAB ONLY: safe handler integration check.
  * Non-mutating real doPost rejection test; no email actions and no writes.
  * DO NOT use in production Apps Script.
@@ -2157,7 +2175,11 @@ function cskLabVerifyActiveHandlers_() {
   };
   Logger.log(JSON.stringify(result));
   return result;
-}\n\n/* ==================== TinyFishService.gs ==================== */\n\n/**
+}
+
+/* ==================== TinyFishService.gs ==================== */
+
+/**
  * CSK Business OS — TinyFish server-side integration.
  *
  * LAB ONLY. The TinyFish API key is read from Apps Script Script Properties:
@@ -2505,4 +2527,4 @@ function cskTinyFishAgentStatus_(request) {
     } : null,
     steps: steps
   };
-}\n
+}
