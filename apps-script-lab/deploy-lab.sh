@@ -72,7 +72,7 @@ clasp push --force
 
 if [ "$MODE" = "deploy" ]; then
   clasp deploy -d "CSK Business OS private LAB owner-only"
-  echo "Deployment dibuat. Buka URL /exec yang ditampilkan dengan akhiran ?view=app."
+  echo "Deployment dibuat. Untuk setup awal, buka URL /exec?view=pin-setup. Setelah PIN tersimpan, buka /exec?view=app."
 else
   echo "Source berhasil di-push ke LAB. Belum membuat deployment baru."
 fi
