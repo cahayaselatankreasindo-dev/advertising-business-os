@@ -23,7 +23,7 @@ const hppUi = read('../hpp-ui.js');
 const emailUi = read('../email-marketing-ui.js');
 const operationsUi = read('../operations-ui.js');
 const LAB_SCRIPT_ID = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
-const LAB_SHEET_ID = '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y';
+const LAB_SHEET_ID = '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg';
 const PRODUCTION_SCRIPT_ID = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
 
 assert.equal(clasp.scriptId, LAB_SCRIPT_ID);
