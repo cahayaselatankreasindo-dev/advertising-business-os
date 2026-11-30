@@ -180,7 +180,7 @@ assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
-for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', 'tinyfish-service.test.cjs']) {
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', 'tinyfish-service.test.cjs']) {
   assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
   assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
 }
