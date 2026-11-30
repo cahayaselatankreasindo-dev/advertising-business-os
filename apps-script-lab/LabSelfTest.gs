@@ -267,7 +267,7 @@ function cskLabRunIsolatedSmokeTest_() {
     Logger.log(JSON.stringify({
       status:"LAB_TEST_PASS", labSheet:CSK_LAB_SHEET_ID,
       authenticationRequired:true, ownerAndTeamTokensConfigured:true,
-      teamPrivateReadFiltered:true, tokenCreated:tokenResult.created,
+      teamPrivateReadFiltered:true,
       test:done
     }));
     return done;
