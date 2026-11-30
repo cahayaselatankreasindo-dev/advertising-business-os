@@ -66,7 +66,7 @@ jobs:
         run: bash deploy-lab.sh preflight
 
       - name: Push source to LAB
-        if: ${{ inputs.action == 'push' || inputs.action == 'deploy' }}
+        if: ${{ inputs.action == 'push' }}
         working-directory: apps-script-lab
         run: bash deploy-lab.sh push
 
