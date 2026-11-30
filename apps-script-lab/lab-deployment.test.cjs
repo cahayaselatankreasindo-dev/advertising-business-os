@@ -59,6 +59,9 @@ assert.doesNotMatch(indexBundle, /<script>\s*<script>/i, 'single-file HTML bundl
 assert.doesNotMatch(indexBundle, /<\/script>\s*<\/script>/i, 'single-file HTML bundle must not duplicate closing script tags');
 assert.doesNotMatch(indexBundle, /cskPrivateInclude_\('AppsScriptBridge'\)/, 'single-file HTML bundle must inline its bridge');
 assert.ok(self.includes(LAB_SHEET_ID));
+assert.match(self, /SpreadsheetApp\.openById\(CSK_LAB_SHEET_ID\)/, 'LAB guard must open the exact approved spreadsheet ID');
+assert.doesNotMatch(self, /getActiveSpreadsheet\(\)/, 'LAB guard must not depend on whichever spreadsheet is active');
+assert.doesNotMatch(code, /getActiveSpreadsheet\(\)/, 'backend must always use the exact spreadsheet returned by the LAB guard');
 assert.ok(self.includes('function cskLabProvisionTokens()'), 'token provisioning must have a public editor entry point');
 assert.ok(self.includes('function cskLabEnsurePrivateToken_()'), 'private token helper must remain internal');
 assert.ok(session.includes('function cskLabConfigurePinCredentials()'), 'legacy editor entry point must provide mobile Web App guidance');
