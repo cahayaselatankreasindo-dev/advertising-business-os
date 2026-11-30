@@ -36,7 +36,7 @@ cd apps-script-lab
 .\deploy-lab.ps1
 ```
 
-The default command is preflight only: it checks the exact LAB target/private manifest, parses Apps Script sources, and runs the authentication, bridge, role-storage, deployment-contract, and TinyFish regression suites. Node.js 22 or newer is required.
+The default command is preflight only: it checks the exact LAB target/private manifest, parses Apps Script sources, and runs PIN/session authentication, private bridge routing, real `doPost` Owner/Team data-isolation, role-storage, deployment-contract, and TinyFish regression suites. The backend isolation test uses synthetic in-memory Sheets adapters and does not contact a live spreadsheet. Node.js 22 or newer is required.
 
 To upload source to the isolated LAB project:
 
