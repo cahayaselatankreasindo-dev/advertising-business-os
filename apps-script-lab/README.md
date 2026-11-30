@@ -52,7 +52,7 @@ To create a private Web App deployment after reviewing the diff:
 
 The script validates the exact LAB Script ID and private manifest before calling Clasp. It refuses mismatched targets. The manual single-file bundles are excluded by `.claspignore`, so Clasp uploads the individual source files only and cannot compile duplicate backend definitions. Never run Clasp from the legacy `apps-script/` folder; that folder's `.clasp.json` points to production.
 
-After the Owner has reviewed and approved the LAB push/deployment, run `cskLabRunAllAcceptanceTests_()` from the LAB Apps Script editor. It checks readiness, request guards, live handler wiring, Owner/Team read and write isolation, and Owner CRUD. Its final smoke test creates, reads, updates, and deletes one temporary synthetic `QA-LAB-` Lead in the verified TEST ONLY spreadsheet; cleanup runs even if a test fails. It does not touch production. Then complete the separate iPhone Safari checks in the acceptance checklist.
+After the Owner has reviewed and approved the LAB push/deployment, run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor. Then complete the manual Owner/Team login, role separation, session-expiry, logout, and iPhone Safari checks in the acceptance checklist. The deeper request-guard and handler regression suites run in CI with synthetic adapters; they are not exposed as browser-callable functions.
 
 ## Access
 
