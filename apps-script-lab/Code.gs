@@ -568,19 +568,18 @@ function forbiddenResponse_(message) {
 
 function doGet(e) {
   try {
-    // Resolve the deployment URL once and inject it explicitly into every HTML
-    // template. PinSetup currently does not require it, but this prevents an
-    // undefined template variable if the setup page later uses the bridge URL.
-    var apiUrl = ScriptApp.getService().getUrl() || "";
     // GET is read-only; required LAB API tokens are provisioned explicitly by the Owner.
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "pin-setup") {
       var setupTemplate = HtmlService.createTemplateFromFile("PinSetup");
-      setupTemplate.apiUrl = apiUrl;
-      return setupTemplate.evaluate().setTitle("CSK LAB — PIN Setup");
+      setupTemplate.apiUrl = ScriptApp.getService().getUrl() || "";
+      return setupTemplate.evaluate()
+        .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
+        .setTitle("CSK LAB — PIN Setup");
     }
     if (e && e.parameter && e.parameter.view === "app") {
+      var apiUrl = ScriptApp.getService().getUrl();
       if (!apiUrl) throw new Error("URL Web App belum tersedia. Deploy LAB privat terlebih dahulu.");
       var template = HtmlService.createTemplateFromFile("Index");
       template.apiUrl = apiUrl;
