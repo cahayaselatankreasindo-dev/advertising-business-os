@@ -37,7 +37,15 @@ assert.doesNotMatch(privateApiBody, /cskLabEnsurePrivateToken_/);
 const smokeTestBlock = self.match(/function cskLabRunIsolatedSmokeTest_\([\s\S]*?\n\}/);
 assert.ok(smokeTestBlock, 'isolated smoke test must exist');
 assert.doesNotMatch(smokeTestBlock[0], /cskLabEnsurePrivateToken_/);
-assert.doesNotMatch(smokeTestBlock[0], /\\btokenResult\\b/, 'smoke test must not reference an undefined token provisioning result');
+const roleIsolationBlock = self.match(/function cskLabRunRoleIsolationTests_\\([\\s\\S]*?\\n\\}/);
+assert.ok(roleIsolationBlock, 'live Owner/Team role-isolation test must exist');
+for (const area of ['Finance', 'Memory', 'Marketing_Spend', 'Costings', 'Project_Costs']) {
+  assert.ok(roleIsolationBlock[0].includes('sheet:"' + area + '"'), 'live role test must cover ' + area);
+}
+assert.match(roleIsolationBlock[0], /expectedRecords:versions/);
+assert.match(roleIsolationBlock[0], /teamPrivateSyncRejected/);
+assert.match(roleIsolationBlock[0], /teamPrivateDeleteRejected/);
+assert.doesNotMatch(smokeTestBlock[0], /\btokenResult\b/, 'smoke test must not reference an undefined token provisioning result');
 
 assert.match(privateApiBody, /cskLabRequireDummySheet_\(\)/);
 assert.match(privateApiBody, /cskLabGuardRead_\(\)/);
