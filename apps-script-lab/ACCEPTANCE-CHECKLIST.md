@@ -45,6 +45,8 @@ This checklist is for the isolated TEST ONLY Apps Script project. It is not perm
 
 The deployment remains `MYSELF`. Therefore, Team-role testing must be performed inside the Owner-accessible LAB shell using the configured Team email/PIN. A separate Team Google account cannot open this Web App under the current manifest.
 
+Automated regression coverage now executes the real `doPost` handler with the real LAB request guard and synthetic in-memory Sheets adapters. It verifies Owner/Team read filtering, permitted Team Leads writes, denial of Team writes/deletes to Owner-only sheets, forged-role rejection, and invalid-token rejection. This is source-level simulation, not proof of the deployed Apps Script or live spreadsheet configuration. Complete the manual steps below before accepting the LAB.
+
 - [ ] Log out from Owner and log in using the Team email/PIN inside the Owner Google session.
 - [ ] Confirm the server returns the Team role; do not rely on a browser-selected role.
 - [ ] Confirm Finance, Memory, Marketing Spend, Costings, Project Costs, and Analysis are hidden and not rendered.
