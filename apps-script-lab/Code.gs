@@ -572,9 +572,8 @@ function doGet(e) {
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "pin-setup") {
-      var setupTemplate = HtmlService.createTemplateFromFile("PinSetup");
-      setupTemplate.apiUrl = ScriptApp.getService().getUrl() || "";
-      return setupTemplate.evaluate()
+      var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
+      return setupOutput
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
         .setTitle("CSK LAB — PIN Setup");
     }
