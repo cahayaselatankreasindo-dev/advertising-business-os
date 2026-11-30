@@ -10,7 +10,9 @@ const source = fs.readFileSync(path.join(__dirname, 'LabSessionAuth.gs'), 'utf8'
 const properties = new Map();
 const sessions = new Map();
 let now = 1_800_000_000_000;
-let dummyGuardCalls = 0;\nlet promptAnswers = [];\nlet uuidCounter = 0;
+let dummyGuardCalls = 0;
+let promptAnswers = [];
+let uuidCounter = 0;
 
 const context = {
   Date: class FakeDate extends Date { static now() { return now; } },
