@@ -17,6 +17,7 @@ const self = read('LabSelfTest.gs');
 const session = read('LabSessionAuth.gs');
 const tinyfish = read('TinyFishService.gs');
 const index = read('Index.html');
+const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
 const hppUi = read('../hpp-ui.js');
@@ -65,6 +66,8 @@ assert.match(session, /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/, 'PIN se
 
 assert.match(code, /function doGet\(e\)/);
 assert.match(code, /e\.parameter\.view === "app"/);
+assert.match(code, /e\.parameter\.view === "pin-setup"/);
+assert.match(code, /createTemplateFromFile\("PinSetup"\)/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
@@ -108,7 +111,7 @@ const exposedServerFunctions = serverFiles.flatMap(file =>
 ).filter(name => !name.endsWith('_')).sort();
 assert.deepEqual(
   exposedServerFunctions,
-  ['cskLabApiRequest', 'cskLabConfigurePinCredentials', 'cskLabProvisionTokens', 'cskLabReadinessCheck', 'cskLabTinyFishRequest', 'doGet', 'doPost', 'onOpen'].sort(),
+  ['cskLabApiRequest', 'cskLabConfigurePinCredentials', 'cskLabConfigurePinCredentialsFromWeb', 'cskLabProvisionTokens', 'cskLabReadinessCheck', 'cskLabTinyFishRequest', 'doGet', 'doPost', 'onOpen'].sort(),
   'only approved API entry points, read-only readiness, and explicit Owner-only credential setup wrappers may remain public'
 );
 assert.match(code, /function getApiTokens_\(\)/);
