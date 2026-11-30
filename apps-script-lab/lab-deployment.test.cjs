@@ -49,7 +49,7 @@ for (const area of ['Finance', 'Memory', 'Marketing_Spend', 'Costings', 'Project
 assert.match(roleIsolationBlock[0], /expectedRecords:versions/);
 assert.match(roleIsolationBlock[0], /teamPrivateSyncRejected/);
 assert.match(roleIsolationBlock[0], /teamPrivateDeleteRejected/);
-const allAcceptanceBlock = self.match(/function cskLabRunAllAcceptanceTests_\\([\\s\\S]*?\\n\\}/);
+const allAcceptanceBlock = self.match(/function cskLabRunAllAcceptanceTests_\([\s\S]*?\n\}/);
 assert.ok(allAcceptanceBlock, 'one-click LAB acceptance runner must exist');
 for (const helper of ['cskLabCheckReadiness_', 'cskLabRunGuardNegativeTests_', 'cskLabVerifyActiveHandlers_', 'cskLabRunRoleIsolationTests_', 'cskLabRunIsolatedSmokeTest_']) {
   assert.ok(allAcceptanceBlock[0].includes(helper + '()'), 'combined runner must invoke ' + helper);
