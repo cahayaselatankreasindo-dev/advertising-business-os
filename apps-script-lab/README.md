@@ -25,6 +25,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
+- First-time PIN setup is available through the private Web App route `?view=pin-setup`, which is designed for iPhone Safari and does not call `SpreadsheetApp.getUi()`. The route is protected by the `MYSELF` deployment and exact TEST spreadsheet guard. The server derives the Owner email from `Session.getEffectiveUser()` and stores salted PIN hashes only.
 - Manual Owner/Team, session, storage-isolation, migration, and iPhone Safari acceptance steps are documented in [ACCEPTANCE-CHECKLIST.md](./ACCEPTANCE-CHECKLIST.md).
 
 ## Preflight and deployment
@@ -52,7 +53,7 @@ To create a private Web App deployment after reviewing the diff:
 
 The script validates the exact LAB Script ID and private manifest before calling Clasp. It refuses mismatched targets. The manual single-file bundles are excluded by `.claspignore`, so Clasp uploads the individual source files only and cannot compile duplicate backend definitions. Never run Clasp from the legacy `apps-script/` folder; that folder's `.clasp.json` points to production.
 
-After the Owner has reviewed and approved the LAB push/deployment, run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor. Then complete the manual Owner/Team login, role separation, session-expiry, logout, and iPhone Safari checks in the acceptance checklist. The deeper request-guard and handler regression suites run in CI with synthetic adapters; they are not exposed as browser-callable functions.
+After the Owner has reviewed and approved the LAB push/deployment, open the private deployment URL with `?view=pin-setup` for first-time PIN setup, then run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor. Then complete the manual Owner/Team login, role separation, session-expiry, logout, and iPhone Safari checks in the acceptance checklist. The deeper request-guard and handler regression suites run in CI with synthetic adapters; they are not exposed as browser-callable functions.
 
 ## Access
 
