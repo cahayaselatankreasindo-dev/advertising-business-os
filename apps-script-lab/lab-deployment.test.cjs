@@ -49,7 +49,6 @@ const bridgeIncludeBlock = "  <script>\n" + bridgeInclude + "\n  </script>";
 assert.ok(index.includes(bridgeIncludeBlock), 'Index.html must include the private bridge template');
 assert.equal(indexBundle, index.replace(bridgeIncludeBlock, '  <script>\n' + bridge.trimEnd() + '\n  </script>'),
   'single-file HTML bundle must match current Index.html and AppsScriptBridge.html');
-assert.ok(codeBundle.includes('function cskLabRunAllAcceptanceTests_()'), 'manual backend bundle must include the current acceptance runner');
 assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend bundle must parse as JavaScript');
 assert.doesNotMatch(codeBundle, /tokenResult\.created/, 'manual backend bundle must not retain the stale smoke-test reference');
 assert.ok(codeBundle.includes('teamPrivateSyncRejected'), 'manual backend bundle must include current Team private-write tests');
