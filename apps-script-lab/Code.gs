@@ -141,8 +141,7 @@ function recordToRow_(sheetName, obj) {
 
 function setupSheet_() {
   // This setup helper is intentionally locked to the verified dummy LAB spreadsheet.
-  cskLabRequireDummySheet_();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = cskLabRequireDummySheet_();
 
   // 5 Tab lama — tidak diubah strukturnya
   const legacySheets = [
@@ -674,7 +673,7 @@ function doPost(e) {
     apiLock = LockService.getScriptLock();
     apiLock.waitLock(30000);
     lockAcquired = true;
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = cskLabRequireDummySheet_();
     const action = (payload.action || "").toLowerCase();
 
     switch (action) {
