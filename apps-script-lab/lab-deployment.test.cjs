@@ -22,6 +22,8 @@ const deploy = read('deploy-lab.ps1');
 const hppUi = read('../hpp-ui.js');
 const emailUi = read('../email-marketing-ui.js');
 const operationsUi = read('../operations-ui.js');
+const codeBundle = read('CSK-LAB-CODE-BUNDLE.gs');
+const indexBundle = read('CSK-LAB-INDEX-BUNDLE.html');
 const LAB_SCRIPT_ID = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
 const LAB_SHEET_ID = '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y';
 const PRODUCTION_SCRIPT_ID = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
@@ -32,6 +34,22 @@ assert.equal(manifest.webapp.executeAs, 'USER_DEPLOYING');
 assert.notEqual(clasp.scriptId, PRODUCTION_SCRIPT_ID);
 assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\.gs$/m, 'manual backend bundle must not be uploaded beside individual source files');
 assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
+
+for (const [name, source] of [
+  ['Code.gs', code],
+  ['LabSessionAuth.gs', session],
+  ['LabRequestGuard.gs', guard],
+  ['LabSelfTest.gs', self],
+  ['LabHandlerVerification.gs', read('LabHandlerVerification.gs')],
+  ['TinyFishService.gs', tinyfish]
+]) {
+  assert.ok(codeBundle.includes('/* ==================== ' + name + ' ==================== */\\n\\n' + source.trimEnd()),
+    'single-file backend bundle must contain current ' + name);
+}
+const bridgeInclude = "    <?!= cskPrivateInclude_('AppsScriptBridge'); ?>";
+assert.ok(index.includes(bridgeInclude), 'Index.html must include the private bridge template');
+assert.equal(indexBundle, index.replace(bridgeInclude, '  <script>\\n' + bridge.trimEnd() + '\\n  </script>'),
+  'single-file HTML bundle must match current Index.html and AppsScriptBridge.html');
 assert.ok(codeBundle.includes('function cskLabRunAllAcceptanceTests_()'), 'manual backend bundle must include the current acceptance runner');
 assert.doesNotThrow(() => new vm.Script(codeBundle), 'manual single-file backend bundle must parse as JavaScript');
 assert.doesNotMatch(codeBundle, /tokenResult\.created/, 'manual backend bundle must not retain the stale smoke-test reference');
