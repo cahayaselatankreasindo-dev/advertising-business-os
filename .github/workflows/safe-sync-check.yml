@@ -130,6 +130,7 @@ jobs:
           node --check --input-type=commonjs < apps-script-lab/Code.gs
           node --check --input-type=commonjs < apps-script-lab/LabSessionAuth.gs
           node apps-script-lab/lab-session-auth.test.cjs
+          node apps-script-lab/lab-api-session-routing.test.cjs
           node apps-script-lab/lab-apps-script-bridge.test.cjs
           node apps-script-lab/lab-role-storage.test.cjs
           node --check --input-type=commonjs < apps-script-lab/LabRequestGuard.gs
