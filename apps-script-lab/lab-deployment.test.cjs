@@ -75,7 +75,7 @@ assert.match(session, /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/, 'PIN se
 assert.match(code, /function doGet\(e\)/);
 assert.match(code, /e\.parameter\.view === "app"/);
 assert.match(code, /e\.parameter\.view === "pin-setup"/);
-assert.match(code, /createTemplateFromFile\("PinSetup"\)/);
+assert.match(code, /HtmlService\.createHtmlOutputFromFile\("PinSetup"\)/);
 assert.match(code, /HtmlService\.createTemplateFromFile\("Index"\)/);
 assert.match(code, /code: "POST_REQUIRED"/);
 assert.match(code, /function cskLabApiRequest\(payload\)/);
@@ -102,13 +102,68 @@ const pinSetupRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")'),
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")')
 );
-assert.ok(pinSetupRoute.includes('setupTemplate.apiUrl = ScriptApp.getService().getUrl() || "";'),
-  'PIN Setup route must inject apiUrl into its HtmlTemplate before evaluation');
-assert.ok(
-  pinSetupRoute.indexOf('setupTemplate.apiUrl') >= 0 &&
-  pinSetupRoute.indexOf('setupTemplate.apiUrl') < pinSetupRoute.indexOf('setupTemplate.evaluate()'),
-  'PIN Setup template variables must be initialized before evaluate()'
+assert.ok(pinSetupRoute.includes('HtmlService.createHtmlOutputFromFile("PinSetup")'),
+  'PIN Setup must use a plain HtmlOutput because its page has no template variables');
+assert.doesNotMatch(pinSetupRoute, /apiUrl|createTemplateFromFile|\.evaluate\(/,
+  'PIN Setup must not depend on apiUrl template evaluation');
+
+const appRoute = getEntry.slice(
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")'),
+  getEntry.indexOf('return jsonResponse_')
 );
+assert.ok(appRoute.includes('var apiUrl = ScriptApp.getService().getUrl();'),
+  'app route must resolve the deployed Web App URL');
+assert.ok(
+  appRoute.indexOf('template.apiUrl = apiUrl;') >= 0 &&
+  appRoute.indexOf('template.apiUrl = apiUrl;') < appRoute.indexOf('template.evaluate()'),
+  'Index template apiUrl must be assigned before evaluate()');
+assert.ok(index.includes('<meta name="csk-gas-api-url" content="<?= apiUrl ?>">'),
+  'Index.html must consume the injected apiUrl');
+
+const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
+const doGetCalls = [];
+const makeHtmlOutput = (kind, name) => ({
+  kind, name, title: '', metaTags: [],
+  addMetaTag(key, value) { this.metaTags.push([key, value]); return this; },
+  setTitle(value) { this.title = value; return this; }
+});
+const doGetSandbox = {
+  HtmlService: {
+    createHtmlOutputFromFile(name) {
+      doGetCalls.push({ kind: 'html', name });
+      return makeHtmlOutput('html', name);
+    },
+    createTemplateFromFile(name) {
+      doGetCalls.push({ kind: 'template', name });
+      return {
+        apiUrl: undefined,
+        evaluate() {
+          doGetCalls.push({ kind: 'evaluate', name, apiUrl: this.apiUrl });
+          return makeHtmlOutput('template', name);
+        }
+      };
+    }
+  },
+  ScriptApp: { getService: () => ({ getUrl: () => deployedLabUrl }) },
+  cskLabRequireDummySheet_: () => ({ id: 'LAB-TEST' }),
+  cskLabGuardRead_: () => ({ ok: true })
+};
+vm.runInNewContext(code, doGetSandbox, { filename: 'apps-script-lab/Code.gs' });
+const pinSetupOutput = doGetSandbox.doGet({ parameter: { view: 'pin-setup' } });
+assert.equal(pinSetupOutput.kind, 'html');
+assert.equal(pinSetupOutput.name, 'PinSetup');
+assert.equal(pinSetupOutput.title, 'CSK LAB — PIN Setup');
+assert.ok(!doGetCalls.some(call => call.kind === 'template' || call.kind === 'evaluate'),
+  'PIN Setup route must not evaluate a server-side template');
+
+const appOutput = doGetSandbox.doGet({ parameter: { view: 'app' } });
+assert.equal(appOutput.kind, 'template');
+assert.equal(appOutput.name, 'Index');
+assert.equal(appOutput.title, 'CSK Business OS — Private LAB');
+const evaluatedIndex = doGetCalls.find(call => call.kind === 'evaluate' && call.name === 'Index');
+assert.ok(evaluatedIndex, 'app route must evaluate the Index template');
+assert.equal(evaluatedIndex.apiUrl, deployedLabUrl,
+  'Index template must receive the deployed Web App URL before evaluation');
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
