@@ -69,7 +69,6 @@ if ! command -v clasp >/dev/null 2>&1; then
 fi
 
 clasp status
-clasp push --force
 
 if [ "$MODE" = "deploy" ]; then
   DEPLOYMENTS="$(clasp deployments)"
@@ -77,6 +76,11 @@ if [ "$MODE" = "deploy" ]; then
     echo "STOP: deployment ID yang diberikan tidak ditemukan pada Script ID LAB. Tidak membuat deployment baru."
     exit 1
   fi
+fi
+
+clasp push --force
+
+if [ "$MODE" = "deploy" ]; then
   clasp deploy -i "$EXPECTED_LAB_DEPLOYMENT_ID" -d "CSK Business OS private LAB owner-only"
   echo "Deployment LAB yang sama berhasil diperbarui. URL lama tetap digunakan; buka /exec?view=pin-setup untuk setup awal."
 else
