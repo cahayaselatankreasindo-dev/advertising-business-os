@@ -1158,6 +1158,7 @@ function onOpen(e) {
     .addItem("Readiness Check", "cskLabReadinessCheck")
     .addToUi();
 }
+
 /* ==================== LabSessionAuth.gs ==================== */
 
 /**
@@ -1258,7 +1259,7 @@ function cskLabConfigurePinCredentialsFromWeb(input) {
       throw new Error("OWNER_EMAIL_ALREADY_CONFIGURED_MISMATCH");
     }
     var savedTeamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
-      .split(/[;,\\n]/).map(function(email) { return email.trim().toLowerCase(); }).filter(Boolean);
+      .split(/[;,\n]/).map(function(email) { return email.trim().toLowerCase(); }).filter(Boolean);
     if (savedTeamEmails.length &&
         savedTeamEmails.slice().sort().join(",") !== teamEmails.slice().sort().join(",")) {
       throw new Error("TEAM_EMAILS_ALREADY_CONFIGURED_MISMATCH");
@@ -1469,6 +1470,7 @@ function cskLabLogout_(sessionId) {
   CacheService.getScriptCache().remove(cskLabSessionKey_(sessionId));
   return { status: "success", message: "Sesi ditutup." };
 }
+
 /* ==================== LabRequestGuard.gs ==================== */
 
 /**
