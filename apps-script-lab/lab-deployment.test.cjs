@@ -218,8 +218,9 @@ const pinSetupBackend = session.slice(
   session.indexOf('function cskLabConfigurePinCredentialsFromWeb(input)'),
   session.indexOf('function cskLabConstantTimeEquals_')
 );
-assert.ok(pinSetupBackend.includes('cskLabRequireDummySheet_()'),
-  'PIN setup submission must validate the exact LAB spreadsheet on the server');
+assert.ok(pinSetupBackend.includes('ScriptApp.getScriptId()') &&
+  pinSetupBackend.includes('CSK_LAB_PIN_SETUP_SCRIPT_ID_'),
+  'PIN setup submission must be locked to the exact LAB Apps Script project');
 assert.ok(pinSetupBackend.includes('Session.getEffectiveUser().getEmail()'),
   'PIN setup submission must verify the executing Google Owner account');
 assert.match(session, /function cskLabLogin_\(/);
