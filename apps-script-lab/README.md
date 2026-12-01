@@ -26,7 +26,7 @@ This folder is the ONLY Clasp working directory for the isolated CSK TEST ONLY A
 - The API GET route without `view=app` continues to return `POST_REQUIRED`.
 - All writes remain guarded to the exact TEST ONLY spreadsheet and synthetic IDs.
 - The visible banner warns that this is dummy LAB data, not a production workspace.
-- First-time PIN setup is available through the private Web App route `?view=pin-setup`, which is designed for iPhone Safari and does not call `SpreadsheetApp.getUi()`. The route is protected by the `MYSELF` deployment and exact TEST spreadsheet guard. The server derives the Owner email from `Session.getEffectiveUser()` and stores salted PIN hashes only.
+- First-time PIN setup is available through the private Web App route `?view=pin-setup`, which is designed for iPhone Safari and does not call `SpreadsheetApp.getUi()`. The page-render route is gated by the `MYSELF` deployment manifest and deliberately does not call backend guard helpers, so it can render before the API-token guard is ready. On submit, `cskLabConfigurePinCredentialsFromWeb` independently validates the exact TEST spreadsheet and derives the Owner email from `Session.getEffectiveUser()` before storing salted PIN hashes. Deploy the complete Apps Script project (all `.gs` and `.html` files) through the LAB Clasp folder; copying `Code.gs` alone omits required server functions.
 - Manual Owner/Team, session, storage-isolation, migration, and iPhone Safari acceptance steps are documented in [ACCEPTANCE-CHECKLIST.md](./ACCEPTANCE-CHECKLIST.md).
 
 ## Preflight and deployment
