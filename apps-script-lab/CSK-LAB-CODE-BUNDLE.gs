@@ -579,15 +579,19 @@ function forbiddenResponse_(message) {
 
 function doGet(e) {
   try {
-    // GET is read-only; required LAB API tokens are provisioned explicitly by the Owner.
-    cskLabRequireDummySheet_();
-    cskLabGuardRead_();
+    // First-run PIN setup validates the exact dummy LAB database but does not
+    // require API tokens. The setup handler separately verifies the Owner account.
     if (e && e.parameter && e.parameter.view === "pin-setup") {
+      cskLabRequireDummySheet_();
       var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
       return setupOutput
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
         .setTitle("CSK LAB — PIN Setup");
     }
+
+    // All other GET routes remain behind the full LAB guard, including API-token checks.
+    cskLabRequireDummySheet_();
+    cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "app") {
       var apiUrl = ScriptApp.getService().getUrl();
       if (!apiUrl) throw new Error("URL Web App belum tersedia. Deploy LAB privat terlebih dahulu.");
