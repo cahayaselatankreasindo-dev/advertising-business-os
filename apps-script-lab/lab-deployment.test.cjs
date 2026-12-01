@@ -103,8 +103,8 @@ const pinSetupRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")')
 );
 const pinSetupHandler = pinSetupRoute.slice(0, pinSetupRoute.indexOf('\n    }'));
-assert.ok(pinSetupHandler.includes('cskLabRequireDummySheet_()'),
-  'PIN Setup must still validate the exact dummy LAB spreadsheet');
+assert.doesNotMatch(pinSetupHandler, /cskLabRequireDummySheet_|cskLabGuardRead_\(\)/,
+  'PIN Setup page rendering must not depend on separately installed backend guard files');
 assert.ok(pinSetupHandler.includes('HtmlService.createHtmlOutputFromFile("PinSetup")'),
   'PIN Setup must use a plain HtmlOutput because its page has no template variables');
 assert.doesNotMatch(pinSetupHandler, /cskLabGuardRead_\(\)/,
@@ -165,7 +165,7 @@ assert.equal(pinSetupOutput.name, 'PinSetup');
 assert.equal(pinSetupOutput.title, 'CSK LAB — PIN Setup');
 assert.ok(!doGetCalls.some(call => call.kind === 'template' || call.kind === 'evaluate'),
   'PIN Setup route must not evaluate a server-side template');
-assert.equal(guardCalls.dummy, 1, 'PIN Setup must validate the exact LAB spreadsheet');
+assert.equal(guardCalls.dummy, 0, 'PIN Setup page rendering must not touch the spreadsheet');
 assert.equal(guardCalls.read, 0, 'PIN Setup must be available before API tokens are configured');
 
 const appOutput = doGetSandbox.doGet({ parameter: { view: 'app' } });
@@ -214,6 +214,14 @@ assert.match(code, /cskLabRequireSession_\(payload\.sessionId\)/);
 assert.match(code, /identity\.role === "owner" \? tokens\.owner : tokens\.team/);
 assert.match(code, /delete clean\.role/);
 assert.match(code, /\["read", "sync_all", "delete"\]/);
+const pinSetupBackend = session.slice(
+  session.indexOf('function cskLabConfigurePinCredentialsFromWeb(input)'),
+  session.indexOf('function cskLabConstantTimeEquals_')
+);
+assert.ok(pinSetupBackend.includes('cskLabRequireDummySheet_()'),
+  'PIN setup submission must validate the exact LAB spreadsheet on the server');
+assert.ok(pinSetupBackend.includes('Session.getEffectiveUser().getEmail()'),
+  'PIN setup submission must verify the executing Google Owner account');
 assert.match(session, /function cskLabLogin_\(/);
 assert.match(session, /function cskLabRequireSession_\(/);
 assert.match(session, /function cskLabLogout_\(/);
