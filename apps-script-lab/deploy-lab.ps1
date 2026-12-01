@@ -42,14 +42,16 @@ try {
   if (-not (Get-Command clasp -ErrorAction SilentlyContinue)) { throw "clasp CLI belum terpasang pada mesin ini." }
   clasp status
   if ($LASTEXITCODE -ne 0) { throw "clasp status gagal." }
-  clasp push
-  if ($LASTEXITCODE -ne 0) { throw "clasp push gagal." }
   if ($Deploy) {
     $Deployments = & clasp deployments
     if ($LASTEXITCODE -ne 0) { throw "Tidak dapat membaca daftar deployment LAB." }
     if (($Deployments -join "`n") -notlike "*$ExpectedLabDeploymentId*") {
       throw "STOP: deployment ID yang diberikan tidak ditemukan pada Script ID LAB. Tidak membuat deployment baru."
     }
+  }
+  clasp push
+  if ($LASTEXITCODE -ne 0) { throw "clasp push gagal." }
+  if ($Deploy) {
     & clasp deploy -i $ExpectedLabDeploymentId -d "CSK Business OS private LAB owner-only"
     if ($LASTEXITCODE -ne 0) { throw "clasp redeploy gagal." }
   }
