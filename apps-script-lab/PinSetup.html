@@ -1,56 +1,101 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta charset="utf-8"><title>CSK LAB PIN Setup</title>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CSK Business OS - PIN Setup LAB</title>
   <style>
-    *{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#101827;color:#f8fafc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    main{max-width:520px;margin:28px auto;padding:24px;background:#1e293b;border:1px solid #475569;border-radius:18px}
-    h1{font-size:23px;margin:0 0 8px}p{color:#cbd5e1;line-height:1.5;font-size:14px}
-    label{display:block;margin:18px 0 7px;font-weight:650;font-size:14px}
-    input{display:block;width:100%;padding:14px;border-radius:10px;border:1px solid #64748b;background:#0f172a;color:white;font-size:16px}
-    button{width:100%;padding:15px;margin-top:22px;border:0;border-radius:11px;background:#f59e0b;color:#111827;font-size:16px;font-weight:800}
-    button:disabled{opacity:.55}#status{min-height:42px;margin-top:16px;font-size:14px;overflow-wrap:anywhere}
-    .warn{padding:12px;background:#422006;border-radius:10px;color:#fde68a;font-size:13px}
+    *{box-sizing:border-box}body{margin:0;padding:22px 14px;background:#101827;color:#f8fafc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    main{max-width:560px;margin:18px auto;padding:23px;background:#1e293b;border:1px solid #475569;border-radius:18px}
+    h1{font-size:23px;margin:0 0 8px}h2{font-size:15px;color:#fbbf24;margin:23px 0 8px}
+    p{color:#cbd5e1;line-height:1.5;font-size:13px}.warn{padding:12px;background:#422006;border-radius:10px;color:#fde68a;font-size:13px;line-height:1.5}
+    label{display:block;margin:14px 0 7px;font-weight:650;font-size:13px}
+    input{display:block;width:100%;padding:13px;border-radius:10px;border:1px solid #64748b;background:#0f172a;color:white;font-size:16px}
+    button{width:100%;padding:15px;margin-top:22px;border:0;border-radius:11px;background:#f59e0b;color:#111827;font-size:15px;font-weight:800}
+    button:disabled{opacity:.55}#status{margin-top:16px;padding:12px;border-radius:9px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+    .success{background:#14532d;color:#bbf7d0}.error{background:#7f1d1d;color:#fecaca}
   </style>
 </head>
 <body><main>
   <h1>CSK Business OS · Setup PIN LAB</h1>
-  <p>Halaman privat ini hanya untuk konfigurasi awal pada proyek LAB. PIN disimpan sebagai hash, bukan teks biasa.</p>
-  <div class="warn">Pastikan halaman dibuka dari proyek Apps Script LAB. Jangan bagikan URL atau PIN kepada orang lain.</div>
+  <p>Konfigurasi awal akun Owner dan Team untuk lingkungan pengujian CSK LAB.</p>
+  <div class="warn">Pastikan deployment dijalankan sebagai pemilik deployment (USER_DEPLOYING / Saya). Email Owner harus sama dengan akun Google pemilik deployment. PIN hanya disimpan sebagai hash di Script Properties.</div>
   <form id="setup">
-    <label for="ownerEmail">Email Owner (harus sama dengan akun Google pemilik deployment)</label>
-    <input id="ownerEmail" type="email" autocomplete="email" required placeholder="email-owner@perusahaan.com">
+    <h2>01 · OWNER ACCOUNT</h2>
+    <label for="ownerEmail">Email Owner</label>
+    <input id="ownerEmail" type="email" autocomplete="email" required>
+    <label for="ownerEmailConfirm">Konfirmasi Email Owner</label>
+    <input id="ownerEmailConfirm" type="email" autocomplete="off" required>
+
+    <h2>02 · TEAM ACCOUNT</h2>
     <label for="teamEmails">Email Team (pisahkan beberapa email dengan koma)</label>
-    <input id="teamEmails" type="text" autocomplete="off" required placeholder="team@perusahaan.com">
+    <input id="teamEmails" type="text" autocomplete="off" required placeholder="team1@email.com, team2@email.com">
+    <label for="teamEmailsConfirm">Konfirmasi Email Team (urutan boleh sama atau berbeda)</label>
+    <input id="teamEmailsConfirm" type="text" autocomplete="off" required placeholder="Masukkan ulang semua email Team">
+
+    <h2>03 · OWNER SECURITY PIN</h2>
     <label for="ownerPin">PIN Owner (4 atau 8–12 digit)</label>
     <input id="ownerPin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="new-password" required>
-    <label for="ownerPinConfirm">Ulangi PIN Owner</label>
-    <input id="ownerPinConfirm" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="new-password" required>
-    <label for="teamPin">PIN Team (4 atau 8–12 digit, harus berbeda)</label>
+    <label for="ownerPinConfirm">Konfirmasi PIN Owner</label>
+    <input id="ownerPinConfirm" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="new-password" required>
+
+    <h2>04 · TEAM SECURITY PIN</h2>
+    <label for="teamPin">PIN Team (4 atau 8–12 digit, harus berbeda dari Owner)</label>
     <input id="teamPin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="new-password" required>
-    <label for="teamPinConfirm">Ulangi PIN Team</label>
-    <input id="teamPinConfirm" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="new-password" required>
-    <button id="submit" type="submit">Simpan konfigurasi PIN LAB</button>
-  </form><div id="status" role="status" aria-live="polite"></div>
+    <label for="teamPinConfirm">Konfirmasi PIN Team</label>
+    <input id="teamPinConfirm" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="new-password" required>
+
+    <button id="submit" type="submit">VERIFIKASI & SIMPAN KONFIGURASI</button>
+  </form>
+  <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script>
 (function(){
-  var form=document.getElementById('setup'),status=document.getElementById('status'),button=document.getElementById('submit');
+  var form=document.getElementById('setup');
+  var status=document.getElementById('status');
+  var button=document.getElementById('submit');
+  function val(id){return document.getElementById(id).value.trim();}
+  function emails(value){return value.split(/[;,\n]/).map(function(x){return x.trim().toLowerCase();}).filter(Boolean).sort();}
+  function validEmail(value){return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value);}
+  function fail(message){status.className='error';status.textContent=message;button.disabled=false;}
   form.addEventListener('submit',function(event){
-    event.preventDefault();
-    var ownerPin=document.getElementById('ownerPin').value,teamPin=document.getElementById('teamPin').value;
-    if(ownerPin!==document.getElementById('ownerPinConfirm').value||teamPin!==document.getElementById('teamPinConfirm').value){status.textContent='Konfirmasi PIN tidak sama.';return;}
-    if(ownerPin===teamPin){status.textContent='PIN Owner dan Team harus berbeda.';return;}
-    if(!window.google||!google.script||!google.script.run){status.textContent='Buka halaman melalui URL Web App Apps Script LAB.';return;}
-    button.disabled=true;status.textContent='Menyimpan hash PIN ke Script Properties LAB…';
-    var payload={ownerEmail:document.getElementById('ownerEmail').value,teamEmails:document.getElementById('teamEmails').value,ownerPin:ownerPin,teamPin:teamPin};
+    event.preventDefault();status.className='';status.textContent='';
+    var ownerEmail=val('ownerEmail').toLowerCase();
+    var ownerEmailConfirm=val('ownerEmailConfirm').toLowerCase();
+    var team=emails(val('teamEmails'));
+    var teamConfirm=emails(val('teamEmailsConfirm'));
+    var ownerPin=val('ownerPin'),ownerPinConfirm=val('ownerPinConfirm');
+    var teamPin=val('teamPin'),teamPinConfirm=val('teamPinConfirm');
+    var pinPattern=/^(?:[0-9]{4}|[0-9]{8,12})$/;
+    if(!validEmail(ownerEmail))return fail('Email Owner tidak valid.');
+    if(ownerEmail!==ownerEmailConfirm)return fail('Konfirmasi Email Owner tidak cocok.');
+    if(!team.length||!team.every(validEmail))return fail('Email Team kosong atau ada format yang tidak valid.');
+    if(team.join('|')!==teamConfirm.join('|'))return fail('Konfirmasi Email Team tidak cocok.');
+    if(new Set(team).size!==team.length)return fail('Daftar Email Team mengandung duplikat.');
+    if(team.indexOf(ownerEmail)!==-1)return fail('Email Owner tidak boleh dimasukkan sebagai Email Team.');
+    if(!pinPattern.test(ownerPin)||!pinPattern.test(teamPin))return fail('PIN harus 4 atau 8–12 digit angka.');
+    if(ownerPin!==ownerPinConfirm)return fail('Konfirmasi PIN Owner tidak cocok.');
+    if(teamPin!==teamPinConfirm)return fail('Konfirmasi PIN Team tidak cocok.');
+    if(ownerPin===teamPin)return fail('PIN Owner dan Team harus berbeda.');
+    if(!window.google||!google.script||!google.script.run)return fail('Buka halaman melalui URL Web App Apps Script LAB.');
+    button.disabled=true;button.textContent='MEMVERIFIKASI & MENYIMPAN...';
+    status.textContent='Validasi server sedang berjalan. Jangan tutup halaman.';
+    var payload={ownerEmail:ownerEmail,teamEmails:team.join(','),ownerPin:ownerPin,teamPin:teamPin};
     google.script.run.withSuccessHandler(function(result){
-      form.reset();status.textContent=result&&result.status==='success'?'Berhasil. PIN Owner dan Team sudah dikonfigurasi. Jalankan readiness check berikutnya.':'Setup tidak selesai.';
-      button.disabled=false;
+      if(result&&result.status==='success'){
+        form.reset();status.className='success';
+        status.textContent='BERHASIL. Email Owner dan Team terverifikasi. Hash PIN Owner dan Team tersimpan di Script Properties LAB.';
+        button.textContent='KONFIGURASI TERSIMPAN';button.disabled=true;
+      }else{
+        fail('Server tidak mengonfirmasi penyimpanan. Periksa log Apps Script sebelum mencoba lagi.');
+        button.textContent='VERIFIKASI & SIMPAN KONFIGURASI';
+      }
     }).withFailureHandler(function(error){
-      status.textContent='Gagal: '+String(error&&error.message||error);button.disabled=false;
+      fail('GAGAL: '+String(error&&error.message||error));
+      button.textContent='VERIFIKASI & SIMPAN KONFIGURASI';
     }).cskLabConfigurePinCredentialsFromWeb(payload);
   });
 })();
-</script></body></html>
+</script>
+</body></html>
