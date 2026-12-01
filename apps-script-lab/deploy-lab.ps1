@@ -4,6 +4,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $ExpectedLabScriptId = "1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4"
+$ExpectedLabDeploymentId = "AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Push-Location $Root
 try {
@@ -44,8 +45,13 @@ try {
   clasp push
   if ($LASTEXITCODE -ne 0) { throw "clasp push gagal." }
   if ($Deploy) {
-    clasp deploy -d "CSK Business OS private LAB owner-only"
-    if ($LASTEXITCODE -ne 0) { throw "clasp deploy gagal." }
+    $Deployments = & clasp deployments
+    if ($LASTEXITCODE -ne 0) { throw "Tidak dapat membaca daftar deployment LAB." }
+    if (($Deployments -join "`n") -notlike "*$ExpectedLabDeploymentId*") {
+      throw "STOP: deployment ID yang diberikan tidak ditemukan pada Script ID LAB. Tidak membuat deployment baru."
+    }
+    & clasp deploy -i $ExpectedLabDeploymentId -d "CSK Business OS private LAB owner-only"
+    if ($LASTEXITCODE -ne 0) { throw "clasp redeploy gagal." }
   }
   Write-Host "Selesai. Manifest MYSELF tetap membatasi akses ke akun pemilik." -ForegroundColor Green
 }
