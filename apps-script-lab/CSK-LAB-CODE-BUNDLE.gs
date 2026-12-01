@@ -1170,6 +1170,7 @@ var CSK_LAB_SESSION_TTL_SECONDS_ = 1800;
 var CSK_LAB_LOGIN_LOCK_SECONDS_ = 900;
 var CSK_LAB_LOGIN_MAX_FAILURES_ = 5;
 var CSK_LAB_PIN_HASH_ROUNDS_ = 3000;
+var CSK_LAB_PIN_SETUP_SCRIPT_ID_ = "1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4";
 
 function cskLabHex_(bytes) {
   return bytes.map(function (b) {
@@ -1204,8 +1205,12 @@ function cskLabConfigurePinCredentials() {
  * cannot choose another Owner.
  */
 function cskLabConfigurePinCredentialsFromWeb(input) {
-  // First-run setup needs only the private deployment identity and Script Properties.
-  // Spreadsheet guards belong to app/API routes; do not block PIN provisioning on Sheets access.
+  // Hard-lock credential setup to the isolated LAB Apps Script project.
+  // This does not touch spreadsheet data or depend on API-token/guard helpers.
+  var activeScriptId = String(ScriptApp.getScriptId() || "");
+  if (activeScriptId !== CSK_LAB_PIN_SETUP_SCRIPT_ID_) {
+    throw new Error("PIN_SETUP_WRONG_LAB_PROJECT");
+  }
 
   input = input && typeof input === "object" ? input : {};
   var effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
@@ -1464,7 +1469,6 @@ function cskLabLogout_(sessionId) {
   CacheService.getScriptCache().remove(cskLabSessionKey_(sessionId));
   return { status: "success", message: "Sesi ditutup." };
 }
-
 /* ==================== LabRequestGuard.gs ==================== */
 
 /**
