@@ -23,7 +23,7 @@ function cskLabGuardRead_() {
     throw new Error("LAB guard missing: LabSelfTest.gs must be installed.");
   }
   var sheet = cskLabRequireDummySheet_();
-  var token = getApiToken();
+  var token = getApiToken_();
   if (!token || token.length < 20 ||
       token === "GANTI-DENGAN-TOKEN-RAHASIA-ANDA") {
     throw new Error("LAB guard: API_TOKEN LAB must be configured first.");
@@ -47,7 +47,7 @@ function cskLabGuardPost_(payload) {
   if (Number(payload.protocolVersion) !== 2) {
     throw new Error("LAB guard: client protocol version unsupported.");
   }
-  if (!isAuthorized(payload)) {
+  if (!isAuthorized_(payload)) {
     throw new Error("LAB guard: missing or incorrect API token.");
   }
   var action = String(payload.action || "").toLowerCase();
@@ -137,9 +137,9 @@ function cskLabGuardPost_(payload) {
  * calls the request GUARD directly, never doPost or MailApp.
  * Rejected actions are simulated without invoking backend handlers.
  */
-function cskLabRunGuardNegativeTests() {
+function cskLabRunGuardNegativeTests_() {
   var ss = cskLabGuardRead_();
-  var token = getApiToken();
+  var token = getApiToken_();
   var beforeRows = {};
   var areas = Object.keys(CSK_LAB_WRITE_KEYS_);
   areas.forEach(function (area) {

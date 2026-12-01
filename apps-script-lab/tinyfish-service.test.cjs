@@ -9,6 +9,8 @@ const calls = [];
 let mockResponse = {};
 let mockCode = 200;
 let now = 1700000000000;
+let privateTokenBootstrapCalls = 0;
+let guardReadCalls = 0;
 const context = {
   Date: class FakeDate extends Date { static now() { return now; } },
   Utilities: { formatDate: () => '2026-11-04' },
@@ -31,8 +33,16 @@ const context = {
     }
   },
   cskLabRequireDummySheet_: () => ({}),
-  cskLabEnsurePrivateToken_: () => ({ configured: true }),
-  cskLabGuardRead_: () => ({}),
+  cskLabEnsurePrivateToken_: () => {
+    privateTokenBootstrapCalls += 1;
+    throw new Error('request-time token provisioning is forbidden');
+  },
+  cskLabGuardRead_: () => { guardReadCalls += 1; return {}; },
+  cskLabRequireSession_: sessionId => {
+    if (sessionId === 'TEST_SESSION_OWNER') return { email: 'owner@example.test', role: 'owner' };
+    if (sessionId === 'TEST_SESSION_TEAM') return { email: 'team@example.test', role: 'team' };
+    throw new Error('SESSION_EXPIRED');
+  },
   encodeURIComponent,
   JSON,
   String,
@@ -46,7 +56,12 @@ vm.createContext(context);
 vm.runInContext(source, context);
 
 function resetRate(key) { props.delete(key); now += 2000; }
-function invoke(action, payload) { return context.cskLabTinyFishRequest(Object.assign({ action }, payload || {})); }
+function invoke(action, payload) {
+  return context.cskLabTinyFishRequest(Object.assign({
+    action,
+    sessionId: 'TEST_SESSION_OWNER'
+  }, payload || {}));
+}
 
 let result = invoke('status');
 assert.equal(result.status, 'success');
@@ -56,6 +71,17 @@ assert.equal(JSON.stringify(result).includes('sk-tinyfish'), false);
 result = invoke('search', { query: 'percetakan signage Jakarta' });
 assert.equal(result.status, 'error');
 assert.equal(result.code, 'TINYFISH_NOT_CONFIGURED');
+
+const guardCallsBeforeTeam = guardReadCalls;
+result = invoke('status', { sessionId: 'TEST_SESSION_TEAM' });
+assert.equal(result.status, 'error');
+assert.equal(result.code, 'FORBIDDEN');
+assert.equal(guardReadCalls, guardCallsBeforeTeam, 'Team must be rejected before the Owner-only LAB guard');
+
+result = invoke('status', { sessionId: '' });
+assert.equal(result.status, 'error');
+assert.equal(result.code, 'SESSION_EXPIRED');
+assert.equal(guardReadCalls, guardCallsBeforeTeam, 'invalid sessions must be rejected before the LAB guard');
 
 result = invoke('configure', { apiKey: 'TEST_ONLY_TINYFISH_KEY_0123456789abcdef' });
 assert.equal(result.status, 'success');
@@ -125,5 +151,7 @@ result = invoke('search', { query: 'test' });
 assert.equal(result.status, 'error');
 assert.equal(result.code, 'TINYFISH_HTTP_401');
 assert.doesNotMatch(result.message, /Do not echo secret|sk-tinyfish/);
+assert.equal(privateTokenBootstrapCalls, 0, 'TinyFish requests must never create, migrate, or rotate API tokens');
+assert.ok(guardReadCalls > 0, 'Owner requests must still pass the LAB read guard');
 
 console.log('TinyFish server-side integration tests passed.');

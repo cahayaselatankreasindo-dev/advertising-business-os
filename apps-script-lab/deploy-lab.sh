@@ -4,6 +4,7 @@ set -euo pipefail
 MODE="${1:-preflight}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXPECTED_LAB_SCRIPT_ID="1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4"
+EXPECTED_LAB_DEPLOYMENT_ID="AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ"
 PRODUCTION_SCRIPT_ID="1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC"
 
 cd "$ROOT"
@@ -29,7 +30,7 @@ const guard = fs.readFileSync('LabRequestGuard.gs', 'utf8');
 const self = fs.readFileSync('LabSelfTest.gs', 'utf8');
 const expected = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
 const production = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
-const sheet = '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y';
+const sheet = '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg';
 if (clasp.scriptId !== expected || clasp.scriptId === production) throw new Error('STOP: target bukan Script ID LAB.');
 if (manifest.webapp?.access !== 'MYSELF' || manifest.webapp?.executeAs !== 'USER_DEPLOYING') throw new Error('STOP: manifest wajib private MYSELF / USER_DEPLOYING.');
 if (!self.includes(sheet) || !guard.includes('cskLabRequireDummySheet_') || !code.includes('cskLabGuardPost_(payload)')) throw new Error('STOP: guard atau spreadsheet LAB tidak cocok.');
@@ -37,11 +38,17 @@ console.log('Preflight PASS — Script ID LAB, spreadsheet dummy, dan manifest p
 NODE
 
 node --check --input-type=commonjs < Code.gs
+node --check --input-type=commonjs < LabSessionAuth.gs
 node --check --input-type=commonjs < LabRequestGuard.gs
 node --check --input-type=commonjs < LabSelfTest.gs
 node --check --input-type=commonjs < LabHandlerVerification.gs
 node --check --input-type=commonjs < TinyFishService.gs
 node --check --input-type=commonjs < AppsScriptBridge.html
+node lab-session-auth.test.cjs
+node lab-apps-script-bridge.test.cjs
+node lab-api-session-routing.test.cjs
+node lab-backend-role-isolation.test.cjs
+node lab-role-storage.test.cjs
 node lab-deployment.test.cjs
 node tinyfish-service.test.cjs
 
@@ -62,11 +69,20 @@ if ! command -v clasp >/dev/null 2>&1; then
 fi
 
 clasp status
+
+if [ "$MODE" = "deploy" ]; then
+  DEPLOYMENTS="$(clasp deployments)"
+  if ! printf '%s\n' "$DEPLOYMENTS" | grep -Fq "$EXPECTED_LAB_DEPLOYMENT_ID"; then
+    echo "STOP: deployment ID yang diberikan tidak ditemukan pada Script ID LAB. Tidak membuat deployment baru."
+    exit 1
+  fi
+fi
+
 clasp push --force
 
 if [ "$MODE" = "deploy" ]; then
-  clasp deploy -d "CSK Business OS private LAB owner-only"
-  echo "Deployment dibuat. Buka URL /exec yang ditampilkan dengan akhiran ?view=app."
+  clasp deploy -i "$EXPECTED_LAB_DEPLOYMENT_ID" -d "CSK Business OS private LAB owner-only"
+  echo "Deployment LAB yang sama berhasil diperbarui. URL lama tetap digunakan; buka /exec?view=pin-setup untuk setup awal."
 else
   echo "Source berhasil di-push ke LAB. Belum membuat deployment baru."
 fi
