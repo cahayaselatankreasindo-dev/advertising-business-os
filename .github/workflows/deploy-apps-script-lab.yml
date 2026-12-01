@@ -1,0 +1,96 @@
+name: "[LAB] Push Apps Script LAB (Mobile)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Run checks only, or push source to the isolated Apps Script LAB"
+        required: true
+        type: choice
+        options:
+          - preflight
+          - push
+        default: preflight
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csk-apps-script-lab-push
+  cancel-in-progress: false
+
+jobs:
+  push-lab:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: csk-appscript-lab
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout approved LAB source
+        uses: actions/checkout@v4
+        with:
+          ref: lab/session-auth-bridge-20261129
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify isolated LAB target and private manifest
+        working-directory: apps-script-lab
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const clasp = JSON.parse(fs.readFileSync('.clasp.json', 'utf8'));
+          const manifest = JSON.parse(fs.readFileSync('appsscript.json', 'utf8'));
+          const code = fs.readFileSync('Code.gs', 'utf8');
+          const guard = fs.readFileSync('LabRequestGuard.gs', 'utf8');
+          const selfTest = fs.readFileSync('LabSelfTest.gs', 'utf8');
+
+          const labScriptId = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
+          const productionScriptId = '1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC';
+          const dummySpreadsheetId = '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg';
+
+          if (clasp.scriptId !== labScriptId || clasp.scriptId === productionScriptId) {
+            throw new Error('STOP: Apps Script target is not the approved LAB project.');
+          }
+          if (manifest.webapp?.access !== 'MYSELF' || manifest.webapp?.executeAs !== 'USER_DEPLOYING') {
+            throw new Error('STOP: LAB web app must remain MYSELF / USER_DEPLOYING.');
+          }
+          if (!selfTest.includes(dummySpreadsheetId) ||
+              !guard.includes('cskLabRequireDummySheet_') ||
+              !code.includes('cskLabGuardPost_(payload)')) {
+            throw new Error('STOP: dummy spreadsheet or LAB write guards do not match.');
+          }
+
+          console.log('PASS: isolated LAB Script ID, dummy spreadsheet, write guards, and private manifest verified.');
+          NODE
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Run LAB preflight and regression tests
+        working-directory: apps-script-lab
+        run: bash deploy-lab.sh preflight
+
+      - name: Load clasp OAuth credentials
+        if: ${{ inputs.action == 'push' }}
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "${CLASPRC_JSON:-}" ]; then
+            echo "::error::Missing CLASPRC_JSON in GitHub Environment csk-appscript-lab."
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.env.HOME + "/.clasprc.json", "utf8")); console.log("OAuth credential JSON format is valid.")'
+
+      - name: Push source to isolated LAB only
+        if: ${{ inputs.action == 'push' }}
+        working-directory: apps-script-lab
+        run: |
+          clasp status
+          clasp push --force
+          echo "Source push to the isolated Apps Script LAB completed. No web app deployment was created or updated."
