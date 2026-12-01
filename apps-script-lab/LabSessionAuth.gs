@@ -42,7 +42,9 @@ function cskLabConfigurePinCredentials() {
  * cannot choose another Owner.
  */
 function cskLabConfigurePinCredentialsFromWeb(input) {
-  cskLabRequireDummySheet_();
+  // First-run setup needs only the private deployment identity and Script Properties.
+  // Spreadsheet guards belong to app/API routes; do not block PIN provisioning on Sheets access.
+
   input = input && typeof input === "object" ? input : {};
   var effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
   if (!effectiveEmail) throw new Error("OWNER_IDENTITY_UNAVAILABLE");
