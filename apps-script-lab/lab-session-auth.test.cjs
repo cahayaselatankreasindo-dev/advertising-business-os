@@ -12,6 +12,7 @@ const sessions = new Map();
 let now = 1_800_000_000_000;
 let dummyGuardCalls = 0;
 let uuidCounter = 0;
+let activeScriptId = "1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4";
 
 const context = {
   Date: class FakeDate extends Date { static now() { return now; } },
@@ -36,6 +37,7 @@ const context = {
     })
   },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.test' }) },
+  ScriptApp: { getScriptId: () => activeScriptId },
   CacheService: {
     getScriptCache: () => ({
       put: (key, value, ttl) => sessions.set(key, { value: String(value), expires: now + ttl * 1000 }),
@@ -76,6 +78,13 @@ assert.equal(properties.get('CSK_TEAM_PIN_HASH'), context.cskLabHashPin_(teamPin
 assert.ok(![...properties.values()].includes(ownerPin), 'raw Owner PIN must never be stored');
 assert.ok(![...properties.values()].includes(teamPin), 'raw Team PIN must never be stored');
 const propertiesAfterSetup = new Map(properties);
+activeScriptId = "NOT_THE_LAB_SCRIPT";
+assert.throws(
+  () => context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'owner@example.test', teamEmails: 'team@example.test', ownerPin, teamPin }),
+  /PIN_SETUP_WRONG_LAB_PROJECT/,
+  'PIN setup must refuse to write credentials from any non-LAB Apps Script project'
+);
+activeScriptId = "1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4";
 assert.throws(
   () => context.cskLabConfigurePinCredentialsFromWeb({ ownerEmail: 'owner@example.test', teamEmails: 'team@example.test', ownerPin, teamPin }),
   /PIN_CREDENTIALS_ALREADY_OR_PARTIALLY_CONFIGURED/,
