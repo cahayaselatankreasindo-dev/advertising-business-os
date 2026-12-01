@@ -4,6 +4,7 @@ set -euo pipefail
 MODE="${1:-preflight}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXPECTED_LAB_SCRIPT_ID="1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4"
+EXPECTED_LAB_DEPLOYMENT_ID="AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ"
 PRODUCTION_SCRIPT_ID="1eUjEvbe4dGsAIT32P3vLVdf1CKIsk0swleiJg1FHX0OugYddNYWbB3qC"
 
 cd "$ROOT"
@@ -71,8 +72,13 @@ clasp status
 clasp push --force
 
 if [ "$MODE" = "deploy" ]; then
-  clasp deploy -d "CSK Business OS private LAB owner-only"
-  echo "Deployment dibuat. Untuk setup awal, buka URL /exec?view=pin-setup. Setelah PIN tersimpan, buka /exec?view=app."
+  DEPLOYMENTS="$(clasp deployments)"
+  if ! printf '%s\n' "$DEPLOYMENTS" | grep -Fq "$EXPECTED_LAB_DEPLOYMENT_ID"; then
+    echo "STOP: deployment ID yang diberikan tidak ditemukan pada Script ID LAB. Tidak membuat deployment baru."
+    exit 1
+  fi
+  clasp deploy -i "$EXPECTED_LAB_DEPLOYMENT_ID" -d "CSK Business OS private LAB owner-only"
+  echo "Deployment LAB yang sama berhasil diperbarui. URL lama tetap digunakan; buka /exec?view=pin-setup untuk setup awal."
 else
   echo "Source berhasil di-push ke LAB. Belum membuat deployment baru."
 fi
