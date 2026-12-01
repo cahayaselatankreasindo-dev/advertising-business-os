@@ -579,10 +579,11 @@ function forbiddenResponse_(message) {
 
 function doGet(e) {
   try {
-    // First-run PIN setup validates the exact dummy LAB database but does not
-    // require API tokens. The setup handler separately verifies the Owner account.
+    // The Web App manifest is restricted to MYSELF / USER_DEPLOYING.
+    // Serve the inert setup form without backend guards; its submit handler
+    // independently verifies the exact dummy spreadsheet and effective Owner.
+    // This keeps first-run setup available before API tokens or guard files are ready.
     if (e && e.parameter && e.parameter.view === "pin-setup") {
-      cskLabRequireDummySheet_();
       var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
       return setupOutput
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
@@ -1157,7 +1158,6 @@ function onOpen(e) {
     .addItem("Readiness Check", "cskLabReadinessCheck")
     .addToUi();
 }
-
 /* ==================== LabSessionAuth.gs ==================== */
 
 /**
