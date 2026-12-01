@@ -102,13 +102,14 @@ const pinSetupRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")'),
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")')
 );
-assert.ok(pinSetupRoute.includes('cskLabRequireDummySheet_()'),
+const pinSetupHandler = pinSetupRoute.slice(0, pinSetupRoute.indexOf('\n    }'));
+assert.ok(pinSetupHandler.includes('cskLabRequireDummySheet_()'),
   'PIN Setup must still validate the exact dummy LAB spreadsheet');
-assert.ok(pinSetupRoute.includes('HtmlService.createHtmlOutputFromFile("PinSetup")'),
+assert.ok(pinSetupHandler.includes('HtmlService.createHtmlOutputFromFile("PinSetup")'),
   'PIN Setup must use a plain HtmlOutput because its page has no template variables');
-assert.doesNotMatch(pinSetupRoute, /cskLabGuardRead_\(\)/,
-  'first-run PIN Setup must not require API tokens or the full request guard');
-assert.doesNotMatch(pinSetupRoute, /apiUrl|createTemplateFromFile|\.evaluate\(/,
+assert.doesNotMatch(pinSetupHandler, /cskLabGuardRead_\(\)/,
+  'PIN Setup handler must return before the API-token guard');
+assert.doesNotMatch(pinSetupHandler, /apiUrl|createTemplateFromFile|\.evaluate\(/,
   'PIN Setup must not depend on apiUrl template evaluation');
 assert.ok(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")') <
