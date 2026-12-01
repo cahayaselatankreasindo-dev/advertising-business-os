@@ -102,10 +102,18 @@ const pinSetupRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")'),
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")')
 );
+assert.ok(pinSetupRoute.includes('cskLabRequireDummySheet_()'),
+  'PIN Setup must still validate the exact dummy LAB spreadsheet');
 assert.ok(pinSetupRoute.includes('HtmlService.createHtmlOutputFromFile("PinSetup")'),
   'PIN Setup must use a plain HtmlOutput because its page has no template variables');
+assert.doesNotMatch(pinSetupRoute, /cskLabGuardRead_\(\)/,
+  'first-run PIN Setup must not require API tokens or the full request guard');
 assert.doesNotMatch(pinSetupRoute, /apiUrl|createTemplateFromFile|\.evaluate\(/,
   'PIN Setup must not depend on apiUrl template evaluation');
+assert.ok(
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "pin-setup")') <
+    getEntry.indexOf('cskLabGuardRead_()'),
+  'PIN Setup route must be handled before the API-token guard');
 
 const appRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")'),
@@ -122,6 +130,7 @@ assert.ok(index.includes('<meta name="csk-gas-api-url" content="<?= apiUrl ?>">'
 
 const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
 const doGetCalls = [];
+const guardCalls = { dummy: 0, read: 0 };
 const makeHtmlOutput = (kind, name) => ({
   kind, name, title: '', metaTags: [],
   addMetaTag(key, value) { this.metaTags.push([key, value]); return this; },
@@ -145,8 +154,8 @@ const doGetSandbox = {
     }
   },
   ScriptApp: { getService: () => ({ getUrl: () => deployedLabUrl }) },
-  cskLabRequireDummySheet_: () => ({ id: 'LAB-TEST' }),
-  cskLabGuardRead_: () => ({ ok: true })
+  cskLabRequireDummySheet_: () => { guardCalls.dummy += 1; return { id: 'LAB-TEST' }; },
+  cskLabGuardRead_: () => { guardCalls.read += 1; return { ok: true }; }
 };
 vm.runInNewContext(code, doGetSandbox, { filename: 'apps-script-lab/Code.gs' });
 const pinSetupOutput = doGetSandbox.doGet({ parameter: { view: 'pin-setup' } });
@@ -155,6 +164,8 @@ assert.equal(pinSetupOutput.name, 'PinSetup');
 assert.equal(pinSetupOutput.title, 'CSK LAB — PIN Setup');
 assert.ok(!doGetCalls.some(call => call.kind === 'template' || call.kind === 'evaluate'),
   'PIN Setup route must not evaluate a server-side template');
+assert.equal(guardCalls.dummy, 1, 'PIN Setup must validate the exact LAB spreadsheet');
+assert.equal(guardCalls.read, 0, 'PIN Setup must be available before API tokens are configured');
 
 const appOutput = doGetSandbox.doGet({ parameter: { view: 'app' } });
 assert.equal(appOutput.kind, 'template');
@@ -164,6 +175,8 @@ const evaluatedIndex = doGetCalls.find(call => call.kind === 'evaluate' && call.
 assert.ok(evaluatedIndex, 'app route must evaluate the Index template');
 assert.equal(evaluatedIndex.apiUrl, deployedLabUrl,
   'Index template must receive the deployed Web App URL before evaluation');
+assert.equal(guardCalls.dummy, 2, 'app route must retain the dummy spreadsheet guard');
+assert.equal(guardCalls.read, 1, 'app route must retain the full LAB API-token guard');
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
