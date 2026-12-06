@@ -265,7 +265,9 @@
         }
       });
       baseline[area] = nextBaseline;
-      snapshot[area] = takeSnapshot(Object.assign(emptyDb(), { [area]: (db && db[area]) || [] }))[area];
+      snapshot[area] = Object.create(null);
+      var currentRows = byId(db && db[area]);
+      Object.keys(currentRows).forEach(id => { snapshot[area][id] = stableFingerprint(currentRows[id]); });
       verifiedAt = new Date().toISOString();
       persist();
     }
@@ -585,7 +587,7 @@
       }
     }
     return {
-      init, track, merge, replaceFromCloud, restoreLocalOnly, readCloud, flush, countPending, resolveConflict,
+      init, track, merge, replaceFromCloud, acceptServerRows, restoreLocalOnly, readCloud, flush, countPending, resolveConflict,
       get conflicts() { return conflicts.slice(); },
       get verifiedAt() { return verifiedAt; },
       get lastError() { return lastError; },
