@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createEngine, DATA, MAX_BATCH_RECORDS } = require('./sync-safe.js');
+const { createEngine, DATA, MAX_BATCH_RECORDS } = require('./sync-safe-erp.js');
 
 const areas = Object.keys(DATA);
 const endpoint = 'https://script.google.com/macros/s/TEST_DEPLOYMENT_ID/exec';
