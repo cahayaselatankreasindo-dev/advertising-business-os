@@ -357,12 +357,23 @@
       // Validate again at the write boundary; never disclose a token to an arbitrary URL.
       const endpoint = validateEndpoint(url);
       // Write POST is opaque; only a separate authenticated POST readback is proof.
-      await network(endpoint, {
+      const response = await network(endpoint, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify(Object.assign({}, body, { protocolVersion: PROTOCOL_VERSION }))
       });
+      // Private Apps Script transport can return structured errors; normal
+      // no-cors web writes remain opaque and are verified by a separate readback.
+      if (response && response.type !== 'opaque' && typeof response.json === 'function') {
+        const result = await response.json();
+        if (result && result.status === 'error') {
+          const error = new Error(result.message || result.code || 'ERP write rejected');
+          error.code = result.code || '';
+          error.conflicts = Array.isArray(result.conflicts) ? result.conflicts : [];
+          throw error;
+        }
+      }
     }
     async function flush(url, token) {
       if (busy) return { status: 'busy', pending: countPending() };
@@ -581,6 +592,13 @@
         return { status: 'verified', pending: countPending(), verifiedAt };
       } catch (error) {
         lastError = error.message || String(error);
+        if (error.code === 'SYNC_CONFLICT') {
+          conflicts = Array.isArray(error.conflicts) && error.conflicts.length
+            ? Array.from(new Set(error.conflicts))
+            : conflicts;
+          persist();
+          return { status: 'conflict', conflicts: conflicts.slice(), pending: countPending() };
+        }
         return { status: 'error', pending: countPending(), message: lastError };
       } finally {
         busy = false;
