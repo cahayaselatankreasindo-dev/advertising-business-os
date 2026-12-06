@@ -224,6 +224,11 @@
           // Cloud wins for unchanged records; local wins only for explicitly pending edits.
           if (queue[area].upserts[id] || !merged.has(id)) merged.set(id, item);
         });
+        // Rehydrate pending edits from the durable queue. Owner browser state is
+        // intentionally not persisted as a full DB, so the queue is the recovery source.
+        Object.keys(queue[area].upserts).forEach(id => {
+          if (!queue[area].deletes[id]) merged.set(String(id), queue[area].upserts[id]);
+        });
         db[area] = Array.from(merged.values());
         rebaseline(area, cloudRows);
       });
