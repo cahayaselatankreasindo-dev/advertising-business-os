@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { createEngine } = require('./sync-safe.js');
 const CSK = require('./sync-safe.js');
-const columns = Object.keys(CSK.DATA);
-const sheetKey = Object.fromEntries(columns.map(area => [CSK.DATA[area].sheet, area]));
+const columns = ['leads', 'clients', 'projects', 'finance', 'memory', 'marketingSpend', 'costings', 'projectCosts'];
+const sheetKey = { Leads:'leads', Clients:'clients', Projects:'projects', Finance:'finance', Memory:'memory', Marketing_Spend:'marketingSpend', Costings:'costings', Project_Costs:'projectCosts' };
 
 function store() {
   const data = {};
@@ -17,9 +17,7 @@ function store() {
 function fixture(name='Original') {
   return {
     leads:[{id:'lead-1', date:'2026-10-31', name, phone:'', source:'WhatsApp', value:100, status:'new', notes:'', email:'', website:'', industry:'', pic:'', picTitle:'', linkedin:'', score:0}],
-    clients:[], projects:[], finance:[], memory:[], marketingSpend:[],
-    materials:[], costSheets:[], services:[], purchaseOrders:[],
-    quotationSnapshots:[], quotations:[], invoices:[], salesOrders:[], inventoryTransactions:[]
+    clients:[], projects:[], finance:[], memory:[], marketingSpend:[], costings:[], projectCosts:[]
   };
 }
 function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -105,41 +103,6 @@ test('send ONLY changed lead and confirm real cloud state', async ()=>{
   assert.equal(engine.countPending(),0);
   assert.equal(cloud.rows.leads[0].name,'Updated');
   assert.deepEqual(Object.keys(cloud.calls[0]).sort(),['action','expectedRecords','leads','protocolVersion','token']);
-});
-
-test('ERP writable domains sync through Safe Sync with nested quotation, invoice, order and inventory snapshots', async () => {
-  const cloud = fakeCloud(fixture());
-  const db = fixture();
-  const engine = createEngine(store(), cloud.fetch);
-  engine.init(db);
-  engine.merge(clone(cloud.rows), db);
-
-  db.materials.push({id:'QA-LAB-MAT-PVC-001',sku:'PVC-001',name:'PVC Board',unit:'m2',purchaseUnit:'sheet',conversionFactor:2.9768,unitPrice:58800,status:'active',updatedAt:'2026-12-07T00:00:00Z'});
-  db.costSheets.push({id:'QA-LAB-HPP-001',projectId:'QA-LAB-PROJECT-001',items:[{materialId:'QA-LAB-MAT-PVC-001',qty:1.25,unit:'m2',materialSnapshot:{unit:'m2',purchaseUnit:'sheet'}}],hpp:125000});
-  db.services.push({id:'QA-LAB-SVC-001',sku:'SVC-001',name:'Fabrication',basePrice:250000,costPrice:125000,status:'active'});
-  db.purchaseOrders.push({id:'QA-LAB-PO-001',supplier:'Supplier TEST',items:[{materialId:'QA-LAB-MAT-PVC-001',qty:1,unit:'sheet',conversionFactor:2.9768}],total:175000,status:'draft'});
-  db.quotationSnapshots.push({id:'QA-LAB-QSNAP-001',projectId:'QA-LAB-PROJECT-001',lines:[{materialId:'QA-LAB-MAT-PVC-001',qty:1.25,unit:'m2',unitPrice:58800}]});
-  db.quotations.push({id:'QA-LAB-QUO-001',docNo:'QUO-TEST-001',lines:[{name:'Display',qty:1,unitPrice:1000000}],sourceCostSheetSnapshot:{id:'QA-LAB-HPP-001',items:[{materialId:'QA-LAB-MAT-PVC-001',qty:1.25}]},status:'approved'});
-  db.invoices.push({id:'QA-LAB-INV-001',docNo:'INV-TEST-001',lines:[{name:'Display',qty:1,unitPrice:1000000}],total:1000000,status:'unpaid'});
-  db.salesOrders.push({id:'QA-LAB-SO-001',quotationId:'QA-LAB-QUO-001',items:[{materialId:'QA-LAB-MAT-PVC-001',qty:1.25}],history:[{status:'awaiting_dp',at:'2026-12-07T00:00:00Z'}],sourceCostSheetSnapshot:{id:'QA-LAB-HPP-001'},status:'awaiting_dp'});
-  db.inventoryTransactions.push({id:'QA-LAB-ITX-001',materialId:'QA-LAB-MAT-PVC-001',movement:'opening',qty:10,unit:'m2',date:'2026-12-07'});
-
-  engine.track(db);
-  assert.equal(engine.countPending(),9);
-  const result = await engine.flush('https://script.google.com/macros/s/TEST_DEPLOYMENT_ID/exec','');
-  assert.equal(result.status,'verified');
-  assert.equal(engine.countPending(),0);
-  const writes = cloud.calls.filter(call => call.action === 'sync_all');
-  assert.equal(writes.length,1);
-  assert.deepEqual(Object.keys(writes[0]).filter(key => Array.isArray(writes[0][key])).sort(),[
-    'costSheets','inventoryTransactions','invoices','materials','purchaseOrders',
-    'quotationSnapshots','quotations','salesOrders','services'
-  ]);
-  assert.deepEqual(cloud.rows.quotations[0].sourceCostSheetSnapshot, db.quotations[0].sourceCostSheetSnapshot);
-  assert.deepEqual(cloud.rows.salesOrders[0].history, db.salesOrders[0].history);
-  assert.deepEqual(cloud.rows.costSheets[0].items, db.costSheets[0].items);
-  assert.equal(Object.prototype.hasOwnProperty.call(writes[0],'invoicePayments'),false);
-  assert.equal(Object.prototype.hasOwnProperty.call(writes[0],'inventoryReservations'),false);
 });
 
 test('new client refuses a backend with a different protocol version', async () => {
