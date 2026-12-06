@@ -12,6 +12,8 @@ assert.match(dashboardMarkup, /onclick="openCommercialDocumentEditor\('quotation
 assert.match(dashboardMarkup, /onclick="openCommercialDocumentEditor\('quotation'\)" class="pillar-finance/,
   'quotation quick action must remain Owner-only');
 
+assert.match(dashboardMarkup, /Penerimaan Kas Tercatat/, 'dashboard labels Finance income as recorded cash, not revenue');
+
 const start = html.indexOf('    function renderDashboard() {');
 const end = html.indexOf('    // ============== LEADS ==============', start);
 assert.ok(start >= 0 && end > start, 'dashboard renderer must remain present and bounded');
@@ -125,5 +127,10 @@ assert.equal(nodes['ana-roas'].innerText, 'Belum tersedia');
 assert.match(html, /Rata-rata estimasi Lead Deal Won/);
 assert.match(html, /belum direkonsiliasi dengan Finance/);
 assert.match(html, /campaign → lead → invoice\/payment/);
+
+// With no closed outcomes, win rate is unavailable rather than a misleading 0%.
+db.leads.forEach(lead => { lead.status = 'new'; });
+vm.runInNewContext(renderer + '\nrenderDashboard();', context, { filename: 'index.html#renderDashboard-empty-win-rate' });
+assert.equal(nodes['stat-win-rate'].innerText, '—', 'win rate is unavailable when no lead outcome is resolved');
 
 console.log('CSK dashboard cash metrics, resolved win rate, analysis guardrails, project deadlines, and follow-up prioritisation tests passed.');
