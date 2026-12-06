@@ -15,16 +15,22 @@ try {
     throw "STOP: manifest wajib tetap private MYSELF / USER_DEPLOYING."
   }
   $Code = Get-Content "Code.gs" -Raw
+  $ErpBackend = Get-Content "ErpBackend.gs" -Raw
+  $ErpIndex = Get-Content "ErpIndex.html" -Raw
   $SelfTest = Get-Content "LabSelfTest.gs" -Raw
   if ($Code -notmatch "cskLabRequireDummySheet_" -or
       $Code -notmatch "cskLabGuardPost_\(payload\)" -or
+      $ErpBackend -notmatch "cskLabErpApiRequest_" -or
+      $ErpBackend -notmatch "ERP_SYNC_PAYLOAD_AREAS_" -or
+      $ErpIndex -notmatch "CSK_ERP_MODE" -or
+      $ErpIndex -notmatch "sync-safe-erp.js" -or
       $SelfTest -notmatch "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg") {
     throw "STOP: guard atau spreadsheet LAB tidak cocok."
   }
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js >= 22 wajib tersedia untuk menjalankan preflight." }
   $NodeMajor = [int](& node -p "process.versions.node.split('.')[0]")
   if ($NodeMajor -lt 22) { throw "Node.js >= 22 diperlukan. Versi saat ini: $(& node -v)" }
-  $Sources = @("Code.gs", "LabSessionAuth.gs", "LabRequestGuard.gs", "LabSelfTest.gs", "LabHandlerVerification.gs", "TinyFishService.gs", "AppsScriptBridge.html")
+  $Sources = @("Code.gs", "ErpBackend.gs", "LabSessionAuth.gs", "LabRequestGuard.gs", "LabSelfTest.gs", "LabHandlerVerification.gs", "TinyFishService.gs", "AppsScriptBridge.html")
   foreach ($Source in $Sources) {
     & node -e "new Function(require('node:fs').readFileSync(process.argv[1], 'utf8'))" $Source
     if ($LASTEXITCODE -ne 0) { throw "Pemeriksaan sintaks gagal: $Source" }
