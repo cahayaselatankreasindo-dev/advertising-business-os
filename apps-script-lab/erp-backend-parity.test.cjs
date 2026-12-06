@@ -1,0 +1,168 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = __dirname;
+const backendPath = path.join(root, 'ErpBackend.gs');
+const backend = fs.readFileSync(backendPath, 'utf8');
+const labCode = fs.readFileSync(path.join(root, 'Code.gs'), 'utf8');
+const labSelfTest = fs.readFileSync(path.join(root, 'LabSelfTest.gs'), 'utf8');
+const labBridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf8');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'appsscript.json'), 'utf8'));
+const labGuard = fs.readFileSync(path.join(root, 'LabRequestGuard.gs'), 'utf8');
+
+new Function(backend);
+
+const context = {
+  JSON, String, Number, Boolean, Object, Array, Math, Date, RegExp, Error,
+  cskLabOpenDummySpreadsheet_: () => ({ getId: () => 'LAB_TEST_ONLY' }),
+  cskLabRequireDummySheet_: () => ({ getId: () => 'LAB_TEST_ONLY' }),
+  cskLabLogin_: (email, pin, sessionId) => ({
+    status: 'success', identity: { email, role: 'owner' }, sessionId
+  }),
+  cskLabRequireSession_: sessionId => {
+    if (!sessionId) throw new Error('SESSION_EXPIRED');
+    return { email: 'owner@example.test', role: 'owner' };
+  },
+  cskLabLogout_: () => ({ status: 'success' }),
+  erpJsonResponse_: data => ({ getContent: () => JSON.stringify(data) }),
+  erpDoGet_: () => ({ getContent: () => JSON.stringify({
+    status: 'success', identity: { email: 'owner@example.test', role: 'owner' },
+    data: { leads: [], invoices: [], invoicePayments: [], inventoryReservations: [] }
+  }) }),
+  erpDoPost_: event => {
+    const payload = JSON.parse(event.postData.contents);
+    return { getContent: () => JSON.stringify({ status: 'success', action: payload.action }) };
+  }
+};
+vm.createContext(context);
+vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
+
+const expectedSheets = [
+  'Leads','Clients','Projects','Finance','Memory','Marketing_Spend','Materials',
+  'Cost_Sheets','Services','Purchase_Orders','Sales_Orders','Inventory_Transactions',
+  'Inventory_Reservations','Quotations','Commercial_Quotations','Invoices','Invoice_Payments'
+];
+assert.deepEqual(
+  Object.keys(context.ERP_FIELD_MAP).sort(),
+  expectedSheets.slice().sort(),
+  'ERP backend must map all 17 business/ledger tabs'
+);
+
+const expectedClientAreas = [
+  'leads','clients','projects','finance','memory','marketingSpend','materials',
+  'costSheets','services','purchaseOrders','quotationSnapshots','quotations',
+  'invoices','salesOrders','inventoryTransactions'
+];
+assert.deepEqual(
+  Object.keys(context.ERP_SYNC_PAYLOAD_AREAS_).sort(),
+  expectedClientAreas.slice().sort(),
+  'client sync must expose the 15 supported writable ERP collections'
+);
+assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Invoice_Payments'), false);
+assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Inventory_Reservations'), false);
+
+assert.equal(manifest.webapp.access, 'MYSELF');
+assert.equal(manifest.webapp.executeAs, 'USER_DEPLOYING');
+assert.match(labSelfTest, /function cskLabOpenDummySpreadsheet_\(\)/);
+assert.match(labSelfTest, /TEST ONLY - CSK BUSINESS OS/);
+assert.match(labSelfTest, /QA-LAB-/);
+assert.doesNotMatch(backend, /SpreadsheetApp\.getActiveSpreadsheet\(/);
+assert.match(backend, /SpreadsheetApp\.openById|cskLabRequireDummySheet_/);
+assert.match(backend, /function erpInstallAutoTrigger_\(\) \{ throw new Error\('LAB_AUTO_TRIGGER_DISABLED'\); \}/);
+assert.match(backend, /function erpHandleAutoTrigger_\(e\) \{ throw new Error\('LAB_AUTO_TRIGGER_DISABLED'\); \}/);
+assert.doesNotMatch(
+  backend,
+  /if\s*\(identity\.role\s*===\s*["']owner["']\s*&&\s*\(statusSheetName[\s\S]{0,180}?erpAutoTriggerPillars_\(/
+);
+assert.match(labCode, /payload\.clientMode === ["']erp["']/);
+assert.match(labCode, /delete clean\.clientMode/);
+assert.match(labBridge, /root\.CSK_ERP_MODE === true \? ['"]erp['"] : ['"]legacy['"]/);
+
+const owner = { email: 'owner@example.test', role: 'owner' };
+const team = { email: 'team@example.test', role: 'team' };
+const goodBatch = {
+  action: 'sync_all',
+  expectedRecords: { Materials: { 'QA-LAB-MAT-001': null } },
+  materials: [{ id: 'QA-LAB-MAT-001', sku: 'PVC-001', status: 'draft' }]
+};
+assert.equal(context.cskLabGuardErpPost_(goodBatch, owner), true);
+assert.throws(
+  () => context.cskLabGuardErpPost_({
+    action: 'sync_all', expectedRecords: { Materials: { 'MAT-001': null } },
+    materials: [{ id: 'MAT-001', status: 'draft' }]
+  }, owner),
+  /synthetic TEST- \/ QA-LAB- IDs/
+);
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(team, {
+    action: 'sync_all', expectedRecords: { Materials: { 'QA-LAB-MAT-001': null } },
+    materials: [{ id: 'QA-LAB-MAT-001' }]
+  }),
+  /FORBIDDEN_COLLECTION:materials/
+);
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(owner, {
+    action: 'sync_all', expectedRecords: {}, invoicePayments: []
+  }),
+  /PAYMENT_LEDGER_SERVER_ONLY/
+);
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(owner, {
+    action: 'sync_all', expectedRecords: {}, inventoryReservations: []
+  }),
+  /INVENTORY_RESERVATIONS_SERVER_ONLY/
+);
+assert.throws(
+  () => context.cskLabGuardErpPost_({
+    action: 'sync_all', expectedRecords: { Leads: { 'QA-LAB-LEAD-1': null } },
+    leads: [{ id: 'QA-LAB-LEAD-1', status: 'won' }]
+  }, owner),
+  /won lead cannot trigger project automation/
+);
+assert.throws(
+  () => context.cskLabGuardErpPost_({
+    action: 'sync_all', expectedRecords: { Materials: Object.fromEntries(
+      Array.from({length: 41}, (_, index) => ['QA-LAB-MAT-' + index, null])
+    ) },
+    materials: Array.from({length: 41}, (_, index) => ({ id: 'QA-LAB-MAT-' + index }))
+  }, owner),
+  /1-40 synthetic records/
+);
+
+let currentRows = [];
+context.erpReadComparableRows_ = (_ss, sheet) => sheet === 'Materials' ? currentRows : [];
+const record = { id: 'QA-LAB-MAT-002', sku: 'PVC-002', unitPrice: 58800 };
+const fingerprint = context.erpStableRecordFingerprint_(record);
+assert.equal(context.erpValidateExpectedRecords_({}, {
+  expectedRecords: { Materials: { 'QA-LAB-MAT-002': null } },
+  materials: [record]
+}).ok, true, 'null baseline accepts an insert when the ID is absent');
+currentRows = [record];
+assert.equal(context.erpValidateExpectedRecords_({}, {
+  expectedRecords: { Materials: { 'QA-LAB-MAT-002': fingerprint } },
+  materials: [record]
+}).ok, true, 'matching fingerprint accepts an update');
+currentRows = [{ ...record, unitPrice: 59000 }];
+const conflict = context.erpValidateExpectedRecords_({}, {
+  expectedRecords: { Materials: { 'QA-LAB-MAT-002': fingerprint } },
+  materials: [record]
+});
+assert.equal(conflict.code, 'SYNC_CONFLICT');
+assert.deepEqual(conflict.conflicts, ['Materials/QA-LAB-MAT-002']);
+
+const login = context.cskLabErpApiRequest_({
+  clientMode: 'erp', action: 'login', email: 'owner@example.test',
+  pin: '8251', sessionId: 'session-test'
+});
+assert.equal(login.status, 'success');
+const read = context.cskLabErpApiRequest_({
+  clientMode: 'erp', action: 'read', sessionId: 'session-test'
+});
+assert.equal(read.status, 'success');
+assert.equal(read.identity.role, 'owner');
+
+console.log('CSK ERP LAB backend contract tests passed (17 schemas, 15 sync areas, private session bridge, synthetic IDs, Owner/Team RBAC, server-owned ledgers, concurrency, batch limit, disabled triggers).');
