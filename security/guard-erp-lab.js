@@ -552,7 +552,7 @@
     var paymentRows = Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
     var financeRows = Array.isArray(cloud.finance) ? cloud.finance : [];
     var stored = paymentRows.find(function(x) { return String(x.id) === String(payment.id); });
-    var financeId = 'FIN-PAY-' + String(payment.id);
+    var financeId = 'QA-LAB-FIN-PAY-' + String(payment.id);
     var finance = financeRows.find(function(x) { return String(x.id) === financeId; });
     if (!stored || !finance ||
         String(stored.invoiceId) !== String(payment.invoiceId) ||
@@ -568,6 +568,10 @@
     db.inventoryReservations = Array.isArray(cloud.inventoryReservations) ? cloud.inventoryReservations : [];
     db.finance = financeRows;
     db.invoices = Array.isArray(cloud.invoices) ? cloud.invoices : db.invoices;
+    if (safeSyncEngine) {
+      safeSyncEngine.acceptServerRows('finance', db.finance, db);
+      safeSyncEngine.acceptServerRows('invoices', db.invoices, db);
+    }
     saveScoped();
     if (typeof renderAll === 'function') renderAll();
     if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
@@ -594,6 +598,7 @@
       throw new Error('FINANCE_TRANSACTION_NOT_VERIFIED_CHECK_AND_RETRY');
     }
     db.finance = rows;
+    if (safeSyncEngine) safeSyncEngine.acceptServerRows('finance', db.finance, db);
     db.settings.lastSync = response.data.lastSynced || new Date().toISOString();
     db.settings.lastSyncError = '';
     saveScoped();
