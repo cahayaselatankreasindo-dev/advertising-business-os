@@ -33,6 +33,11 @@ on:
       - 'sync-safe.test.js'
       - 'sync-safe-erp.js'
       - 'sync-safe-erp.test.cjs'
+      - 'lab-erp-assets/'
+      - 'security/guard-erp-lab.js'
+      - 'apps-script-lab/erp-backend-parity.test.cjs'
+      - 'apps-script-lab/ErpIndex.html'
+      - 'apps-script-lab/ErpBackend.gs'
       - 'sync-safe-erp.test.cjs'
       - 'security-token-safety.test.cjs'
       - 'sync-backend-integration.test.js'
@@ -134,6 +139,7 @@ jobs:
       - name: Validate private owner-only Apps Script LAB and TinyFish adapter
         run: |
           node --check --input-type=commonjs < apps-script-lab/Code.gs
+          node --check --input-type=commonjs < apps-script-lab/ErpBackend.gs
           node --check --input-type=commonjs < apps-script-lab/LabSessionAuth.gs
           node apps-script-lab/lab-session-auth.test.cjs
           node apps-script-lab/lab-api-session-routing.test.cjs
@@ -145,6 +151,10 @@ jobs:
           node --check --input-type=commonjs < apps-script-lab/LabHandlerVerification.gs
           node --check --input-type=commonjs < apps-script-lab/TinyFishService.gs
           node --check --input-type=commonjs < apps-script-lab/AppsScriptBridge.html
+          node --check --input-type=commonjs < security/guard-erp-lab.js
+          node --check sync-safe-erp.js
+          node apps-script-lab/erp-backend-parity.test.cjs
+          node sync-safe-erp.test.cjs
           node apps-script-lab/lab-deployment.test.cjs
           node apps-script-lab/tinyfish-service.test.cjs
           bash -n apps-script-lab/deploy-lab.sh
