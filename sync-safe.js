@@ -5,25 +5,15 @@
 (function (root) {
   'use strict';
 
-  // Writable ERP domains. Invoice_Payments and Inventory_Reservations are
-  // server-owned ledgers and are deliberately excluded from client sync.
-  // Legacy Costings / Project_Costs are read-only archives.
   const DATA = {
-    leads: { sheet: 'Leads' },
-    clients: { sheet: 'Clients' },
-    projects: { sheet: 'Projects' },
-    finance: { sheet: 'Finance' },
-    memory: { sheet: 'Memory' },
-    marketingSpend: { sheet: 'Marketing_Spend' },
-    materials: { sheet: 'Materials' },
-    costSheets: { sheet: 'Cost_Sheets' },
-    services: { sheet: 'Services' },
-    purchaseOrders: { sheet: 'Purchase_Orders' },
-    quotationSnapshots: { sheet: 'Quotations' },
-    quotations: { sheet: 'Commercial_Quotations' },
-    invoices: { sheet: 'Invoices' },
-    salesOrders: { sheet: 'Sales_Orders' },
-    inventoryTransactions: { sheet: 'Inventory_Transactions' }
+    leads: { sheet: 'Leads', fields: ['id','date','name','phone','source','value','status','notes','email','website','industry','pic','picTitle','linkedin','score'] },
+    clients: { sheet: 'Clients', fields: ['id','name','phone','projectsCount','totalSpend','notes','rating','review'] },
+    projects: { sheet: 'Projects', fields: ['id','title','client','value','status','deadline','notes','sopChecklist','pic'] },
+    finance: { sheet: 'Finance', fields: ['id','date','type','category','amount','description','projectId'] },
+    memory: { sheet: 'Memory', fields: ['id','date','category','title','content'] },
+    marketingSpend: { sheet: 'Marketing_Spend', fields: ['id','date','platform','campaign','budget','spent','leadsGenerated','notes'] },
+    costings: { sheet: 'Costings', fields: ['id','date','client','title','productionModel','leadId','itemsJson','directCost','overheadPct','overheadAmount','contingencyPct','contingencyAmount','hpp','marginPct','sellingPrice','status','projectId','notes','quoteNo','quoteVersion','validityDays','deliveryDays','paymentTerms','scope','approvedAt','poConfirmedAt','quoteHistoryJson','sentAt'] },
+    projectCosts: { sheet: 'Project_Costs', fields: ['id','date','projectId','category','source','description','vendor','qty','unitCost','amount','paymentStatus','reference','notes'] }
   };
   const PROTOCOL_VERSION = 2;
   const MAX_BATCH_RECORDS = 40;
@@ -59,34 +49,17 @@
     });
     return result;
   }
-  function canonicalize(value) {
-    if (Array.isArray(value)) return value.map(canonicalize);
-    if (value && typeof value === 'object') {
-      return Object.keys(value).sort().reduce((out, key) => {
-        out[key] = canonicalize(value[key]);
-        return out;
-      }, {});
-    }
-    return value;
-  }
   function normalized(value, field) {
     if (value === undefined || value === null) return '';
-    if (field === 'date' || field === 'deadline' || field === 'dueDate' ||
-        field === 'paymentDate' || field === 'orderDate' || field === 'deliveryDate') {
-      const text = String(value);
-      if (/^\\d{4}-\\d{2}-\\d{2}/.test(text)) return text.slice(0, 10);
+    if (field === 'date' || field === 'deadline') {
+      const s = String(value);
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     }
-    if (typeof value === 'object') return JSON.stringify(canonicalize(value));
     return String(value).trim();
   }
   function matchesWrittenRecord(area, expected, remote) {
-    if (!remote || !DATA[area]) return false;
-    // Compare every client-visible field. The Apps Script backend serializes
-    // nested rows into JSON sheet columns and reads them back as arrays/objects.
-    const ignored = ['updatedAt', 'itemsJson', 'linesJson', 'historyJson'];
-    return Object.keys(expected || {}).filter(field =>
-      expected[field] !== undefined && ignored.indexOf(field) === -1
-    ).every(field =>
+    if (!remote) return false;
+    return DATA[area].fields.every(field =>
       normalized(expected[field], field) === normalized(remote[field], field)
     );
   }
