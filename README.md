@@ -283,8 +283,3 @@ Next: complete isolated TEST spreadsheet and Apps Script acceptance, real-device
 - Paket tidak menyertakan `.clasp.json` aktual dan tidak menjalankan deployment, migrasi skema, atau penulisan Google Sheets.
 - Paket kandidat saat ini menggunakan PWA 3.2.32 dan mencakup impor harga supplier yang tervalidasi; gunakan hanya pada lingkungan TEST.
 - Petunjuk GitHub Pages di bagian lama README ini bukan persetujuan untuk menerbitkan kandidat development saat ini.
-
-
-## ERP Test Acceptance Checklist
-
-Sebelum melakukan pengujian end-to-end, gunakan [lembar penerimaan ERP TEST](docs/CSK-ERP-TEST-ACCEPTANCE-2026-12-07.md). Checklist ini mencakup isolasi TEST, autentikasi Owner/Team, CRM, HPP, dokumen komersial, pembayaran, Sales Order, inventory, purchasing, produksi, rekonsiliasi, dan QA PDF/perangkat. Semua pengujian tetap TEST ONLY; dokumen ini bukan persetujuan merge atau deployment produksi.
