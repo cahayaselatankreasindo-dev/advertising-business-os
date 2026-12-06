@@ -206,6 +206,40 @@ test('ERP Safe Sync detects a cloud edit to a HPP/document record and keeps loca
   assert.equal(lab.writes.length, 0, 'stale local snapshot must not overwrite cloud');
 });
 
+test('ERP Safe Sync returns a structured conflict when the server rejects a race at write time', async () => {
+  const db = emptyDb();
+  const storage = memoryStorage();
+  const writes = [];
+  const fetch = async (_url, options = {}) => {
+    const payload = JSON.parse(options.body || '{}');
+    if (payload.action === 'read') {
+      return {
+        ok: true, type: 'cors',
+        json: async () => ({ status: 'success', protocolVersion: 2, data: emptyDb() })
+      };
+    }
+    writes.push(payload);
+    return {
+      ok: true, type: 'basic',
+      json: async () => ({
+        status: 'error', code: 'SYNC_CONFLICT',
+        message: 'Data berubah di server sebelum penulisan.',
+        conflicts: ['materials/QA-LAB-MAT-RACE-001']
+      })
+    };
+  };
+  const engine = createEngine(storage, fetch);
+  engine.init(db);
+  db.materials.push({ id:'QA-LAB-MAT-RACE-001', sku:'RACE-001', status:'draft' });
+  engine.track(db);
+
+  const result = await engine.flush(endpoint, '');
+  assert.equal(writes.length, 1);
+  assert.equal(result.status, 'conflict');
+  assert.deepEqual(result.conflicts, ['materials/QA-LAB-MAT-RACE-001']);
+  assert.equal(engine.countPending(), 1);
+});
+
 test('ERP Safe Sync batches large Material Master deltas at 40 records', async () => {
   const lab = fakeLab(emptyDb());
   const db = emptyDb();
