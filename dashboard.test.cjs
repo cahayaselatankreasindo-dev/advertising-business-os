@@ -76,10 +76,10 @@ vm.runInNewContext(renderer + '\nrenderDashboard();', context, { filename: 'inde
 assert.equal(nodes['stat-total-leads'].innerText, 6);
 assert.equal(nodes['stat-active-leads'].innerText, 4);
 assert.equal(nodes['stat-won-leads'].innerText, 1);
-assert.equal(nodes['stat-win-rate'].innerText, '17%');
+assert.equal(nodes['stat-win-rate'].innerText, '50%', 'win rate uses only resolved won/lost leads');
 assert.equal(nodes['stat-total-income'].innerText, 'Rp 1.000.000');
-assert.equal(nodes['stat-net-profit'].innerText, 'Rp 850.000');
-assert.equal(nodes['stat-margin-pct'].innerText, '85%');
+assert.equal(nodes['stat-net-profit'].innerText, 'Rp 900.000', 'Finance cash movement excludes the separately tracked marketing spend');
+assert.equal(nodes['stat-margin-pct'].innerText, 'Belum tervalidasi', 'cash movement is not presented as profit margin');
 assert.equal(nodes['stat-mkt-spend'].innerText, 'Rp 50.000');
 assert.equal(nodes['mkt-total-budget'].innerText, 'Rp 80.000');
 assert.equal(nodes['mkt-spent'].innerText, 'Rp 50.000');
@@ -111,4 +111,19 @@ assert.ok(!leadHtml.includes('PT Won') && !leadHtml.includes('PT Lost'), 'closed
 assert.ok(leadHtml.includes('Follow-up hari ini'), 'today follow-ups must be clearly identified');
 assert.ok(leadHtml.includes('Belum dijadwalkan'), 'unscheduled leads must be clearly identified');
 assert.ok(leadHtml.includes('rel="noopener noreferrer"'), 'WhatsApp links must not expose the opener window');
-console.log('CSK dashboard metrics, project deadlines, and lead follow-up prioritisation tests passed.');
+
+const analysisStart = html.indexOf('    function renderAnalysis() {');
+const analysisEnd = html.indexOf('    // ============== SUBMIT HANDLERS', analysisStart);
+assert.ok(analysisStart >= 0 && analysisEnd > analysisStart, 'analysis renderer must remain present and bounded');
+const analysisRenderer = html.slice(analysisStart, analysisEnd);
+assert.doesNotMatch(analysisRenderer, /adSpend|totalIncome|marginPct|netProfit/, 'analysis must not infer ROAS or profitability from unlinked aggregates');
+vm.runInNewContext(analysisRenderer + '\\nrenderAnalysis();', context, { filename: 'index.html#renderAnalysis' });
+assert.equal(nodes['ana-avg-deal'].innerText, 'Rp 5.000.000', 'won lead amount remains labelled as an estimate in the UI');
+assert.equal(nodes['ana-adspend-ratio'].innerText, 'Rp 50.000', 'analysis shows recorded marketing spend, not a fabricated ratio');
+assert.equal(nodes['ana-health'].innerText, 'Belum tervalidasi');
+assert.equal(nodes['ana-roas'].innerText, 'Belum tersedia');
+assert.match(html, /Rata-rata estimasi Lead Deal Won/);
+assert.match(html, /belum direkonsiliasi dengan Finance/);
+assert.match(html, /campaign → lead → invoice\\/payment/);
+
+console.log('CSK dashboard cash metrics, resolved win rate, analysis guardrails, project deadlines, and follow-up prioritisation tests passed.');
