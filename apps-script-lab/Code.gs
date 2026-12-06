@@ -649,6 +649,7 @@ function cskLabApiRequest(payload) {
     delete clean.role;
     delete clean.email;
     delete clean.pin;
+    delete clean.clientMode;
     clean.action = action;
     clean.protocolVersion = CSK_API_PROTOCOL_VERSION;
     clean.token = internalToken;
