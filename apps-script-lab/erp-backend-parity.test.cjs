@@ -152,7 +152,7 @@ const conflict = context.erpValidateExpectedRecords_({}, {
   materials: [record]
 });
 assert.equal(conflict.code, 'SYNC_CONFLICT');
-assert.deepEqual(conflict.conflicts, ['Materials/QA-LAB-MAT-002']);
+assert.deepEqual(Array.from(conflict.conflicts), ['Materials/QA-LAB-MAT-002']);
 
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
