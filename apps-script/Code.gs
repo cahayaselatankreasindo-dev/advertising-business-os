@@ -1415,11 +1415,228 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+
+/**
+ * Impor lead website dari spreadsheet Intake ke CRM.
+ * Satu arah, Owner-only, dan idempoten berdasarkan ID sumber.
+ * Spreadsheet sumber disimpan sekali di Script Properties setelah diminta pertama kali.
+ */
+function cskRequireWebsiteOwner_() {
+  var props = PropertiesService.getScriptProperties();
+  var ownerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
+  var activeEmail = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+  var effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  if (!ownerEmail ||
+      (activeEmail && activeEmail !== ownerEmail) ||
+      (effectiveEmail && effectiveEmail !== ownerEmail) ||
+      (!activeEmail && !effectiveEmail)) {
+    throw new Error("OWNER_ONLY");
+  }
+  return true;
+}
+
+function cskWebsiteNormalizeHeader_(value) {
+  return String(value == null ? "" : value).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function cskWebsiteFindColumn_(headers, aliases) {
+  var normalizedHeaders = (headers || []).map(cskWebsiteNormalizeHeader_);
+  for (var a = 0; a < aliases.length; a++) {
+    var target = cskWebsiteNormalizeHeader_(aliases[a]);
+    var found = -1;
+    for (var i = 0; i < normalizedHeaders.length; i++) {
+      if (normalizedHeaders[i] !== target) continue;
+      if (found !== -1) throw new Error("INTAKE_HEADER_AMBIGUOUS:" + target);
+      found = i;
+    }
+    if (found !== -1) return found;
+  }
+  return -1;
+}
+
+function cskWebsiteCell_(row, index) {
+  return index < 0 || row[index] === null || row[index] === undefined
+    ? ""
+    : String(row[index]).trim();
+}
+
+function cskWebsiteExtractLine_(message, label) {
+  var wanted = String(label || "").trim().toLowerCase();
+  var lines = String(message || "").split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var separator = line.indexOf(":");
+    if (separator < 0) continue;
+    if (line.slice(0, separator).trim().toLowerCase() === wanted) {
+      return line.slice(separator + 1).trim();
+    }
+  }
+  return "";
+}
+
+function cskWebsiteCleanOptional_(value) {
+  var text = String(value == null ? "" : value).trim();
+  return /^(belum diisi|belum ditentukan|tidak ada|minta rekomendasi|-)$/i.test(text) ? "" : text;
+}
+
+function cskWebsiteImportDate_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  return String(value == null ? "" : value).trim();
+}
+
+function importWebsiteLeadsToCRM() {
+  var ui = SpreadsheetApp.getUi();
+  var props = PropertiesService.getScriptProperties();
+  try {
+    cskRequireWebsiteOwner_();
+
+    var crmSpreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    var sourceId = String(props.getProperty("CSK_WEBSITE_INTAKE_SPREADSHEET_ID") || "").trim();
+    var configuredNow = false;
+
+    if (!sourceId) {
+      var answer = ui.prompt(
+        "Hubungkan Intake Website",
+        "Tempel URL Google Sheet 'CSK Website Lead Intake'. Ini hanya diminta sekali.",
+        ui.ButtonSet.OK_CANCEL
+      );
+      if (answer.getSelectedButton() !== ui.Button.OK) return { status: "cancelled" };
+      var match = String(answer.getResponseText() || "").match(/[A-Za-z0-9_-]{25,}/);
+      if (!match) throw new Error("SPREADSHEET_ID_INVALID");
+      sourceId = match[0];
+      configuredNow = true;
+    }
+
+    if (sourceId === crmSpreadsheet.getId()) throw new Error("SOURCE_AND_CRM_MUST_BE_DIFFERENT");
+    var intakeSpreadsheet = SpreadsheetApp.openById(sourceId);
+    var intakeSheet = intakeSpreadsheet.getSheetByName("Intake_Web");
+    if (!intakeSheet) throw new Error("INTAKE_WEB_TAB_NOT_FOUND");
+    if (configuredNow) props.setProperty("CSK_WEBSITE_INTAKE_SPREADSHEET_ID", sourceId);
+
+    if (intakeSheet.getLastRow() <= 1) {
+      ui.alert("Import Lead Website", "Belum ada lead di Intake_Web.", ui.ButtonSet.OK);
+      return { status: "success", inserted: 0 };
+    }
+
+    var values = intakeSheet.getDataRange().getValues();
+    var headers = values[0] || [];
+    var columns = {
+      id: cskWebsiteFindColumn_(headers, ["id", "leadid", "intakeid"]),
+      date: cskWebsiteFindColumn_(headers, ["timestamp", "createdat", "created", "tanggal", "date", "waktumasuk"]),
+      name: cskWebsiteFindColumn_(headers, ["nama", "name", "contactname", "namakontak", "namalengkap"]),
+      phone: cskWebsiteFindColumn_(headers, ["wa", "whatsapp", "nowa", "nomorwa", "phone", "contactphone", "nomorwhatsapp"]),
+      service: cskWebsiteFindColumn_(headers, ["layanan", "service", "servicename"]),
+      message: cskWebsiteFindColumn_(headers, ["pesan", "message", "detail", "notes", "keterangan"]),
+      email: cskWebsiteFindColumn_(headers, ["email", "emailaddress", "contactemail"]),
+      page: cskWebsiteFindColumn_(headers, ["halaman", "page", "pagepath", "sourcepage", "sourceurl", "url"])
+    };
+
+    if (columns.id < 0 || columns.name < 0 || columns.phone < 0) {
+      throw new Error("INTAKE_HEADERS_REQUIRED:ID,Nama,WhatsApp");
+    }
+    if (!crmSpreadsheet.getSheetByName("Leads")) throw new Error("CRM_LEADS_TAB_NOT_FOUND");
+
+    var sourceRows = values.slice(1).filter(function(row) {
+      return row.some(function(cell) { return cell !== "" && cell !== null && cell !== undefined; });
+    });
+    var confirm = ui.alert(
+      "Konfirmasi Import Lead Website",
+      "Ditemukan " + sourceRows.length + " baris di Intake_Web. " +
+      "Lead yang sudah ada di CRM akan dilewati; data CRM lama tidak ditimpa. Lanjutkan?",
+      ui.ButtonSet.YES_NO
+    );
+    if (confirm !== ui.Button.YES) return { status: "cancelled" };
+
+    var lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      var existingIds = Object.create(null);
+      readSheetData(crmSpreadsheet, "Leads").forEach(function(lead) {
+        var id = String(lead.id || "").trim();
+        if (id) existingIds[id] = true;
+      });
+
+      var seenIds = Object.create(null);
+      var newLeads = [];
+      var duplicates = 0;
+      var invalid = 0;
+
+      sourceRows.forEach(function(row) {
+        var id = cskWebsiteCell_(row, columns.id);
+        var name = cskWebsiteCell_(row, columns.name);
+        var phone = cskWebsiteCell_(row, columns.phone);
+        if (!id || !name || !phone) {
+          invalid++;
+          return;
+        }
+        if (existingIds[id] || seenIds[id]) {
+          duplicates++;
+          return;
+        }
+        seenIds[id] = true;
+
+        var message = cskWebsiteCell_(row, columns.message);
+        var service = cskWebsiteCleanOptional_(cskWebsiteCell_(row, columns.service));
+        var email = cskWebsiteCleanOptional_(cskWebsiteCell_(row, columns.email));
+        if (!email) email = cskWebsiteCleanOptional_(cskWebsiteExtractLine_(message, "Email"));
+        var notes = [service ? "Layanan: " + service : "", message]
+          .filter(function(part) { return part !== ""; })
+          .join("\n")
+          .slice(0, 5000);
+
+        newLeads.push({
+          id: id,
+          date: cskWebsiteImportDate_(columns.date < 0 ? "" : row[columns.date]),
+          name: name,
+          phone: phone,
+          source: "Website",
+          value: "",
+          status: "new",
+          notes: notes,
+          email: email,
+          website: cskWebsiteCell_(row, columns.page),
+          industry: "",
+          pic: "",
+          picTitle: "",
+          linkedin: "",
+          score: "",
+          nextFollowUp: "",
+          lastContactAt: "",
+          followUpNote: ""
+        });
+      });
+
+      var summary = newLeads.length
+        ? mergeSheet(crmSpreadsheet, "Leads", newLeads)
+        : { inserted: 0, updated: 0, skipped: 0, total: 0 };
+      var inserted = Number(summary.inserted || 0);
+
+      ui.alert(
+        "Import Selesai",
+        "Lead baru masuk CRM: " + inserted + "\n" +
+        "Duplikat dilewati: " + duplicates + "\n" +
+        "Baris tidak lengkap dilewati: " + invalid + "\n\n" +
+        "Data Intake_Web tidak dihapus dan lead CRM yang sudah ada tidak ditimpa.",
+        ui.ButtonSet.OK
+      );
+      return { status: "success", inserted: inserted, duplicates: duplicates, invalid: invalid };
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (error) {
+    ui.alert("Import Lead Website Gagal", String(error && error.message || error), ui.ButtonSet.OK);
+    throw error;
+  }
+}
+
 /** Menu untuk menjalankan dialog PIN dari konteks Google Sheets. */
 function onOpen(e) {
   SpreadsheetApp.getUi()
     .createMenu("CSK Security")
     .addItem("Setup PIN Owner & Tim", "setupCSKPinCredentialsFromPrompt")
     .addItem("Rotasi PIN Owner & Tim", "rotateCSKPinCredentialsFromPrompt")
+    .addItem("Import Lead Website", "importWebsiteLeadsToCRM")
     .addToUi();
 }
