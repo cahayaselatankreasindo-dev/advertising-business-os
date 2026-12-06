@@ -247,6 +247,28 @@
       persist();
       return db;
     }
+    // A server-only transaction (e.g. Invoice Payment) may update a syncable
+    // collection outside sync_all. Accept only its verified readback without
+    // clearing unrelated pending edits or conflicts in other collections.
+    function acceptServerRows(area, remoteRows, db) {
+      if (!DATA[area]) throw new Error('Unknown Safe Sync area: ' + area);
+      var oldBaseline = baseline[area] || {};
+      var nextBaseline = Object.create(null);
+      Object.keys(queue[area].upserts).concat(Object.keys(queue[area].deletes)).forEach(id => {
+        if (oldBaseline[id]) nextBaseline[id] = oldBaseline[id];
+      });
+      (remoteRows || []).forEach(item => {
+        if (!item || item.id === undefined || item.id === null) return;
+        var id = String(item.id);
+        if (!(id in queue[area].upserts) && !(id in queue[area].deletes)) {
+          nextBaseline[id] = stableFingerprint(item);
+        }
+      });
+      baseline[area] = nextBaseline;
+      snapshot[area] = takeSnapshot(Object.assign(emptyDb(), { [area]: (db && db[area]) || [] }))[area];
+      verifiedAt = new Date().toISOString();
+      persist();
+    }
     // Restore is local-only. Do not queue a historical backup for cloud upload:
     // records may have been deleted on another device since that backup.
     function restoreLocalOnly(db) {
