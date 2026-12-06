@@ -2401,7 +2401,6 @@ function cskLabErpApiRequest_(payload) {
       return response;
     }
     cskLabRequireDummySheet_();
-    cskLabGuardErpPost_(payload, identity);
     var clean = JSON.parse(JSON.stringify(payload));
     delete clean.clientMode;
     delete clean.token;
@@ -2409,6 +2408,7 @@ function cskLabErpApiRequest_(payload) {
     delete clean.email;
     delete clean.pin;
     clean.sessionId = payload.sessionId;
+    cskLabGuardErpPost_(clean, identity);
     var output = erpDoPost_({postData:{contents:JSON.stringify(clean)}});
     var result = JSON.parse(output.getContent());
     if (result && typeof result === "object") result.protocolVersion = 2;
