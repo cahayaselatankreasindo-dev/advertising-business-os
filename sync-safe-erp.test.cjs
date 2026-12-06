@@ -151,6 +151,37 @@ test('ERP Safe Sync verifies nested HPP, quotation, invoice, Sales Order and inv
   assert.equal(Object.prototype.hasOwnProperty.call(lab.writes[0], 'inventoryReservations'), false);
 });
 
+test('ERP Safe Sync rehydrates pending Owner edits from durable queue after browser reload', async () => {
+  const lab = fakeLab(emptyDb());
+  const storage = memoryStorage();
+  const firstDb = emptyDb();
+  const first = createEngine(storage, lab.fetch);
+  first.init(firstDb);
+  first.merge(clone(lab.rows), firstDb);
+
+  firstDb.materials.push({
+    id: 'QA-LAB-MAT-PENDING-001', sku: 'PVC-PENDING-001',
+    name: 'Unsynced local material', unit: 'sheet', status: 'draft'
+  });
+  first.track(firstDb);
+  assert.equal(first.countPending(), 1);
+
+  // Owner's full business DB is not persisted; only queue + baseline survive.
+  const reloadedDb = clone(lab.rows);
+  const reopened = createEngine(storage, lab.fetch);
+  reopened.init(reloadedDb);
+  reopened.merge(clone(lab.rows), reloadedDb);
+  const recovered = reloadedDb.materials.find(row => row.id === 'QA-LAB-MAT-PENDING-001');
+  assert.ok(recovered, 'pending record must be restored from queue after login/reload');
+  assert.equal(recovered.name, 'Unsynced local material');
+  assert.equal(reopened.countPending(), 1);
+
+  const result = await reopened.flush(endpoint, '');
+  assert.equal(result.status, 'verified');
+  assert.equal(reopened.countPending(), 0);
+  assert.equal(lab.rows.materials[0].name, 'Unsynced local material');
+});
+
 test('ERP Safe Sync detects a cloud edit to a HPP/document record and keeps local work pending', async () => {
   const initial = emptyDb();
   initial.quotations.push({
