@@ -117,13 +117,13 @@ const analysisEnd = html.indexOf('    // ============== SUBMIT HANDLERS', analys
 assert.ok(analysisStart >= 0 && analysisEnd > analysisStart, 'analysis renderer must remain present and bounded');
 const analysisRenderer = html.slice(analysisStart, analysisEnd);
 assert.doesNotMatch(analysisRenderer, /adSpend|totalIncome|marginPct|netProfit/, 'analysis must not infer ROAS or profitability from unlinked aggregates');
-vm.runInNewContext(analysisRenderer + '\\nrenderAnalysis();', context, { filename: 'index.html#renderAnalysis' });
+vm.runInNewContext(analysisRenderer + '\nrenderAnalysis();', context, { filename: 'index.html#renderAnalysis' });
 assert.equal(nodes['ana-avg-deal'].innerText, 'Rp 5.000.000', 'won lead amount remains labelled as an estimate in the UI');
 assert.equal(nodes['ana-adspend-ratio'].innerText, 'Rp 50.000', 'analysis shows recorded marketing spend, not a fabricated ratio');
 assert.equal(nodes['ana-health'].innerText, 'Belum tervalidasi');
 assert.equal(nodes['ana-roas'].innerText, 'Belum tersedia');
 assert.match(html, /Rata-rata estimasi Lead Deal Won/);
 assert.match(html, /belum direkonsiliasi dengan Finance/);
-assert.match(html, /campaign → lead → invoice\\/payment/);
+assert.match(html, /campaign → lead → invoice\/payment/);
 
 console.log('CSK dashboard cash metrics, resolved win rate, analysis guardrails, project deadlines, and follow-up prioritisation tests passed.');
