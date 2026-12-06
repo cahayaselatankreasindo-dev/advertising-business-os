@@ -9,18 +9,25 @@
 var CSK_LAB_SHEET_ID = "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg";
 var CSK_LAB_TABLES = [
   "Leads", "Clients", "Projects", "Finance", "Memory", "Marketing_Spend",
-  "Costings", "Project_Costs"
+  "Costings", "Project_Costs", "Materials", "Cost_Sheets", "Services",
+  "Purchase_Orders", "Sales_Orders", "Inventory_Transactions",
+  "Inventory_Reservations", "Quotations", "Commercial_Quotations",
+  "Invoices", "Invoice_Payments"
 ];
 
-function cskLabRequireDummySheet_() {
+function cskLabOpenDummySpreadsheet_() {
   var ss = SpreadsheetApp.openById(CSK_LAB_SHEET_ID);
   if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
-    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
+    throw new Error("DIBATALKAN: bukan spreadsheet LAB CSK yang benar.");
   }
-  var title = ss.getName();
-  if (title.indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
+  if (String(ss.getName() || "").indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
     throw new Error("DIBATALKAN: nama database uji tidak cocok.");
   }
+  return ss;
+}
+
+function cskLabRequireDummySheet_() {
+  var ss = cskLabOpenDummySpreadsheet_();
   CSK_LAB_TABLES.forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet) throw new Error("DIBATALKAN: tab LAB tidak ada: " + name);
