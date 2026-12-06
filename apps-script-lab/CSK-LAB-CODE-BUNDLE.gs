@@ -583,6 +583,14 @@ function doGet(e) {
     // Serve the inert setup form without backend guards; its submit handler
     // independently verifies the exact dummy spreadsheet and effective Owner.
     // This keeps first-run setup available before API tokens or guard files are ready.
+    if (e && e.parameter && e.parameter.view === "erp") {
+      cskLabOpenDummySpreadsheet_();
+      var erpUrl = ScriptApp.getService().getUrl();
+      if (!erpUrl) throw new Error("URL Web App LAB belum tersedia.");
+      var erpTemplate = HtmlService.createTemplateFromFile("ErpIndex");
+      erpTemplate.apiUrl = erpUrl;
+      return erpTemplate.evaluate().setTitle("CSK Business OS — ERP LAB");
+    }
     if (e && e.parameter && e.parameter.view === "pin-setup") {
       var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
       return setupOutput
@@ -619,6 +627,7 @@ function cskPrivateInclude_(filename) {
  * exact TEST ONLY spreadsheet guard.
  */
 function cskLabApiRequest(payload) {
+  if (payload && payload.clientMode === "erp") return cskLabErpApiRequest_(payload);
   try {
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
@@ -651,6 +660,7 @@ function cskLabApiRequest(payload) {
     delete clean.role;
     delete clean.email;
     delete clean.pin;
+    delete clean.clientMode;
     clean.action = action;
     clean.protocolVersion = CSK_API_PROTOCOL_VERSION;
     clean.token = internalToken;
@@ -1727,18 +1737,25 @@ function cskLabRunGuardNegativeTests_() {
 var CSK_LAB_SHEET_ID = "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg";
 var CSK_LAB_TABLES = [
   "Leads", "Clients", "Projects", "Finance", "Memory", "Marketing_Spend",
-  "Costings", "Project_Costs"
+  "Costings", "Project_Costs", "Materials", "Cost_Sheets", "Services",
+  "Purchase_Orders", "Sales_Orders", "Inventory_Transactions",
+  "Inventory_Reservations", "Quotations", "Commercial_Quotations",
+  "Invoices", "Invoice_Payments"
 ];
 
-function cskLabRequireDummySheet_() {
+function cskLabOpenDummySpreadsheet_() {
   var ss = SpreadsheetApp.openById(CSK_LAB_SHEET_ID);
   if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
-    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
+    throw new Error("DIBATALKAN: bukan spreadsheet LAB CSK yang benar.");
   }
-  var title = ss.getName();
-  if (title.indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
+  if (String(ss.getName() || "").indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
     throw new Error("DIBATALKAN: nama database uji tidak cocok.");
   }
+  return ss;
+}
+
+function cskLabRequireDummySheet_() {
+  var ss = cskLabOpenDummySpreadsheet_();
   CSK_LAB_TABLES.forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet) throw new Error("DIBATALKAN: tab LAB tidak ada: " + name);
