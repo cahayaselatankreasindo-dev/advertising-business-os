@@ -31,6 +31,7 @@ on:
       - 'preview/CSK-Email-Marketing-Offline.html'
       - 'sync-safe.js'
       - 'sync-safe.test.js'
+      - 'sync-safe-erp.test.cjs'
       - 'security-token-safety.test.cjs'
       - 'sync-backend-integration.test.js'
       - 'google_apps_script.js'
@@ -69,6 +70,8 @@ jobs:
           node --check sync-safe.js
           node --check sync-safe.test.js
           node sync-safe.test.js
+          node --check sync-safe-erp.test.cjs
+          node sync-safe-erp.test.cjs
           node security-token-safety.test.cjs
           node sync-backend-integration.test.js
           node ui-render-safety.test.cjs
