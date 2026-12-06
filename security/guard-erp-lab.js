@@ -340,13 +340,13 @@
     var button = document.getElementById('csk-auth-login');
     if (button) { button.disabled = true; button.textContent = 'Memverifikasi...'; }
     try {
-      sessionId = randomSessionId();
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })
-      });
+      if (!window.CSKAppsScriptTransport || typeof window.CSKAppsScriptTransport.login !== 'function') {
+        throw new Error('Private Apps Script bridge belum dimuat.');
+      }
+      await window.CSKAppsScriptTransport.login(email, pin);
+      // A local sentinel satisfies this wrapper; the actual opaque session ID
+      // remains only inside AppsScriptBridge.html.
+      sessionId = 'private-lab-session';
       var response = await get('get_data');
       identity = response.identity;
       if (!identity || !['owner','team'].includes(identity.role) || identity.email !== email) throw new Error('LOGIN_INVALID');
@@ -404,7 +404,11 @@
       if (!proceed) return;
       legacyOwnerCache = null;
     }
-    try { if (sessionId) await post({ action: 'logout' }); } catch (e) { /* sesi lokal tetap ditutup */ }
+    try {
+      if (window.CSKAppsScriptTransport && window.CSKAppsScriptTransport.hasSession()) {
+        await window.CSKAppsScriptTransport.logout();
+      }
+    } catch (e) { /* sesi lokal tetap ditutup */ }
     lockScreen('Anda sudah keluar. Masukkan email dan PIN untuk melanjutkan.');
   }
   function migrateLegacyStorage() {
@@ -661,6 +665,10 @@
     event.preventDefault();
     event.returnValue = '';
   });
+
+  window.CSKHandleSessionExpired = function () {
+    lockScreen('Sesi private LAB berakhir. Silakan masuk kembali.');
+  };
 
   // Gate is inserted before the application becomes interactive.
   ensureGate();
