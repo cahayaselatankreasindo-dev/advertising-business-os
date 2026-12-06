@@ -572,6 +572,14 @@ function doGet(e) {
     // Serve the inert setup form without backend guards; its submit handler
     // independently verifies the exact dummy spreadsheet and effective Owner.
     // This keeps first-run setup available before API tokens or guard files are ready.
+    if (e && e.parameter && e.parameter.view === "erp") {
+      cskLabOpenDummySpreadsheet_();
+      var erpUrl = ScriptApp.getService().getUrl();
+      if (!erpUrl) throw new Error("URL Web App LAB belum tersedia.");
+      var erpTemplate = HtmlService.createTemplateFromFile("ErpIndex");
+      erpTemplate.apiUrl = erpUrl;
+      return erpTemplate.evaluate().setTitle("CSK Business OS — ERP LAB");
+    }
     if (e && e.parameter && e.parameter.view === "pin-setup") {
       var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
       return setupOutput
@@ -608,6 +616,7 @@ function cskPrivateInclude_(filename) {
  * exact TEST ONLY spreadsheet guard.
  */
 function cskLabApiRequest(payload) {
+  if (payload && payload.clientMode === "erp") return cskLabErpApiRequest_(payload);
   try {
     cskLabRequireDummySheet_();
     cskLabGuardRead_();
