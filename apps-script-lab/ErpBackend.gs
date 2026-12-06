@@ -685,7 +685,7 @@ function erpAssertCommercialRecordDeletionAllowed_(ss, sheetName, recordId) {
     if (hasInvoice) throw new Error("QUOTATION_HAS_INVOICE");
   }
   if (sheetName === "Finance") {
-    var linkedPayment = id.toUpperCase().indexOf("FIN-PAY-") === 0 || erpReadSheetData_(ss, "Invoice_Payments").some(function(payment) { return String(payment.financeId || "") === id; });
+    var linkedPayment = id.toUpperCase().indexOf("QA-LAB-FIN-PAY-") === 0 || erpReadSheetData_(ss, "Invoice_Payments").some(function(payment) { return String(payment.financeId || "") === id; });
     if (linkedPayment) throw new Error("PAYMENT_FINANCE_LEDGER_PROTECTED");
   }
   return true;
@@ -888,15 +888,15 @@ function erpMergeFinanceSafely_(ss, incomingFinance) {
     payments.forEach(function(payment) {
       var paymentId = String(payment.id || "").trim();
       if (!paymentId) return;
-      var financeId = String(payment.financeId || ("FIN-PAY-" + paymentId)).trim();
-      if (financeId !== "FIN-PAY-" + paymentId) throw new Error("PAYMENT_FINANCE_LINK_CONFLICT");
+      var financeId = String(payment.financeId || ("QA-LAB-FIN-PAY-" + paymentId)).trim();
+      if (financeId !== "QA-LAB-FIN-PAY-" + paymentId) throw new Error("PAYMENT_FINANCE_LINK_CONFLICT");
       if (paymentsByFinanceId[financeId]) throw new Error("DUPLICATE_PAYMENT_FINANCE_LINK");
       paymentsByFinanceId[financeId] = payment;
     });
     incoming.forEach(function(row) {
       var id = String(row && row.id || "").trim();
       if (!id) return;
-      var isPaymentFinance = id.toUpperCase().indexOf("FIN-PAY-") === 0 || Object.prototype.hasOwnProperty.call(paymentsByFinanceId, id);
+      var isPaymentFinance = id.toUpperCase().indexOf("QA-LAB-FIN-PAY-") === 0 || Object.prototype.hasOwnProperty.call(paymentsByFinanceId, id);
       if (!isPaymentFinance) return;
       var payment = paymentsByFinanceId[id];
       if (!payment) throw new Error("PAYMENT_FINANCE_ORPHANED");
@@ -1308,7 +1308,7 @@ function erpReserveSalesOrderStock_(ss, salesOrderId, identity) {
     var rows = keys.map(function(key, index) {
       var material = required[key].material;
       return {
-        id: "RSV-" + String(salesOrderId).replace(/[^A-Za-z0-9_-]/g,"_").slice(0,35) + "-" + String(key).replace(/[^A-Za-z0-9_-]/g,"_").slice(0,35) + "-" + String(maxNo + index + 1).padStart(5,"0"),
+        id: "QA-LAB-RSV-" + String(salesOrderId).replace(/[^A-Za-z0-9_-]/g,"_").slice(0,35) + "-" + String(key).replace(/[^A-Za-z0-9_-]/g,"_").slice(0,35) + "-" + String(maxNo + index + 1).padStart(5,"0"),
         reservationNo: prefix + String(maxNo + index + 1).padStart(5,"0"),
         salesOrderId: String(order.id), orderNo: String(order.orderNo || ""), projectId: String(order.projectId || ""),
         projectName: String(order.projectName || ""), materialId: String(key), materialName: String(material.name || ""),
@@ -1800,7 +1800,7 @@ function erpRecordFinanceTransaction_(ss, rawTransaction, identity) {
     var category = String(raw.category || "").trim();
     var description = String(raw.description || "").trim();
     var amount = Number(raw.amount);
-    if (!/^FIN-MANUAL-[A-Za-z0-9_-]{8,80}$/.test(id)) throw new Error("INVALID_FINANCE_ID");
+    if (!/^QA-LAB-FIN-MANUAL-[A-Za-z0-9_-]{8,80}$/.test(id)) throw new Error("INVALID_FINANCE_ID");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("INVALID_FINANCE_DATE");
     var parsedDate = new Date(date + "T00:00:00Z");
     if (isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error("INVALID_FINANCE_DATE");
@@ -1812,7 +1812,7 @@ function erpRecordFinanceTransaction_(ss, rawTransaction, identity) {
     erpAssertSheetContractReady_(ss, "Invoice_Payments");
     var paymentRows = erpReadSheetData_(ss, "Invoice_Payments");
     if (paymentRows.some(function(payment) {
-      return String(payment.financeId || "") === id || ("FIN-PAY-" + String(payment.id || "")) === id;
+      return String(payment.financeId || "") === id || ("QA-LAB-FIN-PAY-" + String(payment.id || "")) === id;
     })) throw new Error("FINANCE_PAYMENT_ID_RESERVED");
     var financeRows = erpReadSheetData_(ss, "Finance");
     var matches = financeRows.filter(function(row) { return String(row.id || "") === id; });
@@ -1871,7 +1871,7 @@ function erpRecordInvoicePayment_(ss, rawPayment, identity) {
     var existing = paymentRows.find(function(x) { return String(x.id) === id; });
     var invoiceNo = String(existing && existing.invoiceNo || invoice.docNo || invoice.id);
     var typeLabel = paymentType === "dp" ? "DP" : paymentType === "settlement" ? "Pelunasan" : "Cicilan";
-    var financeId = "FIN-PAY-" + id;
+    var financeId = "QA-LAB-FIN-PAY-" + id;
     var financeDescription = "Pembayaran invoice " + invoiceNo + " · " + typeLabel + (reference ? " · Ref " + reference : "");
     var financeRows = erpReadSheetData_(ss, "Finance");
     var existingFinance = financeRows.find(function(x) { return String(x.id) === financeId; });
@@ -2015,7 +2015,7 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
     if (action === "insert") {
       if (["Invoices","Commercial_Quotations"].indexOf(sheet) >= 0) throw new Error("COMMERCIAL_DOCUMENT_REQUIRES_SYNC");
       var data = payload.data || {};
-      if (sheet === "Finance" && /^FIN-PAY-/i.test(String(data.id || ""))) throw new Error("PAYMENT_FINANCE_SERVER_ONLY");
+      if (sheet === "Finance" && /^QA-LAB-FIN-PAY-/i.test(String(data.id || ""))) throw new Error("PAYMENT_FINANCE_SERVER_ONLY");
     }
     if (action === "update_status" && ["Leads","Projects"].indexOf(sheet) < 0) throw new Error("FORBIDDEN_SHEET");
     return true;
