@@ -1772,7 +1772,7 @@ function erpDoPost_(e) {
         var triggersLeadConversion = identity.role === "owner" && statusSheetName === "Leads" && erpIsDealMenang_(status);
         if (triggersLeadConversion) erpAssertLeadConversionSchemaReady_(ss);
         statusSheet.getRange(statusRow, statusCol + 1).setValue(status);
-        if (identity.role === "owner" && (statusSheetName === "Leads" || statusSheetName === "Leads_CRM") && erpIsDealMenang_(status)) erpAutoTriggerPillars_(ss, id);
+        
         return erpJsonResponse_({ status: "success", message: "Status diperbarui.", row: statusRow });
       }
 
@@ -2171,24 +2171,8 @@ function erpOverwriteSheet_(ss, sheetName, items, keys) {
  */
 function erpInstallAutoTrigger_() { throw new Error('LAB_AUTO_TRIGGER_DISABLED'); }
 
-function erpHandleAutoTrigger_(e) {
-  // Jika triggered via edit, hanya proses jika sheet aktif adalah Leads dan kolom yang diedit adalah Status
-  if (e && e.range && e.source) {
-    const sheetName = e.range.getSheet().getName();
-    const colNum = e.range.getColumn();
-    // Kolom Status di tab Leads adalah kolom G (index 7)
-    if (sheetName === "Leads" && colNum !== 7) return;
-  }
-  erpAutoTriggerPillars_(cskLabRequireDummySheet_());
-}
+function erpHandleAutoTrigger_(e) { throw new Error('LAB_AUTO_TRIGGER_DISABLED'); }
 
-// ============== OTOMASI CRON JAM 9 PAGI: COLD OUTREACH ==============
-
-/**
- * Otomatis berjalan setiap hari jam 09:00 - 10:00 WIB.
- * Mengambil antrean leads dengan status 'new' yang memiliki email atau catatan email,
- * lalu mengirim cold email resmi (maks 15 per hari agar bertahap dan aman).
- */
 function erpCronDailyOutreach_() {
   Logger.log("Cold outreach otomatis dinonaktifkan. Tidak ada email yang dikirim.");
   return { status: "disabled", sent: 0 };
@@ -2387,4 +2371,150 @@ function erpValidateExpectedDelete_(ss, sheetName, id, expectedFingerprint) {
   if (!current) return {alreadyAbsent:true};
   if (erpStableRecordFingerprint_(current) !== expectedFingerprint) throw new Error('SYNC_CONFLICT:' + sheetName + '/' + id);
   return {alreadyAbsent:false};
+}
+
+
+/**
+ * Private ERP API adapter. All requests enter through the LAB Owner/Team session bridge.
+ * The browser never receives an API bearer token; roles come only from LabSessionAuth.
+ */
+function cskLabErpApiRequest_(payload) {
+  try {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("INVALID_PRIVATE_PAYLOAD");
+    var action = String(payload.action || "").toLowerCase();
+    if (action === "login") {
+      cskLabOpenDummySpreadsheet_();
+      return cskLabLogin_(payload.email, payload.pin, payload.sessionId);
+    }
+    if (action === "logout") {
+      cskLabOpenDummySpreadsheet_();
+      cskLabRequireSession_(payload.sessionId);
+      return cskLabLogout_(payload.sessionId);
+    }
+    var identity = cskLabRequireSession_(payload.sessionId);
+    if (action === "read") {
+      var ss = cskLabRequireDummySheet_();
+      var readOutput = erpDoGet_({parameter:{sessionId:payload.sessionId}});
+      var response = JSON.parse(readOutput.getContent());
+      response.protocolVersion = 2;
+      response.identity = identity;
+      return response;
+    }
+    cskLabRequireDummySheet_();
+    cskLabGuardErpPost_(payload, identity);
+    var clean = JSON.parse(JSON.stringify(payload));
+    delete clean.clientMode;
+    delete clean.token;
+    delete clean.role;
+    delete clean.email;
+    delete clean.pin;
+    clean.sessionId = payload.sessionId;
+    var output = erpDoPost_({postData:{contents:JSON.stringify(clean)}});
+    var result = JSON.parse(output.getContent());
+    if (result && typeof result === "object") result.protocolVersion = 2;
+    return result;
+  } catch (err) {
+    var message = String(err && err.message ? err.message : err);
+    var code = message.indexOf("SYNC_CONFLICT:") === 0 ? "SYNC_CONFLICT" : message;
+    return {
+      status:"error",
+      code:code,
+      protocolVersion:2,
+      message:message === "LOGIN_INVALID" ? "Email atau PIN tidak sesuai." :
+        message === "LOGIN_LOCKED_15_MIN" ? "Terlalu banyak percobaan. Coba lagi setelah 15 menit." :
+        message === "PIN_NOT_CONFIGURED" ? "PIN LAB belum dikonfigurasi." :
+        message === "SESSION_EXPIRED" || message === "SESSION_REVOKED" ? "Sesi berakhir. Silakan login kembali." :
+        "Permintaan ERP LAB ditolak: " + message
+    };
+  }
+}
+
+function cskLabGuardErpId_(id) {
+  var value = String(id == null ? "" : id).trim();
+  if (!/^(TEST-|QA-LAB-)[A-Za-z0-9_-]{1,120}$/.test(value)) {
+    throw new Error("LAB guard: only synthetic TEST- / QA-LAB- IDs are permitted.");
+  }
+}
+function cskLabGuardErpPost_(payload, identity) {
+  var action = String(payload.action || "").toLowerCase();
+  if (!identity || (identity.role !== "owner" && identity.role !== "team")) throw new Error("FORBIDDEN");
+  if (action === "sync_all") {
+    var permitted = ["action","protocolVersion","sessionId","expectedRecords"].concat(Object.keys(ERP_SYNC_PAYLOAD_AREAS_));
+    Object.keys(payload).forEach(function(key) {
+      if (permitted.indexOf(key) === -1) throw new Error("LAB guard: unknown ERP sync field " + key);
+    });
+    if (!payload.expectedRecords || typeof payload.expectedRecords !== "object" || Array.isArray(payload.expectedRecords)) {
+      throw new Error("EXPECTED_VERSION_REQUIRED");
+    }
+    var count = 0;
+    Object.keys(ERP_SYNC_PAYLOAD_AREAS_).forEach(function(area) {
+      if (!Object.prototype.hasOwnProperty.call(payload, area)) return;
+      var rows = payload[area];
+      if (!Array.isArray(rows)) throw new Error("LAB guard: ERP area must be an array: " + area);
+      rows.forEach(function(row) {
+        if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("LAB guard: invalid ERP record");
+        cskLabGuardErpId_(row.id);
+        if (area === "leads") {
+          var status = String(row.status || "").toLowerCase().replace(/[\s_-]/g, "");
+          if (status === "won" || status === "dealmenang" || status === "dealwin") {
+            throw new Error("LAB guard: won lead cannot trigger project automation in ERP LAB.");
+          }
+        }
+        count++;
+      });
+    });
+    if (count < 1 || count > 40) throw new Error("LAB guard: ERP batch must contain 1-40 synthetic records.");
+    return true;
+  }
+  if (action === "delete") {
+    var deleteSheets = Object.keys(ERP_SYNC_PAYLOAD_AREAS_).map(function(key){return ERP_SYNC_PAYLOAD_AREAS_[key];});
+    if (deleteSheets.indexOf(String(payload.sheet || "")) < 0) throw new Error("LAB guard: ERP delete sheet not permitted.");
+    cskLabGuardErpId_(payload.id);
+    if (typeof payload.expectedFingerprint !== "string" || !payload.expectedFingerprint) throw new Error("EXPECTED_VERSION_REQUIRED");
+    return true;
+  }
+  if (action === "record_finance_transaction") {
+    if (identity.role !== "owner" || !payload.transaction || typeof payload.transaction !== "object") throw new Error("FORBIDDEN_FINANCE_WRITE");
+    cskLabGuardErpId_(payload.transaction.id);
+    return true;
+  }
+  if (action === "record_invoice_payment") {
+    if (identity.role !== "owner" || !payload.payment || typeof payload.payment !== "object") throw new Error("FORBIDDEN_PAYMENT_WRITE");
+    cskLabGuardErpId_(payload.payment.id);
+    cskLabGuardErpId_(payload.payment.invoiceId);
+    return true;
+  }
+  if (action === "reserve_sales_order_stock" || action === "release_sales_order_reservation") {
+    if (identity.role !== "owner") throw new Error("FORBIDDEN_STOCK_RESERVATION");
+    cskLabGuardErpId_(payload.salesOrderId);
+    if (action === "release_sales_order_reservation" && !String(payload.reason || "").trim()) throw new Error("RESERVATION_RELEASE_REASON_REQUIRED");
+    return true;
+  }
+  throw new Error("ACTION_NOT_ALLOWED");
+}
+
+/** Explicit Owner-run schema migration: add only missing ERP tabs/headers in the exact TEST spreadsheet. */
+function cskLabPrepareErpSchema() {
+  var ss = cskLabOpenDummySpreadsheet_();
+  erpSetupSheet_();
+  cskLabRequireDummySheet_();
+  return {status:"success", message:"Skema ERP LAB siap. Jalankan audit read-only sebelum uji transaksi."};
+}
+function cskLabAuditErpSchemaReadOnly() {
+  cskLabRequireDummySheet_();
+  return erpAuditCSKSchemaReadOnly();
+}
+function cskLabErpReadinessCheck() {
+  var ss = cskLabRequireDummySheet_();
+  return {
+    status:"success",
+    labSpreadsheetVerified:ss.getId() === CSK_LAB_SHEET_ID,
+    schemaTablesVerified:CSK_LAB_TABLES.length,
+    erpBackendPresent:typeof erpDoPost_ === "function",
+    privateSessionAuthPresent:typeof cskLabRequireSession_ === "function",
+    safeSyncProtocol:2,
+    maxSyncBatch:40,
+    paymentLedgerServerOwned:true,
+    inventoryReservationsServerOwned:true
+  };
 }
