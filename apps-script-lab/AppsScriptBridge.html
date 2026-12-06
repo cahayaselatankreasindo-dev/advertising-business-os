@@ -94,7 +94,16 @@
       payload.sessionId = activeSessionId;
       var result = notifyAuthFailure(await callPrivateApi(payload));
       if (!result || result.status !== 'success') {
-        throw new Error(result && result.message ? result.message : 'Permintaan privat ditolak.');
+        var code = result && result.code ? String(result.code) : '';
+        if (code === 'SYNC_CONFLICT' || code === 'EXPECTED_VERSION_REQUIRED' ||
+            code === 'EXPECTED_VERSION_MISSING' || code === 'SYNC_BATCH_LIMIT') {
+          return {
+            ok: true,
+            type: 'basic',
+            json: function () { return Promise.resolve(result); }
+          };
+        }
+        throw new Error(result && result.message ? result.message : (code || 'Permintaan privat ditolak.'));
       }
       armSessionExpiry();
       return {
