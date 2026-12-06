@@ -340,7 +340,7 @@
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@b9df397905ffdff1d0f20dcfe486c72afa61feb3/sync-safe-erp.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@e94dd14ff73ebb04020115fc0fd3acddf715fe9b/security/guard-erp-lab.js" defer></script>
   <script src="./project-profitability-engine.js"></script>
-  <script src="./finance-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@099819e07b05f10ee216f4d161d3ba16e9bc4be5/lab-erp-assets/finance-engine.js"></script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">
 
@@ -2194,7 +2194,7 @@
       if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, satuan, harga jual, dan biaya dasar layanan.',true);
       const now=new Date().toISOString();
       db.services=db.services||[];
-      db.services.push({id:'SVC-'+Date.now(),sku:'SVC-MANUAL-'+Date.now(),name,category,recordType:'service',spec,unit,basePrice,costPrice,costingMethod:'service_unit',status:'active',updatedAt:now});
+      db.services.push({id:'QA-LAB-SVC-'+Date.now(),sku:'SVC-MANUAL-'+Date.now(),name,category,recordType:'service',spec,unit,basePrice,costPrice,costingMethod:'service_unit',status:'active',updatedAt:now});
       ['svc-name','svc-category','svc-spec','svc-unit','svc-price','svc-cost'].forEach(id=>document.getElementById(id).value=''); saveDB(); renderServices(); showToast('Layanan ditambahkan.');
     }
     function deleteService(id) {
@@ -2238,7 +2238,7 @@
       const projectId=document.getElementById('po-project').value, project=db.projects.find(x=>x.id===projectId), supplier=document.getElementById('po-supplier').value.trim();
       if(!project||!supplier||!poLines.length)return showToast('Pilih proyek, isi supplier, dan tambahkan material.',true);
       const total=poLines.reduce((s,x)=>s+x.subtotal,0), now=new Date().toISOString();
-      const record={id:'PO-CSK-'+Date.now(),projectId,projectName:project.title||'',supplier,date:document.getElementById('po-date').value||now.slice(0,10),items:poLines.map(x=>({...x})),total,status:'draft',inventoryControlVersion:1,createdAt:now,updatedAt:now};
+      const record={id:'QA-LAB-PO-CSK-'+Date.now(),projectId,projectName:project.title||'',supplier,date:document.getElementById('po-date').value||now.slice(0,10),items:poLines.map(x=>({...x})),total,status:'draft',inventoryControlVersion:1,createdAt:now,updatedAt:now};
       db.purchaseOrders.push(record); poLines=[]; document.getElementById('po-supplier').value=''; saveDB(); renderPurchasing(); showToast('Purchase Order tersimpan.');
     }
     function getPoReceiptProgress(po) {
@@ -2605,7 +2605,7 @@
       }
       tableEl.innerHTML=db.finance.slice().reverse().map(f=>{
         const isIncome=f.type==='income';
-        const paymentLinked=String(f.id||'').toUpperCase().indexOf('FIN-PAY-')===0||(db.invoicePayments||[]).some(p=>String(p.financeId||'')===String(f.id));
+        const paymentLinked=String(f.id||'').toUpperCase().indexOf('QA-LAB-FIN-PAY-')===0||(db.invoicePayments||[]).some(p=>String(p.financeId||'')===String(f.id));
         const deleteControl=paymentLinked
           ? '<span class="text-[10px] text-slate-400 font-semibold whitespace-nowrap" title="Dikelola melalui ledger pembayaran Invoice"><i class="fa fa-lock mr-1"></i>Ledger Invoice</span>'
           : '<button onclick="deleteFinance(\''+escapeInvoiceHtml(f.id)+'\')" aria-label="Hapus transaksi" class="w-9 h-9 rounded-lg border border-stone-200 text-stone-400 hover:text-red-600"><i class="fa fa-trash"></i></button>';
@@ -2683,7 +2683,7 @@
       e.preventDefault();
       const val = (id) => (document.getElementById(id)?.value || '').trim();
       const lead = {
-        id: Date.now().toString(),
+        id: 'QA-LAB-LEAD-' + Date.now().toString(),
         date: new Date().toISOString().slice(0, 10),
         name: document.getElementById('lead-name').value,
         phone: document.getElementById('lead-phone').value,
@@ -2716,56 +2716,8 @@
     }
 
     function convertLeadToWon(id) {
-      const lead = db.leads.find(l => String(l.id) === String(id));
-      if (!lead) return;
-      if (!isOwnerSession()) {
-        showToast('Konversi Deal hanya dapat dilakukan oleh Owner.', true);
-        return;
-      }
-      const leadId = String(lead.id).trim();
-      const safeLeadId = leadId.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 66);
-      const leadToken = '[LEAD-' + leadId + ']';
-      const projectId = 'AUTO-PRJ-LEAD-' + safeLeadId;
-      const clientId = 'AUTO-CLI-LEAD-' + safeLeadId;
-      const clientName = String(lead.name || '').trim();
-      const normalizedName = clientName.toLowerCase().replace(/\s+/g, ' ');
-      lead.status = 'won';
-      let linkedProject = db.projects.find(project =>
-        String(project.id) === projectId || String(project.notes || '').includes(leadToken)
-      );
-      if (!linkedProject) {
-        linkedProject = {
-          id: projectId, title: 'Proyek ' + clientName, client: clientName,
-          value: Number(lead.value) || 0, status: 'plan',
-          deadline: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-          notes: [String(lead.notes || 'Hasil konversi Deal').trim(), 'Konversi dari Lead ' + leadToken].filter(Boolean).join(' '),
-          sopChecklist: 'Brief:0;Produksi:0;Review:0;Revisi:0;Delivery:0'
-        };
-        db.projects.unshift(linkedProject);
-      } else if (!String(linkedProject.notes || '').includes(leadToken)) {
-        linkedProject.notes = [String(linkedProject.notes || '').trim(), 'Konversi dari Lead ' + leadToken].filter(Boolean).join(' ');
-      }
-      const clientProjects = db.projects.filter(project =>
-        String(project.client || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName
-      );
-      const totalSpend = clientProjects.reduce((sum, project) => sum + (Number(project.value) || 0), 0);
-      let client = db.clients.find(item =>
-        String(item.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName
-      );
-      if (!client && clientName) {
-        client = {
-          id: clientId, name: clientName, phone: lead.phone || '',
-          projectsCount: clientProjects.length, totalSpend: totalSpend,
-          notes: 'Dikonversi dari Lead (' + (lead.source || 'CRM') + ')', rating: 0, review: ''
-        };
-        db.clients.unshift(client);
-      } else if (client) {
-        client.projectsCount = clientProjects.length;
-        client.totalSpend = totalSpend;
-        if (!client.phone && lead.phone) client.phone = lead.phone;
-      }
-      saveDB();
-      showToast('Deal tercatat. Klien dan proyek diperbarui. Catat DP di Keuangan setelah pembayaran diterima.');
+      showToast('Konversi Deal otomatis dinonaktifkan di LAB sampai alur persetujuan dan pembuatan proyek diuji terpisah.', true);
+      return;
     }
 
     /**
@@ -2790,7 +2742,7 @@
     function submitClient(e) {
       e.preventDefault();
       const client = {
-        id: Date.now().toString(),
+        id: 'QA-LAB-CLIENT-' + Date.now().toString(),
         name: document.getElementById('client-name').value,
         phone: document.getElementById('client-phone').value,
         projectsCount: 0,
@@ -2819,7 +2771,7 @@
     function submitProject(e) {
       e.preventDefault();
       const proj = {
-        id: Date.now().toString(),
+        id: 'QA-LAB-PROJECT-' + Date.now().toString(),
         title: document.getElementById('proj-title').value,
         client: document.getElementById('proj-client').value,
         value: Number(document.getElementById('proj-value').value || 0),
@@ -2882,7 +2834,7 @@
       });
       if(lines.length) lines[lines.length-1].lineTotal += sellingTotal-lines.reduce((s,x)=>s+x.lineTotal,0);
       const now=new Date().toISOString();
-      return {id:'QUO-'+project.id,projectId:project.id,projectName:project.title||'',client:project.client||'',deadline:project.deadline||'',notes:project.notes||'',lines,total:sellingTotal,sourceCostSheetId:sheet.id,sourceCostSheetUpdatedAt:sheet.updatedAt||'',dpPercent:Number(project.dpPercent)||50,status:'draft',createdAt:now,updatedAt:now};
+      return {id:'QA-LAB-QSNAP-'+project.id,projectId:project.id,projectName:project.title||'',client:project.client||'',deadline:project.deadline||'',notes:project.notes||'',lines,total:sellingTotal,sourceCostSheetId:sheet.id,sourceCostSheetUpdatedAt:sheet.updatedAt||'',dpPercent:Number(project.dpPercent)||50,status:'draft',createdAt:now,updatedAt:now};
     }
     function saveQuotationSnapshot() {
       if(!currentActiveProject || currentInvoiceType!=='penawaran') return;
@@ -3168,7 +3120,7 @@
       const fingerprint=[date,type,category,amount,description].join('\u001f');
       const pendingId=form.dataset.pendingFinanceFingerprint===fingerprint?form.dataset.pendingFinanceId:'';
       const fin = {
-        id: pendingId||('FIN-MANUAL-'+Date.now()+'-'+Math.random().toString(36).slice(2,8).toUpperCase()),
+        id: pendingId||('QA-LAB-FIN-MANUAL-'+Date.now()+'-'+Math.random().toString(36).slice(2,8).toUpperCase()),
         type:type,date:date,category:category,amount:amount,description:description
       };
       if ((db.finance||[]).some(row=>String(row.id)===fin.id)) return showToast('ID transaksi sudah ada. Muat ulang Finance sebelum mencoba lagi.', true);
@@ -3220,7 +3172,7 @@
     function submitMarketing(e) {
       e.preventDefault();
       const mkt = {
-        id: Date.now().toString(),
+        id: 'QA-LAB-MKT-' + Date.now().toString(),
         date: document.getElementById('mkt-date').value,
         platform: document.getElementById('mkt-platform').value,
         campaign: document.getElementById('mkt-campaign').value,
@@ -3248,7 +3200,7 @@
     function submitMemory(e) {
       e.preventDefault();
       const mem = {
-        id: Date.now().toString(),
+        id: 'QA-LAB-MEM-' + Date.now().toString(),
         date: new Date().toISOString().slice(0, 10),
         category: document.getElementById('mem-category').value,
         title: document.getElementById('mem-title').value,
@@ -3701,14 +3653,14 @@
 
   </script>
   <script src="./csk-pdf.js"></script>
-  <script src="./catalog-manager.js"></script>
-  <script src="./material-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@fc10e8d6b1efc6bd8435d2dc7a473e61a928fddd/lab-erp-assets/material-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
-  <script src="./commercial-documents.js"></script>
-  <script src="./sales-order-engine.js"></script>
-  <script src="./sales-orders.js"></script>
-  <script src="./inventory-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@a539c6f4ce579ce58aa795b3274273a719392b38/lab-erp-assets/commercial-documents.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@f6bf2b8e1addc660ce7448c4a2c853ceb912f601/lab-erp-assets/sales-order-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@c82d9f4517e282b6b5723df14f698ad426b0d5f1/lab-erp-assets/sales-orders.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@c632bced3b97cea17e86ed843dc3d16ccb71a924/lab-erp-assets/inventory-engine.js"></script>
   <script src="./inventory.js"></script>
   <script src="./crm-upgrade.js"></script>
 </body>
