@@ -465,17 +465,17 @@
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <div class="text-xs font-semibold text-slate-500 uppercase">Deals Menang</div>
             <div id="stat-won-leads" class="text-2xl md:text-3xl font-bold font-heading text-emerald-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Konversi: <span id="stat-win-rate">0%</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">Win rate (won / resolved): <span id="stat-win-rate">0%</span></div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Omset Kas Masuk</div>
+            <div class="text-xs font-semibold text-slate-500 uppercase">Penerimaan Kas Tercatat</div>
             <div id="stat-total-income" class="text-xl md:text-2xl font-bold font-heading text-teal-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Profit: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">Selisih Kas Finance: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Margin Laba</div>
-            <div id="stat-margin-pct" class="text-xl md:text-2xl font-bold font-heading text-amber-600 mt-1">0%</div>
-            <div class="text-[11px] text-slate-400 mt-1">Rasio bersih</div>
+            <div class="text-xs font-semibold text-slate-500 uppercase">Laba & Margin</div>
+            <div id="stat-margin-pct" class="text-base md:text-lg font-bold font-heading text-slate-600 mt-2">Belum tervalidasi</div>
+            <div class="text-[11px] text-slate-400 mt-1">Perlu HPP aktual dan biaya lengkap</div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-marketing">
             <div class="text-xs font-semibold text-slate-500 uppercase">Biaya Iklan</div>
@@ -836,24 +836,24 @@
 
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Rata-rata Nilai Deal</div>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Rata-rata Estimasi Nilai Deal</div>
             <div id="ana-avg-deal" class="text-2xl font-bold text-slate-800 mt-2">Rp 0</div>
-            <p class="text-xs text-slate-500 mt-1">Rata-rata omset per klien yang deal.</p>
+            <p class="text-xs text-slate-500 mt-1">Rata-rata estimasi Lead Deal Won; bukan kas masuk terverifikasi.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Biaya Iklan vs Omset</div>
-            <div id="ana-adspend-ratio" class="text-2xl font-bold text-amber-600 mt-2">0%</div>
-            <p class="text-xs text-slate-500 mt-1">Persentase pengeluaran iklan dibanding omset.</p>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Biaya Iklan Tercatat</div>
+            <div id="ana-adspend-ratio" class="text-2xl font-bold text-amber-600 mt-2">Rp 0</div>
+            <p class="text-xs text-slate-500 mt-1">Akumulasi spend Marketing; belum direkonsiliasi dengan Finance.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200 pillar-finance">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Kesehatan Margin</div>
-            <div id="ana-health" class="text-2xl font-bold text-emerald-600 mt-2">Sangat Sehat</div>
-            <p class="text-xs text-slate-500 mt-1">Target margin jasa periklanan > 50%.</p>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Profitabilitas</div>
+            <div id="ana-health" class="text-2xl font-bold text-slate-600 mt-2">Belum tervalidasi</div>
+            <p class="text-xs text-slate-500 mt-1">Perlu HPP aktual dan seluruh biaya proyek.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200 pillar-marketing">
-            <div class="text-xs font-semibold text-slate-400 uppercase">ROAS Bersih</div>
-            <div id="ana-roas" class="text-2xl font-bold text-pink-600 mt-2">0x</div>
-            <p class="text-xs text-slate-500 mt-1">Return over Ad Spend (omset ÷ biaya iklan).</p>
+            <div class="text-xs font-semibold text-slate-400 uppercase">ROAS Campaign</div>
+            <div id="ana-roas" class="text-2xl font-bold text-slate-600 mt-2">Belum tersedia</div>
+            <p class="text-xs text-slate-500 mt-1">Menunggu atribusi campaign → lead → invoice/payment.</p>
           </div>
         </div>
 
@@ -1784,23 +1784,22 @@
       const totalLeads = db.leads.length;
       const activeLeads = db.leads.filter(l => l.status !== 'won' && l.status !== 'lost').length;
       const wonLeads = db.leads.filter(l => l.status === 'won').length;
-      const winRate = totalLeads ? Math.round((wonLeads / totalLeads) * 100) : 0;
+      const resolvedLeads = db.leads.filter(l => l.status === 'won' || l.status === 'lost').length;
+      const winRate = resolvedLeads ? Math.round((wonLeads / resolvedLeads) * 100) : null;
 
       const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
       const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
-      // Biaya campaign dicatat terpisah dari transaksi Finance. Sertakan agar
-      // laba dan margin dashboard konsisten dengan halaman Analisis.
-      const totalMktSpend = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const netProfit = totalIncome - totalExpense - totalMktSpend;
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
+      // Hanya hitung selisih jurnal Finance. Marketing Spend adalah catatan
+      // terpisah dan tidak boleh dikurangkan lagi tanpa rekonsiliasi transaksi.
+      const netFinanceCashMovement = totalIncome - totalExpense;
 
       document.getElementById('stat-total-leads').innerText = totalLeads;
       document.getElementById('stat-active-leads').innerText = activeLeads;
       document.getElementById('stat-won-leads').innerText = wonLeads;
-      document.getElementById('stat-win-rate').innerText = winRate + '%';
+      document.getElementById('stat-win-rate').innerText = winRate === null ? '—' : winRate + '%';
       document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
-      document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
-      document.getElementById('stat-margin-pct').innerText = marginPct + '%';
+      document.getElementById('stat-net-profit').innerText = formatRp(netFinanceCashMovement);
+      document.getElementById('stat-margin-pct').innerText = 'Belum tervalidasi';
 
       // Marketing summary
       const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
@@ -2651,28 +2650,19 @@
 
     function renderAnalysis() {
       const wonLeads = db.leads.filter(l => l.status === 'won');
-      const totalWonVal = wonLeads.reduce((a, b) => a + Number(b.value || 0), 0);
-      const avgDeal = wonLeads.length ? Math.round(totalWonVal / wonLeads.length) : 0;
+      const totalWonEstimate = wonLeads.reduce((sum, lead) => sum + Number(lead.value || 0), 0);
+      const averageWonEstimate = wonLeads.length ? Math.round(totalWonEstimate / wonLeads.length) : 0;
+      const recordedMarketingSpend = db.marketingSpend.reduce((sum, row) => sum + Number(row.spent || 0), 0);
 
-      const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const adSpend = db.finance.filter(f => f.type === 'expense' && f.category && f.category.includes('Iklan')).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const totalMktSpend = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const adRatio = totalIncome ? Math.round(((adSpend + totalMktSpend) / totalIncome) * 100) : 0;
-
-      const netProfit = totalIncome - (db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0) + totalMktSpend);
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
-      const healthLabel = marginPct >= 50 ? 'Sangat Sehat' : marginPct >= 30 ? 'Cukup Sehat' : 'Perlu Perhatian';
-      const healthColor = marginPct >= 50 ? 'text-emerald-600' : marginPct >= 30 ? 'text-amber-600' : 'text-red-600';
-
-      const totalSpentAds = totalMktSpend + adSpend;
-      const roas = totalSpentAds > 0 ? (totalIncome / totalSpentAds).toFixed(2) + 'x' : '—';
-
-      document.getElementById('ana-avg-deal').innerText = formatRp(avgDeal);
-      document.getElementById('ana-adspend-ratio').innerText = adRatio + '%';
+      // Do not infer profit, margin, or campaign ROAS from unlinked aggregates.
+      // Finance expenses may already include ad payments, and no campaign-to-payment
+      // attribution contract is currently available.
+      document.getElementById('ana-avg-deal').innerText = formatRp(averageWonEstimate);
+      document.getElementById('ana-adspend-ratio').innerText = formatRp(recordedMarketingSpend);
       const healthEl = document.getElementById('ana-health');
-      healthEl.innerText = healthLabel;
-      healthEl.className = 'text-2xl font-bold mt-2 ' + healthColor;
-      document.getElementById('ana-roas').innerText = roas;
+      healthEl.innerText = 'Belum tervalidasi';
+      healthEl.className = 'text-2xl font-bold mt-2 text-slate-600';
+      document.getElementById('ana-roas').innerText = 'Belum tersedia';
     }
 
     // ============== SUBMIT HANDLERS ==============

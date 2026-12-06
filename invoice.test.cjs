@@ -163,8 +163,10 @@ assert.ok(html.includes('escapeInvoiceHtml(m.content||m.note||\'\')'), 'strategy
 assert.ok(html.includes('escapeInvoiceHtml(p.title || \'Tanpa nama proyek\')'), 'dashboard project titles are escaped');
 assert.ok(html.includes('escapeInvoiceHtml(p.client || \'-\')'), 'dashboard client names are escaped');
 
-assert.ok(html.includes('const netProfit = totalIncome - totalExpense - totalMktSpend;'), 'dashboard net profit includes separately tracked marketing spend');
-assert.ok(html.includes('const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;'), 'dashboard margin uses corrected net profit');
+assert.ok(html.includes('const netFinanceCashMovement = totalIncome - totalExpense;'), 'dashboard cash movement uses only recorded Finance rows');
+assert.ok(html.includes("document.getElementById('stat-net-profit').innerText = formatRp(netFinanceCashMovement);"), 'legacy KPI slot is labelled and calculated as Finance cash movement');
+assert.ok(html.includes("document.getElementById('stat-margin-pct').innerText = 'Belum tervalidasi';"), 'dashboard does not infer profit margin from aggregate cash flow');
+assert.ok(html.includes("document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);"), 'Marketing Spend remains a separate recorded metric');
 
 const waStart = html.indexOf('function copyInvoiceWA()');
 const waEnd = html.indexOf('function submitFinance(e)', waStart);
