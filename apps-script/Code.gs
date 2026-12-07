@@ -604,9 +604,118 @@ function readLegacySheetData_(ss, sheetName) {
 // Semua hak akses divalidasi di server. PIN tidak pernah disimpan sebagai teks biasa.
 // Sesi disimpan di CacheService dan hanya ID sesi yang dikirim browser.
 
+function cskJsonResponse_(obj, callback) {
+  callback = String(callback || "");
+  if (!callback) return jsonResponse(obj);
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(callback)) {
+    return jsonResponse({ status: "error", code: "INVALID_CALLBACK", message: "Callback tidak valid." });
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(obj) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+
+/**
+ * Mobile-safe Owner+Team PIN rotation.
+ * A short-lived one-time token is generated from the Apps Script editor,
+ * then used in a private Web App form. No PIN is placed in source or logs.
+ */
+function cskPinRotationTokenHash_(token, salt) {
+  var bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(salt) + "|" + String(token),
+    Utilities.Charset.UTF_8
+  );
+  return cskHex_(bytes);
+}
+
+function cskValidatePinRotationToken_(token) {
+  token = String(token || "");
+  if (!/^[A-Fa-f0-9]{64}$/.test(token)) return false;
+  var props = PropertiesService.getScriptProperties();
+  var salt = String(props.getProperty("CSK_PIN_ROTATION_TOKEN_SALT") || "");
+  var expected = String(props.getProperty("CSK_PIN_ROTATION_TOKEN_HASH") || "");
+  var expiresAt = Number(props.getProperty("CSK_PIN_ROTATION_TOKEN_EXPIRES") || 0);
+  if (!salt || !expected || !expiresAt || Date.now() > expiresAt) return false;
+  return cskConstantTimeEquals_(cskPinRotationTokenHash_(token, salt), expected);
+}
+
+function beginCSKPinRotationMobile() {
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty("CSK_OWNER_PIN_HASH") || !props.getProperty("CSK_TEAM_PIN_HASH")) {
+    throw new Error("Kredensial Owner dan Team harus sudah ada sebelum rotasi.");
+  }
+  var baseUrl = ScriptApp.getService().getUrl();
+  if (!baseUrl) throw new Error("Web App LAB belum di-deploy. Deploy versi TEST terbaru dahulu.");
+  var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  var salt = Utilities.getUuid() + Utilities.getUuid();
+  props.setProperties({
+    CSK_PIN_ROTATION_TOKEN_SALT: salt,
+    CSK_PIN_ROTATION_TOKEN_HASH: cskPinRotationTokenHash_(token, salt),
+    CSK_PIN_ROTATION_TOKEN_EXPIRES: String(Date.now() + 10 * 60 * 1000)
+  }, false);
+  var link = baseUrl + "?action=rotate_pins&token=" + encodeURIComponent(token);
+  Logger.log("CSK LAB one-time PIN rotation link (expires in 10 minutes): " + link);
+  return link;
+}
+
+function cskPinRotationPage_(title, message, token) {
+  var form = "";
+  if (token) {
+    form = '<form method="post" action="' + ScriptApp.getService().getUrl() + '">' +
+      '<input type="hidden" name="action" value="rotate_pins">' +
+      '<input type="hidden" name="token" value="' + token + '">' +
+      '<label>PIN Owner baru (8–12 digit)</label><input name="ownerPin" type="password" inputmode="numeric" pattern="[0-9]{8,12}" minlength="8" maxlength="12" required autocomplete="new-password">' +
+      '<label>PIN Team baru (8–12 digit)</label><input name="teamPin" type="password" inputmode="numeric" pattern="[0-9]{8,12}" minlength="8" maxlength="12" required autocomplete="new-password">' +
+      '<button type="submit">Simpan PIN baru</button></form>';
+  }
+  var html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="referrer" content="no-referrer"><title>CSK LAB - Rotasi PIN</title>' +
+    '<style>body{font:16px system-ui;background:#f1f5f9;margin:0;padding:24px;color:#0f172a}.card{max-width:440px;margin:8vh auto;background:white;padding:24px;border-radius:16px;box-shadow:0 8px 30px #0f172a18}h2{margin-top:0}label{display:block;font-size:13px;font-weight:700;margin:16px 0 6px}input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:18px}button{width:100%;padding:14px;margin-top:22px;border:0;border-radius:9px;background:#0f172a;color:white;font-weight:700;font-size:15px}.note{font-size:12px;color:#64748b;line-height:1.5}</style></head>' +
+    '<body><main class="card"><h2>' + title + '</h2><p>' + message + '</p>' + form +
+    '<p class="note">CSK LAB saja. PIN harus berbeda. Jangan bagikan tautan sekali pakai ini kepada siapa pun.</p></main></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle("CSK LAB - Rotasi PIN");
+}
+
+function cskRotatePinsFromMobile_(payload) {
+  var token = String(payload.token || "");
+  var ownerPin = String(payload.ownerPin || "");
+  var teamPin = String(payload.teamPin || "");
+  if (!cskValidatePinRotationToken_(token)) {
+    return cskPinRotationPage_("Tautan kedaluwarsa", "Tautan rotasi tidak valid atau sudah kedaluwarsa. Buat tautan baru dari Apps Script LAB.", "");
+  }
+  if (!/^\d{8,12}$/.test(ownerPin) || !/^\d{8,12}$/.test(teamPin)) {
+    return cskPinRotationPage_("Format PIN belum sesuai", "Kedua PIN harus terdiri dari 8–12 angka. Kembali dan coba lagi.", token);
+  }
+  if (ownerPin === teamPin) {
+    return cskPinRotationPage_("PIN harus berbeda", "PIN Owner dan PIN Team tidak boleh sama. Kembali dan coba lagi.", token);
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!cskValidatePinRotationToken_(token)) {
+      return cskPinRotationPage_("Tautan kedaluwarsa", "Tautan rotasi sudah digunakan atau kedaluwarsa. Buat tautan baru.", "");
+    }
+    var result = cskStorePinCredentials_(ownerPin, teamPin, true);
+    var props = PropertiesService.getScriptProperties();
+    props.deleteProperty("CSK_PIN_ROTATION_TOKEN_SALT");
+    props.deleteProperty("CSK_PIN_ROTATION_TOKEN_HASH");
+    props.deleteProperty("CSK_PIN_ROTATION_TOKEN_EXPIRES");
+    return cskPinRotationPage_("Rotasi PIN berhasil", "PIN Owner dan Team CSK LAB berhasil diperbarui. PIN lama tidak lagi berlaku. Kamu dapat kembali ke halaman login.", "");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function doGet(e) {
   try {
     var params = (e && e.parameter) ? e.parameter : {};
+    if (String(params.action || "").toLowerCase() === "rotate_pins") {
+      var rotationToken = String(params.token || "");
+      return cskValidatePinRotationToken_(rotationToken)
+        ? cskPinRotationPage_("Rotasi PIN CSK LAB", "Masukkan PIN baru untuk Owner dan Team. Keduanya harus berbeda.", rotationToken)
+        : cskPinRotationPage_("Tautan tidak valid", "Tautan rotasi tidak valid atau sudah kedaluwarsa. Buat tautan baru dari Apps Script LAB.", "");
+    }
     var identity = cskRequireSession_(params.sessionId);
     var action = String(params.action || "get_data").toLowerCase();
     if (action !== "get_data") throw new Error("ACTION_NOT_ALLOWED");
@@ -635,9 +744,9 @@ function doGet(e) {
       invoicePayments: readSheetData(ss, "Invoice_Payments"),
       lastSynced: new Date().toISOString()
     };
-    return jsonResponse({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) });
+    return cskJsonResponse_({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) }, params.callback);
   } catch (err) {
-    return jsonResponse({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." });
+    return cskJsonResponse_({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." }, (e && e.parameter && e.parameter.callback) || "");
   }
 }
 
@@ -1631,10 +1740,23 @@ function reconcileConsumedReservations_(ss) {
   return consumed;
 }
 
+function parseRequestPayload_(e) {
+  var raw = e && e.postData && e.postData.contents ? String(e.postData.contents) : "";
+  if (raw) {
+    try { return JSON.parse(raw); } catch (parseError) {}
+  }
+  var params = e && e.parameter ? e.parameter : {};
+  if (params && Object.keys(params).length) return params;
+  throw new Error("INVALID_REQUEST_PAYLOAD");
+}
+
 function doPost(e) {
   try {
-    var payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    var payload = parseRequestPayload_(e);
     var action = String(payload.action || "").toLowerCase();
+
+    // One-time token protects mobile Owner+Team PIN rotation before regular login.
+    if (action === "rotate_pins") return cskRotatePinsFromMobile_(payload);
 
     // Login adalah satu-satunya aksi yang tidak memerlukan sesi aktif.
     if (action === "login") {
@@ -2029,10 +2151,20 @@ function cskConstantTimeEquals_(a, b) {
 }
 
 function setupCSKPinCredentialsFromPrompt() {
-  var ui = SpreadsheetApp.getUi();
-  var owner = ui.prompt("CSK Security Setup", "Masukkan PIN Owner (4 digit):", ui.ButtonSet.OK_CANCEL);
+  // Safety guard: never prompt for or overwrite credentials that already exist.
+  var existingProps = PropertiesService.getScriptProperties();
+  if (existingProps.getProperty("CSK_OWNER_PIN_HASH") || existingProps.getProperty("CSK_TEAM_PIN_HASH")) {
+    return "Kredensial CSK sudah tersedia. Setup ulang tidak diperlukan dan diblokir untuk melindungi PIN yang ada.";
+  }
+  var ui;
+  try {
+    ui = SpreadsheetApp.getUi();
+  } catch (err) {
+    throw new Error("Fungsi ini hanya dapat dijalankan dari antarmuka Google Sheets yang terikat. Untuk CSK LAB, jangan jalankan setup ulang dari editor Apps Script.");
+  }
+  var owner = ui.prompt("CSK Security Setup", "Masukkan PIN Owner baru (8–12 digit):", ui.ButtonSet.OK_CANCEL);
   if (owner.getSelectedButton() !== ui.Button.OK) return "Setup dibatalkan.";
-  var team = ui.prompt("CSK Security Setup", "Masukkan PIN Tim (4 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
+  var team = ui.prompt("CSK Security Setup", "Masukkan PIN Tim baru (8–12 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
   if (team.getSelectedButton() !== ui.Button.OK) return "Setup dibatalkan.";
   var result = setupCSKPinCredentials(owner.getResponseText(), team.getResponseText());
   owner = null;
@@ -2043,9 +2175,9 @@ function setupCSKPinCredentialsFromPrompt() {
 
 function rotateCSKPinCredentialsFromPrompt() {
   var ui = SpreadsheetApp.getUi();
-  var owner = ui.prompt("CSK PIN Rotation", "Masukkan PIN Owner baru (4 digit):", ui.ButtonSet.OK_CANCEL);
+  var owner = ui.prompt("CSK PIN Rotation", "Masukkan PIN Owner baru (8–12 digit):", ui.ButtonSet.OK_CANCEL);
   if (owner.getSelectedButton() !== ui.Button.OK) return "Rotasi dibatalkan.";
-  var team = ui.prompt("CSK PIN Rotation", "Masukkan PIN Tim baru (4 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
+  var team = ui.prompt("CSK PIN Rotation", "Masukkan PIN Tim baru (8–12 digit), harus berbeda:", ui.ButtonSet.OK_CANCEL);
   if (team.getSelectedButton() !== ui.Button.OK) return "Rotasi dibatalkan.";
   var result = cskStorePinCredentials_(owner.getResponseText(), team.getResponseText(), true);
   owner = null;
@@ -2061,7 +2193,7 @@ function setupCSKPinCredentials(ownerPin, teamPin) {
 function cskStorePinCredentials_(ownerPin, teamPin, allowReplace) {
   ownerPin = String(ownerPin || "");
   teamPin = String(teamPin || "");
-  if (!/^\d{4}$/.test(ownerPin) || !/^\d{4}$/.test(teamPin)) throw new Error("PIN harus terdiri dari 4 digit.");
+  if (!/^\d{8,12}$/.test(ownerPin) || !/^\d{8,12}$/.test(teamPin)) throw new Error("PIN Owner dan Tim harus terdiri dari 8–12 digit.");
   if (ownerPin === teamPin) throw new Error("PIN Owner dan Tim harus berbeda.");
 
   var props = PropertiesService.getScriptProperties();
@@ -2076,10 +2208,10 @@ function cskStorePinCredentials_(ownerPin, teamPin, allowReplace) {
     CSK_TEAM_EMAILS: "zefdas@gmail.com",
     CSK_OWNER_PIN_SALT: ownerSalt,
     CSK_OWNER_PIN_HASH: cskHashPin_(ownerPin, ownerSalt),
-    CSK_OWNER_PIN_LENGTH: "4",
+    CSK_OWNER_PIN_LENGTH: String(ownerPin.length),
     CSK_TEAM_PIN_SALT: teamSalt,
     CSK_TEAM_PIN_HASH: cskHashPin_(teamPin, teamSalt),
-    CSK_TEAM_PIN_LENGTH: "4"
+    CSK_TEAM_PIN_LENGTH: String(teamPin.length)
   }, false);
 
   return "PIN Owner dan Tim tersimpan sebagai hash. Properti Apps Script lainnya tetap dipertahankan; sesi lama akan kedaluwarsa saat masa aktifnya habis.";
@@ -2096,11 +2228,9 @@ function cskLoginWithPin_(email, pin, sessionId) {
   var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "").split(/[;,\n]/).map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean);
   var role = email && email === ownerEmail ? "owner" : (teamEmails.indexOf(email) >= 0 ? "team" : null);
   var prefix = role === "owner" ? "CSK_OWNER" : "CSK_TEAM";
-  var configuredPinLength = role ? String(props.getProperty(prefix + "_PIN_LENGTH") || "") : "";
 
-  // Existing 8–12 digit credentials remain valid only until the Owner rotates them.
-  if (role && configuredPinLength === "4" && !/^\d{4}$/.test(pin)) throw new Error("LOGIN_INVALID");
-  if (role && !configuredPinLength && !/^\d{8,12}$/.test(pin)) throw new Error("LOGIN_INVALID");
+  // Accept supported credential formats; the stored salted hash is authoritative.
+  // PIN_LENGTH is setup metadata and must not invalidate an existing legacy hash.
 
   if (role) cskCheckLoginLock_(email);
 

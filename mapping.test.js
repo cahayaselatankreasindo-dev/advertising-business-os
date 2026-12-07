@@ -161,15 +161,15 @@ vm.runInContext(src, sandbox);
 // Autentikasi uji menggunakan PIN Owner dan Tim yang berbeda.
 _props['API_TOKEN'] = 'legacy-token-must-remain-unused';
 _props['UNRELATED_PROPERTY'] = 'preserve-this-value';
-sandbox.setupCSKPinCredentials('1357', '8642');
+sandbox.setupCSKPinCredentials('13572468', '86429753');
 const OWNER_SESSION = 'O'.repeat(43);
 const TEAM_SESSION = 'T'.repeat(43);
 function login(email, pin, sessionId) {
   const out = sandbox.doPost({ postData: { contents: JSON.stringify({ action: 'login', email, pin, sessionId }) } });
   return JSON.parse(out._t);
 }
-const ownerLogin = login('cahayaselatankreasindo@gmail.com', '1357', OWNER_SESSION);
-const teamLogin = login('zefdas@gmail.com', '8642', TEAM_SESSION);
+const ownerLogin = login('cahayaselatankreasindo@gmail.com', '13572468', OWNER_SESSION);
+const teamLogin = login('zefdas@gmail.com', '86429753', TEAM_SESSION);
 
 // ---------- 3. Mini test runner ----------
 let pass = 0, fail = 0;
@@ -691,7 +691,7 @@ eq(callDoGet(TEAM_SESSION).status, 'error', 'auth: sesi yang logout tidak dapat 
  eq(ownerCommercialData.data.invoices[0].quotationId, 'CQ1', 'Invoice quotation relation reads');
  eq(ownerCommercialData.data.projects.find(x => x.id === 'PC1').sourceInvoiceId, 'CI1', 'Project invoice relation reads');
  const TEAM_SESSION_COMMERCIAL = 'C'.repeat(43);
- const teamCommercialLogin = login('zefdas@gmail.com', '8642', TEAM_SESSION_COMMERCIAL);
+ const teamCommercialLogin = login('zefdas@gmail.com', '86429753', TEAM_SESSION_COMMERCIAL);
  eq(teamCommercialLogin.status, 'success', 'Team can start a fresh session for access tests');
  const teamCommercialData = callDoGet(TEAM_SESSION_COMMERCIAL);
  eq(Object.prototype.hasOwnProperty.call(teamCommercialData.data, 'quotations'), false, 'Team cannot read quotations');
