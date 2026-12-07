@@ -1390,6 +1390,8 @@ function erpReleaseSalesOrderReservation_(ss, salesOrderId, reason, identity) {
 
 // Inventory ledger is append-only. Every stock movement is checked against master data
 // and the full dated ledger before any new row is merged.
+var ERP_INVENTORY_TRANSACTION_ID_PATTERN_ = /^(?:QA-LAB-|TEST-)ITX-[A-Za-z0-9_-]{8,100}$/;
+
 function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, incomingPurchaseOrders, incomingSalesOrders) {
   if (!Array.isArray(incomingTransactions)) throw new Error("INVALID_INVENTORY_TRANSACTIONS");
   erpEnsureSheet_(ss, "Inventory_Transactions", ERP_FIELD_MAP.Inventory_Transactions.headers);
@@ -1446,7 +1448,7 @@ function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, 
   var newRows = [];
   var immutableFields = ["transactionNo","materialId","materialName","movement","qty","unit","date","projectId","projectName","purchaseOrderId","supplier","reference","notes","createdAt","createdBy","salesOrderId","reservationId"];
   incomingTransactions.forEach(function(tx) {
-    if (!tx || !/^ITX-[A-Za-z0-9_-]{8,100}$/.test(String(tx.id || ""))) throw new Error("INVALID_INVENTORY_TRANSACTION_ID");
+    if (!tx || !ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test(String(tx.id || ""))) throw new Error("INVALID_INVENTORY_TRANSACTION_ID");
     var id = String(tx.id);
     if (seenIds[id]) throw new Error("DUPLICATE_INVENTORY_TRANSACTION_ID");
     seenIds[id] = true;
