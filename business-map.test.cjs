@@ -37,6 +37,7 @@ test('date range includes both boundaries and excludes invalid/outside dates', f
   const rows = [{ date: '2026-12-01' }, { date: '2026-12-08' }, { date: '2026-11-30' }, { date: '2026-02-30' }, { date: '' }];
   assert.equal(businessMap.filterByDateRange(rows, 'date', '2026-12-01', '2026-12-08').length, 2);
   assert.equal(businessMap.filterByDateRange(rows, 'date', '2026-12-09', '2026-12-01').length, 0);
+  assert.equal(businessMap.dateKey('2026-12-07T17:00:00.000Z'), '2026-12-08');
 });
 
 test('lead and project statuses are mapped explicitly; unknown values remain unknown', function () {
