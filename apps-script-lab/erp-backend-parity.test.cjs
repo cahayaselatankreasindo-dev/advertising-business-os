@@ -32,6 +32,11 @@ assert.match(
   /function renderAll\(\) \{[\s\S]*?renderPurchasing\(\);[\s\S]*?window\.renderSalesOrders[\s\S]*?renderFinance\(\);/,
   'Purchasing and Sales Orders must refresh after cloud reads and syncs'
 );
+assert.match(
+  erpIndex,
+  /async function cskErpSync\(isSilent\) \{[\s\S]*?result\.status === 'verified' \|\| result\.status === 'clean'[\s\S]*?renderAll\(\);/,
+  'all ERP modules must refresh after a verified cloud sync'
+);
 assert.match(bridge, /function createTransport\(\)/);
 assert.match(bridge, /return async function \(_url, init\)/);
 assert.match(bridge, /type: 'basic'/);
