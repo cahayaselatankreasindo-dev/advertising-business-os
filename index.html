@@ -351,6 +351,9 @@
       <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition active">
         <i class="fa fa-tachometer w-5 text-amber-500"></i> Dasbor
       </button>
+      <button onclick="nav('business-map')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+        <i class="fa fa-map w-5 text-orange-500"></i> Business Map
+      </button>
       <button onclick="nav('leads')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-bullseye w-5 text-blue-400"></i> Pilar 1 · Leads CRM
       </button>
@@ -766,6 +769,25 @@
         <div id="memory-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
+      <!-- BUSINESS MAP v1: read-only decision layer -->
+      <section id="page-business-map" class="page-content hidden space-y-5 pillar-finance" aria-hidden="true" style="display:none">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          <div>
+            <span class="pillar-badge p5">Owner view · Read only</span>
+            <h1 class="text-2xl font-bold text-stone-900">Business Map</h1>
+            <p class="text-sm text-stone-500 mt-1">Peta ringkas market, acquisition, conversion, delivery, dan cash flow CSK.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-white border border-stone-200 rounded-xl p-3">
+            <label class="text-[10px] font-semibold text-stone-500">Dari tanggal<input id="bm-start" type="date" class="block mt-1 w-full text-xs border rounded-lg p-2" onchange="renderBusinessMap(window.__CSKBusinessMapData || {})"></label>
+            <label class="text-[10px] font-semibold text-stone-500">Sampai tanggal<input id="bm-end" type="date" class="block mt-1 w-full text-xs border rounded-lg p-2" onchange="renderBusinessMap(window.__CSKBusinessMapData || {})"></label>
+          </div>
+        </div>
+        <div class="text-[11px] text-stone-500">Periode memfilter Leads, Finance, dan Marketing Spend. Ringkasan proyek menunjukkan status saat ini; deadline dibandingkan dengan tanggal hari ini.</div>
+        <div id="bm-content" class="space-y-4">
+          <div class="bg-white border border-stone-200 rounded-xl p-5 text-sm text-stone-500">Business Map sedang memuat data lokal yang sudah tersedia.</div>
+        </div>
+      </section>
+
       <!-- 8. ANALYSIS -->
       <section id="page-analysis" class="page-content hidden space-y-6">
         <div>
@@ -891,6 +913,7 @@
           <button onclick="mobileGo('clients')"><i class="fa fa-users"></i>Klien</button>
           <button onclick="mobileGo('finance')" class="pillar-finance"><i class="fa fa-line-chart"></i>Keuangan</button>
           <button onclick="mobileGo('marketing')" class="pillar-marketing-mob"><i class="fa fa-bullhorn"></i>Iklan</button>
+          <button onclick="mobileGo('business-map')" class="pillar-finance"><i class="fa fa-map"></i>Business Map</button>
           <button onclick="mobileGo('analysis')"><i class="fa fa-bar-chart"></i>Analisis</button>
           <button onclick="mobileGo('memory')"><i class="fa fa-sticky-note-o"></i>Catatan</button>
           <button onclick="mobileGo('settings')"><i class="fa fa-cog"></i>Pengaturan</button>
@@ -1560,6 +1583,7 @@
       target.setAttribute('aria-hidden', 'false');
 
       try {
+        if (page === 'business-map' && typeof window.renderBusinessMap === 'function') window.renderBusinessMap(window.__CSKBusinessMapData || db);
         if (page === 'documents') (window.renderDocuments || renderDocuments)();
         if (page === 'hpp') renderHpp();
         if (page === 'services') renderServices();
@@ -1683,6 +1707,7 @@
       renderMarketing();
       renderMemory();
       renderAnalysis();
+      if (typeof window.renderBusinessMap === 'function') window.renderBusinessMap(db);
       (window.renderDocuments || renderDocuments)();
       applyRoleUI();
       renderMarketingCharts(db.marketingSpend, db.finance);
@@ -3122,5 +3147,6 @@
   </script>
   <script src="./commercial-documents.js"></script>
   <script src="./crm-upgrade.js"></script>
+  <script src="./business-map.js"></script>
 </body>
 </html>
