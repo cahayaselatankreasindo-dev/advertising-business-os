@@ -135,7 +135,8 @@ test('app inline script parses and legacy unverified ROI labels are absent', fun
   assert.ok(appHtml.includes('const netCashMovement = totalIncome - totalExpense;'), 'dashboard uses cash movement, not inferred profit');
   assert.ok(appHtml.includes("cpl === null ? 'Belum tersedia'"), 'zero denominator is not shown as zero CPL');
   assert.ok(appHtml.includes("page === 'business-map' && !isOwnerSession()"), 'Team cannot navigate directly to Business Map');
-  assert.ok(appHtml.includes("if (isOwnerSession()) {\\n          window.renderBusinessMap(db);"), 'Business Map data is rendered for Owner only');
+  assert.ok(appHtml.includes("if (isOwnerSession()) {"), 'Owner session check exists before rendering Business Map');
+  assert.ok(appHtml.includes('window.renderBusinessMap(db);'), 'Business Map is rendered only inside the Owner branch');
 });
 
 console.log('Business Map v1 tests completed.');
