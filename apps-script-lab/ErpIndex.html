@@ -3604,6 +3604,7 @@
       if (result.status === 'verified' || result.status === 'clean') {
         db.settings.lastSync = result.verifiedAt || new Date().toISOString();
         cskStorage.setItem(DB_KEY, JSON.stringify(db));
+        renderAll();
       } else if (!isSilent) {
         showToast(result.message || (result.status === 'conflict' ? 'Konflik data perlu ditinjau.' : 'Sinkronisasi belum terverifikasi.'), true);
       }
