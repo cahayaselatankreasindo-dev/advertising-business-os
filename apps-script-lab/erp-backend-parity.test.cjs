@@ -285,14 +285,14 @@ for (const sheet of ['Materials', 'Cost_Sheets', 'Services', 'Purchase_Orders', 
 
 const deleteCase = backend.slice(backend.indexOf('case "delete":'), backend.indexOf('case "insert":'));
 assert.ok(
-  deleteCase.indexOf('requestedLock.waitLock(30000)') < deleteCase.indexOf('erpValidateExpectedDelete_'),
-  'reference-sensitive deletes must acquire the mutation lock before checking fingerprints or references'
+  deleteCase.indexOf('deletionLock.waitLock(30000)') < deleteCase.indexOf('erpValidateExpectedDelete_'),
+  'deletes must acquire the global mutation lock before checking fingerprints or references'
 );
 const syncCase = backend.slice(backend.indexOf('case "sync_all":'), backend.indexOf('case "reserve_sales_order_stock":'));
 assert.ok(
-  syncCase.indexOf('inventoryLock.waitLock(30000)') < syncCase.indexOf('erpMergeInvoicesSafely_') &&
-  syncCase.indexOf('erpMergeInvoicesSafely_') < syncCase.indexOf('inventoryLock.releaseLock()'),
-  'linked costing, material, PO, SO and commercial document writes must share the deletion lock'
+  syncCase.indexOf('syncLock.waitLock(30000)') < syncCase.indexOf('erpValidateExpectedRecords_') &&
+  syncCase.indexOf('erpMergeInvoicesSafely_') < syncCase.indexOf('syncLock.releaseLock()'),
+  'Safe Sync must lock before snapshot validation and keep all linked ERP merges under the same lock'
 );
 
 const login = context.cskLabErpApiRequest_({
