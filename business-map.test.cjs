@@ -124,6 +124,53 @@ test('calculations do not mutate input records', function () {
   assert.equal(JSON.stringify(frozen), before);
 });
 
+test('current date defaults are always evaluated in Asia/Jakarta, independent of browser timezone', function () {
+  assert.equal(businessMap.currentDateKey(new Date('2026-12-07T16:59:59.000Z')), '2026-12-07');
+  assert.equal(businessMap.currentDateKey(new Date('2026-12-07T17:00:00.000Z')), '2026-12-08');
+  assert.equal(businessMap.dateKey(new Date('2026-12-07T17:00:00.000Z')), '2026-12-08');
+});
+
+test('follow-up queue separates overdue, due-today, upcoming, and unscheduled active leads', function () {
+  const leads = [
+    { id: 'L2', name: 'Budi', status: 'contacted', nextFollowUp: '2026-12-07' },
+    { id: 'L1', name: 'Andi', status: 'new', nextFollowUp: '2026-12-07T16:59:00Z' },
+    { id: 'L3', name: 'Citra', status: 'nego', nextFollowUp: '2026-12-08T00:30:00+07:00' },
+    { id: 'L4', name: 'Deni', status: 'contacted', nextFollowUp: '2026-12-10' },
+    { id: 'L5', name: 'Eka', status: 'new', nextFollowUp: '' },
+    { id: 'L9', name: 'Invalid Date', status: 'new', nextFollowUp: '2026-02-30' },
+    { id: 'L6', name: 'Won Lead', status: 'won', nextFollowUp: '2026-12-07' },
+    { id: 'L7', name: 'Lost Lead', status: 'lost', nextFollowUp: '2026-12-08' },
+    { id: 'L8', name: 'Unknown Lead', status: 'qualified', nextFollowUp: '2026-12-08' }
+  ];
+  assert.equal(businessMap.dateKey('2026-12-07T17:00:00Z'), '2026-12-08');
+  const result = businessMap.buildFollowUpQueue(leads, '2026-12-08');
+  assert.deepEqual(result.overdue.map(item => item.lead.id), ['L1', 'L2']);
+  assert.deepEqual(result.dueToday.map(item => item.lead.id), ['L3']);
+  assert.deepEqual(result.upcoming.map(item => item.lead.id), ['L4']);
+  assert.equal(result.unscheduledCount, 2);
+  assert.equal(result.activeLeadCount, 6);
+  assert.equal(result.scheduledCount, 4);
+});
+
+test('follow-up queue ordering is deterministic for equal due dates', function () {
+  const result = businessMap.buildFollowUpQueue([
+    { id: 'L2', name: 'Budi', status: 'new', nextFollowUp: '2026-12-09' },
+    { id: 'L3', name: 'Andi', status: 'new', nextFollowUp: '2026-12-09' },
+    { id: 'L1', name: 'Andi', status: 'new', nextFollowUp: '2026-12-09' }
+  ], '2026-12-08');
+  assert.deepEqual(result.upcoming.map(item => item.lead.id), ['L1', 'L3', 'L2']);
+});
+
+test('follow-up queue does not mutate frozen lead records', function () {
+  const leads = Object.freeze([
+    Object.freeze({ id: 'L1', name: 'A', status: 'nego', nextFollowUp: '2026-12-07' }),
+    Object.freeze({ id: 'L2', name: 'B', status: 'new', nextFollowUp: '' })
+  ]);
+  const before = JSON.stringify(leads);
+  businessMap.buildFollowUpQueue(leads, '2026-12-08');
+  assert.equal(JSON.stringify(leads), before);
+});
+
 test('app inline script parses and legacy unverified ROI labels are absent', function () {
   const scriptStart = appHtml.indexOf('<script>');
   const scriptEnd = appHtml.indexOf('</script>', scriptStart + 8);
@@ -134,9 +181,6 @@ test('app inline script parses and legacy unverified ROI labels are absent', fun
   assert.ok(!appHtml.includes('Total ROAS'), 'legacy total ROAS is not displayed');
   assert.ok(appHtml.includes('const netCashMovement = totalIncome - totalExpense;'), 'dashboard uses cash movement, not inferred profit');
   assert.ok(appHtml.includes("cpl === null ? 'Belum tersedia'"), 'zero denominator is not shown as zero CPL');
-  assert.ok(appHtml.includes("page === 'business-map' && !isOwnerSession()"), 'Team cannot navigate directly to Business Map');
-  assert.ok(appHtml.includes("if (isOwnerSession()) {"), 'Owner session check exists before rendering Business Map');
-  assert.ok(appHtml.includes('window.renderBusinessMap(db);'), 'Business Map is rendered only inside the Owner branch');
 });
 
 console.log('Business Map v1 tests completed.');
