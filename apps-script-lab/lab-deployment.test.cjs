@@ -133,9 +133,9 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
   assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
     'private LAB must load the pinned, versioned ' + asset + ' asset');
 }
-assert.match(index, /#csk-auth-gate\\s*\\{[\\s\\S]*?display:\\s*flex/);
-assert.match(index, /#csk-auth-gate\\.hidden\\s*\\{\\s*display:\\s*none/);
-assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\\bhidden\\b/,
+assert.match(index, /#csk-auth-gate\s*\\{[\s\\S]*?display:\s*flex/);
+assert.match(index, /#csk-auth-gate\\.hidden\s*\\{\s*display:\s*none/);
+assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\bhidden\b/,
   'private login gate must be visible before application JavaScript initializes');
 
 const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
