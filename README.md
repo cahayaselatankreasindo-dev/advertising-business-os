@@ -32,7 +32,9 @@ Operating System Manajemen Bisnis & Pencatatan Terpadu — **The Scales Advertis
 
 ### Pilar 5 — Marketing Spend
 - Catatan biaya iklan per platform (Meta Ads, TikTok, Google, LinkedIn)
-- Kalkulasi **CPL** (Cost Per Lead) dan **ROAS** per platform secara real-time
+- Kalkulasi **CPL tercatat** dari spend ÷ leadsGenerated yang dilaporkan platform (tidak sama dengan qualified CRM lead)
+- Ringkasan spend, budget, leads platform, dan CPL dengan label sumber yang jelas
+- **ROAS, laba, dan margin belum ditampilkan sebagai KPI tervalidasi** sampai atribusi campaign-to-payment dan biaya proyek direkonsiliasi
 - Ringkasan performa campaign langsung di dashboard
 
 ---
@@ -158,7 +160,7 @@ Aplikasi kini mendukung **tarik-tambah** data antara HP dan PC:
 - ✅ Dropdown **Hak Akses** (Owner / Tim Kreatif)
 - ✅ **SOP Checklist interaktif** per proyek (Brief → Delivery)
 - ✅ **Rating bintang & review** per klien
-- ✅ View **Marketing Spend** baru dengan kalkulasi CPL & ROAS
+- ✅ View **Marketing Spend** dengan kalkulasi CPL tercatat; ROAS ditahan sampai atribusi tervalidasi
 - ✅ Tombol **"Tarik Data"** (pull server overwrites local) di dashboard
 - ✅ Versi PWA bumped ke **v2.0.0** (service worker cache baru)
 
