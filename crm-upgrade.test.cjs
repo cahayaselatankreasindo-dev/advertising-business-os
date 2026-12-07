@@ -15,10 +15,21 @@ assert.equal(crm.getLeadFollowUpState(leads[1],today),'today');
 assert.equal(crm.getLeadFollowUpState(leads[2],today),'scheduled');
 assert.equal(crm.getLeadFollowUpState(leads[3],today),'unscheduled');
 assert.equal(crm.getLeadFollowUpState({nextFollowUp:'2026-02-31'},today),'unscheduled');
+assert.equal(crm.toISODate('2026-12-07'),'2026-12-07');
+assert.equal(crm.toISODate('2026-12-07T16:59:59.999Z'),'2026-12-07');
+assert.equal(crm.toISODate('2026-12-07T17:00:00.000Z'),'2026-12-08');
+assert.equal(crm.toISODate(new Date('2026-12-07T16:59:59.999Z')),'2026-12-07');
+assert.equal(crm.toISODate(new Date('2026-12-07T17:00:00.000Z')),'2026-12-08');
+assert.equal(crm.todayISO(new Date('2026-12-07T17:00:00.000Z')),'2026-12-08');
 assert.deepEqual(crm.filterLeadRecords(leads,{query:'beta'},today).map(x=>x.id),['L2']);
 assert.deepEqual(crm.filterLeadRecords(leads,{status:'new',followUp:'overdue'},today).map(x=>x.id),['L1']);
 assert.deepEqual(crm.filterLeadRecords(leads,{followUp:'unscheduled'},today).map(x=>x.id),['L4']);
-assert.deepEqual(crm.filterLeadRecords(leads,{query:'epsilon',followUp:'overdue'},today).map(x=>x.id),['L5']);
+assert.deepEqual(crm.filterLeadRecords(leads,{query:'epsilon',followUp:'overdue'},today).map(x=>x.id),[]);
+const mixedLeads = leads.concat([
+{id:'L6',name:'Unknown status',status:'qualified',nextFollowUp:'2026-11-06'},
+{id:'L7',name:'Lost lead',status:'lost',nextFollowUp:'2026-11-06'}
+]);
+assert.deepEqual(crm.filterLeadRecords(mixedLeads,{followUp:'overdue'},today).map(x=>x.id),['L1']);
 const clients=[{id:'C1',name:'PT Alfa',phone:'081234'},{id:'C2',name:'CV Beta',phone:'089999'}];
 assert.deepEqual(crm.filterClientRecords(clients,{query:'0899'}).map(x=>x.id),['C2']);
 const projects=[
@@ -34,9 +45,10 @@ assert.equal(crm.getProjectDeadlineState(projects[3],today),'completed');
 assert.deepEqual(crm.filterProjectRecords(projects,{query:'sari'},today).map(x=>x.id),['P2']);
 assert.deepEqual(crm.filterProjectRecords(projects,{deadline:'overdue'},today).map(x=>x.id),['P1']);
 assert.deepEqual(crm.getProjectProgress(projects[0]),{completed:2,total:5,percent:40});
-const summary=crm.summarizeCRM(leads,projects,today);
+const summary=crm.summarizeCRM(mixedLeads,projects,today);
 assert.equal(summary.activeLeads,4);
 assert.equal(summary.overdueLeads.length,1);
+assert.deepEqual(summary.overdueLeads.map(x=>x.id),['L1']);
 assert.equal(summary.dueTodayLeads.length,1);
 assert.equal(summary.unscheduledLeads.length,1);
 assert.equal(summary.overdueProjects.length,1);
