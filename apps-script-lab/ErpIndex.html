@@ -342,7 +342,16 @@
   <script src="./project-profitability-engine.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@099819e07b05f10ee216f4d161d3ba16e9bc4be5/lab-erp-assets/finance-engine.js"></script>
 </head>
-<body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">
+<body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">\n<div id="csk-erp-auth-gate" class="fixed inset-0 z-[200000] hidden items-center justify-center bg-slate-950 p-5">
+  <form id="csk-erp-auth-form" class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+    <div><div class="text-xs font-bold uppercase tracking-widest text-amber-600">Cahaya Selatan Kreasindo</div><h1 class="mt-2 text-2xl font-bold text-slate-900">CSK Business OS</h1><p class="mt-1 text-sm text-slate-500">Masuk menggunakan akun Owner atau Team.</p></div>
+    <label class="block text-sm font-semibold text-slate-700">Email<input id="csk-erp-auth-email" type="email" autocomplete="username" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 text-base"></label>
+    <label class="block text-sm font-semibold text-slate-700">PIN<input id="csk-erp-auth-pin" type="password" inputmode="numeric" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 text-base"></label>
+    <p id="csk-erp-auth-status" class="min-h-5 text-sm text-slate-500" role="status" aria-live="polite"></p>
+    <button id="csk-erp-auth-submit" type="submit" class="w-full rounded-lg bg-slate-900 px-4 py-3 font-bold text-white">Masuk</button>
+  </form>
+</div>
+
 
   <!-- SIDEBAR (DESKTOP) -->
   <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex-shrink-0">
@@ -1491,7 +1500,7 @@
     // ============== CORE STATE ==============
 
     function loadDB() {
-      const saved = localStorage.getItem(DB_KEY);
+      if (!cskStorage) throw new Error('Login diperlukan sebelum database dibuka.');\n      const saved = cskStorage.getItem(DB_KEY);
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -3558,13 +3567,116 @@
 
     // Private HtmlService LAB does not register a PWA service worker.
 
+    // ============== PRIVATE ERP AUTH + SAFE SYNC ==============
+    function cskScopedStorage(prefix) {
+      return {
+        getItem: key => localStorage.getItem(prefix + key),
+        setItem: (key, value) => localStorage.setItem(prefix + key, value),
+        removeItem: key => localStorage.removeItem(prefix + key)
+      };
+    }
+    function cskErpGetToken() { return 'CSK_PRIVATE_GAS_BRIDGE_SESSION'; }
+    function cskErpRequireSession() {
+      if (!cskIdentity || !window.CSKAppsScriptTransport?.hasSession()) throw new Error('Sesi login diperlukan.');
+    }
+    async function cskErpRequest(payload) {
+      cskErpRequireSession();
+      const transport = window.CSKAppsScriptTransport.createTransport();
+      const response = await transport(window.CSK_GAS_API_URL, {
+        method: 'POST', body: JSON.stringify(payload || {})
+      });
+      const result = await response.json();
+      if (!result || result.status !== 'success') throw new Error(result?.message || result?.code || 'Permintaan ERP gagal.');
+      return result;
+    }
+    async function cskErpSync(isSilent) {
+      cskErpRequireSession();
+      if (!safeSync) throw new Error('Mesin sinkronisasi belum siap.');
+      const result = await safeSync.flush(window.CSK_GAS_API_URL, cskErpGetToken());
+      if (result.status === 'verified' || result.status === 'clean') {
+        db.settings.lastSync = result.verifiedAt || new Date().toISOString();
+        cskStorage.setItem(DB_KEY, JSON.stringify(db));
+      } else if (!isSilent) {
+        showToast(result.message || (result.status === 'conflict' ? 'Konflik data perlu ditinjau.' : 'Sinkronisasi belum terverifikasi.'), true);
+      }
+      updateCloudIndicator();
+      return result.status === 'verified' || result.status === 'clean';
+    }
+    async function cskErpPull() {
+      cskErpRequireSession();
+      const remote = await safeSync.readCloud(window.CSK_GAS_API_URL, cskErpGetToken());
+      safeSync.merge(remote, db);
+      db.role = cskIdentity.role;
+      db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
+      renderAll(); updateCloudIndicator();
+      return { status: 'success', data: remote };
+    }
+    window.CSKAuth = {
+      isReady: () => !!(cskIdentity && safeSync && window.CSKAppsScriptTransport?.hasSession()),
+      getIdentity: () => cskIdentity ? Object.assign({}, cskIdentity) : null,
+      getData: async () => { cskErpRequireSession(); const data = await safeSync.readCloud(window.CSK_GAS_API_URL, cskErpGetToken()); return { status: 'success', data }; },
+      sync: cskErpSync,
+      pull: cskErpPull,
+      deleteRecord: async (sheet, id) => cskErpRequest({ action: 'delete', sheet, id }),
+      recordFinanceTransaction: async transaction => cskErpRequest({ action: 'record_finance_transaction', transaction }),
+      reserveSalesOrderStock: async salesOrderId => cskErpRequest({ action: 'reserve_sales_order_stock', salesOrderId }),
+      releaseSalesOrderReservation: async (salesOrderId, reason) => cskErpRequest({ action: 'release_sales_order_reservation', salesOrderId, reason })
+    };
+    window.CSKHandleSessionExpired = function () { window.location.reload(); };
+    async function cskErpLogin(event) {
+      event.preventDefault();
+      const button = document.getElementById('csk-erp-auth-submit');
+      const status = document.getElementById('csk-erp-auth-status');
+      const pin = document.getElementById('csk-erp-auth-pin');
+      button.disabled = true; status.textContent = 'Memverifikasi akun…';
+      let accepted = false;
+      try {
+        const result = await window.CSKAppsScriptTransport.login(
+          document.getElementById('csk-erp-auth-email').value, pin.value
+        );
+        accepted = true;
+        cskIdentity = {
+          role: result.identity.role,
+          email: String(result.identity.email || '').trim().toLowerCase()
+        };
+        const prefix = 'csk_erp_' + encodeURIComponent(cskIdentity.role) + '_' + encodeURIComponent(cskIdentity.email) + '_';
+        cskStorage = cskScopedStorage(prefix);
+        db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
+        db.role = cskIdentity.role;
+        safeSync = window.CSKSafeSync.createEngine(cskStorage, window.CSKAppsScriptTransport.createTransport());
+        safeSync.init(db);
+        loadDB();
+        db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
+        db.role = cskIdentity.role;
+        safeSync.init(db);
+        safeSync.track(db);
+        document.getElementById('csk-erp-auth-gate').classList.add('hidden');
+        document.getElementById('csk-erp-auth-gate').classList.remove('flex');
+        renderAll(); initStarPicker('client-star-picker'); updateCloudIndicator();
+        await cskErpPull();
+        if (safeSync.countPending()) cskErpSync(true);
+        const logout = document.getElementById('csk-erp-logout');
+        if (logout) logout.hidden = false;
+      } catch (error) {
+        if (accepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
+        cskIdentity = null; cskStorage = null; safeSync = null;
+        status.textContent = error.message || 'Login gagal.';
+        pin.value = '';
+      } finally { button.disabled = false; }
+    }
+    async function cskErpLogout() {
+      try { if (safeSync && safeSync.countPending()) await cskErpSync(false); } catch (_) {}
+      try { await window.CSKAppsScriptTransport.logout(); } catch (_) {}
+      cskIdentity = null; cskStorage = null; safeSync = null;
+      window.location.reload();
+    }
     window.addEventListener('DOMContentLoaded', () => {
-      loadDB();
-      renderAll();
-      initStarPicker('client-star-picker');
-      // Saat aplikasi dibuka: tarik & gabungkan data dari cloud (AMAN, tidak menimpa)
-      pullAndMerge();
+      document.getElementById('csk-erp-auth-form').addEventListener('submit', cskErpLogin);
+      const gate = document.getElementById('csk-erp-auth-gate');
+      gate.classList.remove('hidden'); gate.classList.add('flex');
     });
+
     window.CSKMaterialMasterBridge = {
       getData: function () { return { materials: db.materials || [], costSheets: db.costSheets || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] }; },
       isOwner: function () { return isOwnerSession(); },
