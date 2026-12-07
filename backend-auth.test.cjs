@@ -58,7 +58,11 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
 const canonicalBackend = fs.readFileSync('google_apps_script.js', 'utf8').trimEnd();
 const claspBackend = fs.readFileSync('apps-script/Code.gs', 'utf8').trimEnd();
 assert.equal(canonicalBackend, claspBackend, 'backend: canonical source and Apps Script upload copy stay identical');
-assert.match(canonicalBackend, /function onOpen\(e\)[\s\S]*?createMenu\("CSK Security"\)[\s\S]*?addToUi\(\)/, 'backend: spreadsheet menu exposes PIN setup and rotation');
+const onOpenSource = canonicalBackend.match(/function onOpen\(e\)[\s\S]*?\n\}/);
+assert.ok(onOpenSource, 'backend: spreadsheet onOpen menu handler exists');
+assert.match(onOpenSource[0], /createMenu\("CSK Security"\)[\s\S]*?addItem\("Setup PIN Owner & Tim",\s*"setupCSKPinCredentialsFromPrompt"\)[\s\S]*?addItem\("Rotasi PIN Owner & Tim",\s*"rotateCSKPinCredentialsFromPrompt"\)/, 'backend: CSK Security contains only PIN setup and rotation');
+assert.doesNotMatch(onOpenSource[0].match(/createMenu\("CSK Security"\)[\s\S]*?\.addToUi\(\)/)[0], /Import Lead Website/, 'backend: website import is not placed in CSK Security');
+assert.match(onOpenSource[0], /createMenu\("CSK CRM"\)[\s\S]*?addItem\("Import Lead Website",\s*"importWebsiteLeadsToCRM"\)/, 'backend: separate CSK CRM menu exposes website import');
 
 assert.match(canonicalBackend, /function importWebsiteLeadsToCRM\(\)/, 'website import: Owner import function exists');
 assert.match(canonicalBackend, /CSK_WEBSITE_INTAKE_SPREADSHEET_ID/, 'website import: source spreadsheet ID is saved once');

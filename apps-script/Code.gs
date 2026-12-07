@@ -1633,10 +1633,16 @@ function importWebsiteLeadsToCRM() {
 
 /** Menu untuk menjalankan dialog PIN dari konteks Google Sheets. */
 function onOpen(e) {
-  SpreadsheetApp.getUi()
-    .createMenu("CSK Security")
+  var ui = SpreadsheetApp.getUi();
+
+  // Menu keamanan khusus untuk pengelolaan PIN.
+  ui.createMenu("CSK Security")
     .addItem("Setup PIN Owner & Tim", "setupCSKPinCredentialsFromPrompt")
     .addItem("Rotasi PIN Owner & Tim", "rotateCSKPinCredentialsFromPrompt")
+    .addToUi();
+
+  // Menu CRM terpisah untuk impor lead dari website.
+  ui.createMenu("CSK CRM")
     .addItem("Import Lead Website", "importWebsiteLeadsToCRM")
     .addToUi();
 }
