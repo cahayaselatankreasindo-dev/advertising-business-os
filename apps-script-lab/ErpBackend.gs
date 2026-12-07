@@ -1475,7 +1475,7 @@ function erpReleaseSalesOrderReservation_(ss, salesOrderId, reason, identity) {
 // and the full dated ledger before any new row is merged.
 var ERP_INVENTORY_TRANSACTION_ID_PATTERN_ = /^(?:QA-LAB-|TEST-)ITX-[A-Za-z0-9_-]{8,100}$/;
 
-function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, incomingPurchaseOrders, incomingSalesOrders) {
+function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, incomingPurchaseOrders, incomingSalesOrders, incomingMaterials) {
   if (!Array.isArray(incomingTransactions)) throw new Error("INVALID_INVENTORY_TRANSACTIONS");
   erpEnsureSheet_(ss, "Inventory_Transactions", ERP_FIELD_MAP.Inventory_Transactions.headers);
   erpEnsureAllHeaders_(ss, "Inventory_Transactions");
@@ -1483,6 +1483,14 @@ function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, 
   erpEnsureAllHeaders_(ss, "Inventory_Reservations");
   var existing = erpReadSheetData_(ss, "Inventory_Transactions");
   var materials = erpReadSheetData_(ss, "Materials");
+  // Include materials being created/updated in this same sync batch. Inventory opening
+  // balances and PO receipts for a newly added SKU must validate before any Sheet write.
+  (incomingMaterials || []).forEach(function(incomingMaterial) {
+    if (!incomingMaterial || !incomingMaterial.id) return;
+    var materialIndex = materials.findIndex(function(row) { return String(row.id) === String(incomingMaterial.id); });
+    if (materialIndex >= 0) materials[materialIndex] = incomingMaterial;
+    else materials.push(incomingMaterial);
+  });
   var projects = erpReadSheetData_(ss, "Projects");
   var purchaseOrders = erpReadSheetData_(ss, "Purchase_Orders");
   var salesOrders = erpReadSheetData_(ss, "Sales_Orders");
@@ -1752,6 +1760,8 @@ function erpDoPost_(e) {
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
+          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
+          if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders);
           if (payload.quotations) {
             erpValidateCommercialDocumentsBeforeMerge_(ss, "Commercial_Quotations", payload.quotations);
@@ -1776,8 +1786,6 @@ function erpDoPost_(e) {
           if (payload.materials) {
             mergeSummary.Materials = erpMergeSheet_(ss, "Materials", payload.materials);
           }
-          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
-          if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || []);
           if (payload.purchaseOrders) mergeSummary.Purchase_Orders = erpMergeSheet_(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
           if (payload.salesOrders) {
             mergeSummary.Sales_Orders = erpMergeSheet_(ss, "Sales_Orders", payload.salesOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); y.historyJson = JSON.stringify(x.history || []); y.sourceCostSheetSnapshotJson = JSON.stringify(x.sourceCostSheetSnapshot || null); return y; }));
