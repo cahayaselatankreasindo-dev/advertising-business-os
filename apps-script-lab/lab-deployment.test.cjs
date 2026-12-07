@@ -152,6 +152,12 @@ const doGetSandbox = {
       doGetCalls.push({ kind: 'html', name });
       return makeHtmlOutput('html', name);
     },
+    createHtmlOutput(content) {
+      doGetCalls.push({ kind: 'error-html', content });
+      const output = makeHtmlOutput('error-html', content);
+      output.content = content;
+      return output;
+    },
     createTemplateFromFile(name) {
       doGetCalls.push({ kind: 'template', name });
       return {
@@ -165,7 +171,11 @@ const doGetSandbox = {
   },
   ScriptApp: { getService: () => ({ getUrl: () => deployedLabUrl }) },
   cskLabRequireDummySheet_: () => { guardCalls.dummy += 1; return { id: 'LAB-TEST' }; },
-  cskLabGuardRead_: () => { guardCalls.read += 1; return { ok: true }; }
+  cskLabGuardRead_: () => {
+    guardCalls.read += 1;
+    doGetSandbox.cskLabRequireDummySheet_();
+    return { ok: true };
+  }
 };
 vm.runInNewContext(code, doGetSandbox, { filename: 'apps-script-lab/Code.gs' });
 const pinSetupOutput = doGetSandbox.doGet({ parameter: { view: 'pin-setup' } });
@@ -185,9 +195,25 @@ const evaluatedIndex = doGetCalls.find(call => call.kind === 'evaluate' && call.
 assert.ok(evaluatedIndex, 'app route must evaluate the Index template');
 assert.equal(evaluatedIndex.apiUrl, deployedLabUrl,
   'Index template must receive the deployed Web App URL before evaluation');
-assert.equal(guardCalls.dummy, 1, 'only the app route must validate the dummy spreadsheet');
-assert.equal(guardCalls.read, 1, 'app route must retain the full LAB API-token guard');
+assert.equal(guardCalls.dummy, 0, 'the app login shell must not scan the spreadsheet before login');
+assert.equal(guardCalls.read, 0, 'the app login shell must not require API-token checks before login');
+
+const savedGetService = doGetSandbox.ScriptApp.getService;
+doGetSandbox.ScriptApp.getService = () => ({ getUrl: () => '' });
+const appErrorOutput = doGetSandbox.doGet({ parameter: { view: 'app' } });
+assert.equal(appErrorOutput.kind, 'error-html', 'app startup failures must render a readable HTML diagnostic');
+assert.equal(appErrorOutput.title, 'CSK Business OS — LAB startup error');
+assert.match(appErrorOutput.content, /URL Web App belum tersedia/);
+const escapedStartupError = doGetSandbox.cskLabStartupErrorOutput_(new Error('<script>alert(1)</script>'));
+assert.match(escapedStartupError.content, /&lt;script&gt;/, 'startup diagnostics must HTML-escape server messages');
+assert.doesNotMatch(escapedStartupError.content, /<script>alert/);
+doGetSandbox.ScriptApp.getService = savedGetService;
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
+const appRoute = getEntry.slice(
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")'),
+  getEntry.indexOf('// Non-UI GET routes remain behind the full LAB guard')
+);
+assert.doesNotMatch(appRoute, /cskLabRequireDummySheet_|cskLabGuardRead_/, 'app GET must only serve the inert login shell');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);
