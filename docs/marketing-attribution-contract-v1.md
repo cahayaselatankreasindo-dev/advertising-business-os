@@ -171,7 +171,7 @@ Rules:
 - \`Leads.source\` remains as a legacy display field during transition. Do not overwrite it with a guessed UTM value or treat its current free-text/dropdown value as a canonical campaign join.
 - Attribution versions are append-only. A correction must identify who confirmed it, why, and which version it supersedes. Issued invoices retain their attribution snapshot as described below.
 
-### 4.4 Commercial Lead-link confirmation
+### 4.5 Commercial Lead-link confirmation
 
 The existing \`leadId\` fields remain the join keys. The following confirmation metadata is proposed for \`Commercial_Quotations\` and \`Invoices\`:
 
@@ -189,7 +189,7 @@ Requirements:
 - Historical links produced by the name-matching helper remain \`unverified_suggestion\` until an Owner confirms them.
 - After the invoice has payments, existing backend protections already make \`leadId\`, \`sourceQuotationId\`, and other key commercial fields immutable. The attribution snapshot must receive the same protection.
 
-### 4.5 Invoice Payments and Finance
+### 4.6 Invoice Payments and Finance
 
 No new payment table is proposed. Preserve the current \`Invoice_Payments\` ledger and its rules:
 
@@ -206,6 +206,8 @@ For attribution, use \`Invoice_Payments.amount\` once. Use Finance only to verif
 ### 5.1 Primary touch model
 
 **Proposed model: first eligible non-direct touch.**
+
+The current Lead form records a date-only `date` value using an ISO UTC date slice. A reliable 90-day window therefore requires an additive `Leads.createdAt` ISO timestamp, captured at Lead creation and normalized to Asia/Jakarta for reporting. Preserve the existing `date` field for backward compatibility; do not derive a precise timestamp from the existing date-only field or from the numeric portion of the Lead ID.
 
 - Select the earliest eligible non-direct touch recorded within the proposed 90-day window before Lead creation.
 - A later direct visit does not overwrite the first non-direct source.
@@ -250,7 +252,7 @@ The 90-day lookback is a **proposed configurable default**, not a verified CSK s
 | Direct invoice with no Lead | Cash remains valid Finance data but is unattributed to a marketing campaign. |
 | One Lead with multiple quotations/invoices | Each payment is counted once; every invoice must carry the same confirmed Lead attribution snapshot or be excluded as ambiguous. |
 | Payment retry | Same payment ID and same values count once; conflicting retry is rejected by the existing payment handler. |
-| Refund, reversal, credit note | No current refund ledger was verified. Until a reversal contract exists, label the metric **gross cash ROAS before refunds/reversals** and do not describe it as net revenue or profit. |
+| Refund, reversal, credit note | No current refund ledger was verified. Until a reversal contract exists, label the metric **recorded gross-cash ROAS before refunds/reversals** and do not describe it as net revenue or profit. |
 
 ## 6. Metric definitions and double-counting rules
 
@@ -258,7 +260,7 @@ The 90-day lookback is a **proposed configurable default**, not a verified CSK s
 
 Use the campaign platform's own \`leadsGenerated\` metric only as a platform-reported delivery metric. It is not a CRM Lead count, qualified Lead count, or attributed sale. Do not add it to the CRM Leads table.
 
-### 6.2 Attributed cash receipts
+### 6.2 Owner-recorded attributed cash receipts
 
 For a campaign and acquisition cohort:
 
@@ -278,11 +280,11 @@ Use only eligible, non-duplicated \`Marketing_Spend.spent\` facts linked to the 
 
 Legacy campaign rows with undefined period grain, no campaign ID, or no source provenance may remain visible as historical spend but are excluded from a validated cohort ROAS calculation until explicitly reconciled.
 
-### 6.4 Proposed gross cash ROAS
+### 6.4 Proposed recorded gross-cash ROAS
 
-\`Gross cash ROAS = Attributed gross cash receipts / eligible campaign media spend\`
+\`Recorded gross-cash ROAS = Attributed recorded gross cash receipts / eligible campaign media spend\`
 
-This is **gross cash ROAS**, not profit, margin, contribution, or net revenue. It includes the gross amount recorded in payment entries; tax/refund treatment must be separately resolved before any net metric is considered.
+This is **recorded gross-cash ROAS**, not independently bank-verified revenue, profit, margin, contribution, or net revenue. It includes the gross amount recorded in Owner-confirmed payment entries; tax/refund treatment must be separately resolved before any net metric is considered.
 
 Do not display ROAS when:
 - eligible campaign spend is zero, missing, duplicated, or has unknown period grain;
@@ -296,7 +298,7 @@ Show coverage and exception counts beside any future metric. If the required rec
 ### 6.5 Finance expense overlap
 
 - \`Marketing_Spend\` is the media-performance spend source for the ROAS denominator.
-- Finance expense rows remain actual cash-outflow records.
+- Finance expense rows remain Owner-recorded cash-outflow records.
 - Do not add Finance advertising-category expenses to \`Marketing_Spend.spent\` for ROAS or profit calculations.
 - An expense may represent settlement of media spend, an agency fee, a production cost, or another service. The current Finance fields do not prove which. A future reconciliation link may map a Finance expense ID to a spend fact, but it must mark the relationship and never create a second spend amount.
 - Agency/management fees, production costs, and overhead are not part of the v1 media-ROAS denominator. They belong in separate cost/contribution analysis after verified allocation.
@@ -414,7 +416,7 @@ A future **Gross Cash ROAS** display may be enabled only when every condition be
 - Invoice/quotation lead links are explicitly confirmed; name-match suggestions and unknown links are excluded.
 - Payment IDs and linked Finance IDs reconcile one-to-one, with no orphan or duplicate conflicts.
 - The attribution and cash windows are approved, fixed for the report, and fully elapsed for the cohort.
-- Refund/reversal limitations are disclosed; until a reversal ledger exists the label says gross cash before refunds.
+- Refund/reversal limitations are disclosed; until a reversal ledger exists the label says recorded gross cash before refunds and notes that the source is the Owner-confirmed payment ledger.
 - The report surfaces coverage, unmatched, and excluded counts; incomplete data blocks aggregate ROAS instead of silently dropping records.
 - Owner has reviewed the privacy controls, data migration report, and test evidence.
 - The implementation has passed the complete regression suite in the approved non-production environment.
@@ -427,7 +429,7 @@ Even after this gate, ROAS is not profit, margin, or contribution. Profitability
 2. Confirm the proposed 180-day Lead-to-cash window or provide CSK's measured sales-cycle evidence.
 3. Confirm whether website form/WhatsApp acquisition capture should be integrated from the separate public website repository, the Business OS form, or both. These are separate codebases and must be reviewed independently.
 4. Confirm which campaign platforms/accounts will be registered first; no current Meta Ads API connection is assumed.
-5. Confirm treatment of agency fees, VAT/tax-inclusive payment amounts, refunds, and credit notes before any metric beyond gross cash ROAS.
+5. Confirm treatment of agency fees, VAT/tax-inclusive payment amounts, refunds, and credit notes before any metric beyond recorded gross-cash ROAS.
 6. Approve privacy wording, capture consent behavior, retention period, and who may see attribution details.
 
 ## 12. Source references
