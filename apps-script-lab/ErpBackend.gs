@@ -1727,35 +1727,31 @@ function erpDoPost_(e) {
 
     switch (action) {
       case "sync_all": {
-        // Schema migration is an explicit setup operation. Sync must be read/write-only
-        // against an already prepared contract and must fail before any record is changed.
-        erpAssertSyncSchemaReady_(ss, identity, payload);
-        var expectedCheck = erpValidateExpectedRecords_(ss, payload);
-        if (!expectedCheck.ok) return erpJsonResponse_({
-          status: 'error', code: expectedCheck.code, protocolVersion: 2,
-          message: expectedCheck.message, conflicts: expectedCheck.conflicts || []
-        });
-        if (identity.role === "team") erpCskAssertTeamLeadTransitions_(ss, payload.leads || []);
-        var mergeSummary = {};
-        if (payload.leads)          mergeSummary.Leads           = erpMergeSheet_(ss, "Leads", payload.leads);
-        if (payload.clients)        mergeSummary.Clients         = erpMergeSheet_(ss, "Clients", payload.clients);
-        if (payload.projects)       mergeSummary.Projects        = erpMergeSheet_(ss, "Projects", payload.projects);
-        if (payload.finance)        mergeSummary.Finance         = erpMergeFinanceSafely_(ss, payload.finance);
-        if (payload.memory)         mergeSummary.Memory          = erpMergeSheet_(ss, "Memory", payload.memory);
-        if (payload.marketingSpend) mergeSummary.Marketing_Spend = erpMergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
-        var inventoryLock = null;
+        // Serialize snapshot validation and every Safe Sync merge against deletes,
+        // stock reservation/payment endpoints, and other concurrent ERP writes.
+        var syncLock = LockService.getScriptLock();
+        var syncLockAcquired = false;
         try {
-          // Serialize all mutations that can create or remove references checked by
-          // the delete guard, not only stock movements.
-          var hasInventoryWrites = !!(
-            payload.materials || payload.purchaseOrders || payload.salesOrders ||
-            payload.inventoryTransactions || payload.costSheets || payload.services ||
-            payload.quotationSnapshots || payload.quotations || payload.invoices
-          );
-          if (hasInventoryWrites) {
-            inventoryLock = LockService.getScriptLock();
-            inventoryLock.waitLock(30000);
-          }
+          syncLock.waitLock(30000);
+          syncLockAcquired = true;
+          // Schema migration is an explicit setup operation. Sync must be read/write-only
+          // against an already prepared contract and must fail before any record is changed.
+          erpAssertSyncSchemaReady_(ss, identity, payload);
+          var expectedCheck = erpValidateExpectedRecords_(ss, payload);
+          if (!expectedCheck.ok) return erpJsonResponse_({
+            status: 'error', code: expectedCheck.code, protocolVersion: 2,
+            message: expectedCheck.message, conflicts: expectedCheck.conflicts || []
+          });
+          if (identity.role === "team") erpCskAssertTeamLeadTransitions_(ss, payload.leads || []);
+          var mergeSummary = {};
+          if (payload.leads)          mergeSummary.Leads           = erpMergeSheet_(ss, "Leads", payload.leads);
+          if (payload.clients)        mergeSummary.Clients         = erpMergeSheet_(ss, "Clients", payload.clients);
+          if (payload.projects)       mergeSummary.Projects        = erpMergeSheet_(ss, "Projects", payload.projects);
+          if (payload.finance)        mergeSummary.Finance         = erpMergeFinanceSafely_(ss, payload.finance);
+          if (payload.memory)         mergeSummary.Memory          = erpMergeSheet_(ss, "Memory", payload.memory);
+          if (payload.marketingSpend) mergeSummary.Marketing_Spend = erpMergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
+          if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
+          if (payload.services) mergeSummary.Services = erpMergeSheet_(ss, "Services", payload.services);
           if (payload.materials) {
             erpValidateMaterialsBeforeMerge_(ss, payload.materials);
             mergeSummary.Materials = erpMergeSheet_(ss, "Materials", payload.materials);
@@ -1776,16 +1772,14 @@ function erpDoPost_(e) {
               ? erpReleaseTerminalSalesOrderReservations_(ss, payload.salesOrders, identity, true)
               : 0;
           }
-          if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
-          if (payload.services) mergeSummary.Services = erpMergeSheet_(ss, "Services", payload.services);
           if (payload.quotationSnapshots) mergeSummary.Quotations = erpMergeSheet_(ss, "Quotations", payload.quotationSnapshots.map(function(x){ var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y; }));
           if (payload.quotations) mergeSummary.Commercial_Quotations = erpMergeCommercialQuotationsSafely_(ss, payload.quotations);
           if (payload.invoices) mergeSummary.Invoices = erpMergeInvoicesSafely_(ss, payload.invoices);
+
+          return erpJsonResponse_({ status: "success", message: "Data di-merge; data lama yang tidak dikirim tetap dipertahankan.", summary: mergeSummary });
         } finally {
-          if (inventoryLock) inventoryLock.releaseLock();
+          if (syncLockAcquired) syncLock.releaseLock();
         }
-        
-        return erpJsonResponse_({ status: "success", message: "Data di-merge; data lama yang tidak dikirim tetap dipertahankan.", summary: mergeSummary });
       }
 
       case "reserve_sales_order_stock": {
@@ -1812,20 +1806,13 @@ function erpDoPost_(e) {
         var sheetName = String(payload.sheet || "Leads");
         var delId = payload.id;
         if (!delId) throw new Error("ID_REQUIRED");
-        var deletionLock = null;
+        var deletionLock = LockService.getScriptLock();
+        var deletionLockAcquired = false;
         try {
-          var referenceSensitiveSheets = [
-            "Finance", "Invoices", "Materials", "Purchase_Orders",
-            "Sales_Orders", "Services", "Quotations", "Commercial_Quotations"
-          ];
-          if (referenceSensitiveSheets.indexOf(sheetName) >= 0) {
-            var requestedLock = LockService.getScriptLock();
-            requestedLock.waitLock(30000);
-            deletionLock = requestedLock;
-          }
-          // Read the expected version only after taking the same lock used by
-          // sync writes to linked ERP entities. The reference check and delete
-          // therefore operate on one serialized view of the ledgers.
+          deletionLock.waitLock(30000);
+          deletionLockAcquired = true;
+          // Read the expected version after acquiring the same global write lock as
+          // sync_all. Reference checks and row deletion now share one serialized view.
           var deleteCheck = erpValidateExpectedDelete_(ss, sheetName, delId, payload.expectedFingerprint);
           if (deleteCheck.alreadyAbsent) return erpJsonResponse_({ status: 'success', message: 'Data sudah tidak ada.' });
           var delSheet = ss.getSheetByName(sheetName);
@@ -1836,7 +1823,7 @@ function erpDoPost_(e) {
           delSheet.deleteRow(rowNum);
           return erpJsonResponse_({ status: "success", message: "Data dihapus.", sheet: sheetName, id: delId });
         } finally {
-          if (deletionLock) deletionLock.releaseLock();
+          if (deletionLockAcquired) deletionLock.releaseLock();
         }
       }
 
