@@ -438,6 +438,37 @@ assert.ok(
   'all finance, materials, PO, inventory, sales order and commercial validators must pass before writes begin'
 );
 
+
+/*
+ * A newly-created material and its opening stock may legitimately appear in one
+ * Safe Sync batch; validation must use the in-memory incoming material snapshot.
+ */
+context.erpEnsureSheet_ = () => {};
+context.erpEnsureAllHeaders_ = () => {};
+context.erpReadSheetData_ = () => [];
+const sameBatchMaterial = {
+  id: 'QA-LAB-MAT-OPENING-001', sku: 'OPENING-001',
+  name: 'Synthetic opening stock material', unit: 'sheet', status: 'active'
+};
+const sameBatchOpening = {
+  id: 'QA-LAB-ITX-OPENING-0001', transactionNo: 'STK-CSK-2026-00001',
+  materialId: sameBatchMaterial.id, materialName: sameBatchMaterial.name,
+  movement: 'opening', qty: 10, unit: 'sheet', date: '2026-12-08',
+  createdAt: '2026-12-08T00:00:00.000Z'
+};
+assert.equal(
+  context.erpValidateInventoryTransactionsBeforeMerge_(
+    {}, [sameBatchOpening], [], [], [sameBatchMaterial]
+  ),
+  true,
+  'an opening stock movement must validate against a new material in the same batch'
+);
+assert.throws(
+  () => context.erpValidateInventoryTransactionsBeforeMerge_({}, [sameBatchOpening], [], [], []),
+  /INVENTORY_MATERIAL_NOT_FOUND/,
+  'an opening stock movement must not accept an unknown material'
+);
+
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
   pin: '8251', sessionId: 'session-test'
