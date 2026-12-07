@@ -18,12 +18,30 @@
   const ACTIVE_PROJECT_STATUSES = new Set(['plan', 'ongoing', 'review']);
 
   function dateKey(value) {
+    if (value instanceof Date && !isNaN(value.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(value);
+      const fields = Object.create(null);
+      parts.forEach(function (part) { fields[part.type] = part.value; });
+      return fields.year + '-' + fields.month + '-' + fields.day;
+    }
     const text = String(value || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-    const parts = text.split('-').map(Number);
+    const match = text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ]) /);
+    const dateText = match ? match[1] : (/^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null);
+    if (!dateText) return null;
+    const parts = dateText.split('-').map(Number);
     const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
     if (date.getUTCFullYear() !== parts[0] || date.getUTCMonth() !== parts[1] - 1 || date.getUTCDate() !== parts[2]) return null;
-    return text;
+    if (text === dateText) return dateText;
+    const parsed = new Date(text);
+    if (isNaN(parsed.getTime())) return null;
+    const localParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(parsed);
+    const fields = Object.create(null);
+    localParts.forEach(function (part) { fields[part.type] = part.value; });
+    return fields.year + '-' + fields.month + '-' + fields.day;
   }
 
   function localDateKey(date) {
