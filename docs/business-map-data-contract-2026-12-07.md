@@ -10,7 +10,7 @@ Define which existing Business OS records can safely support the first Business 
 
 | Source | Confirmed fields | Safe first-use |
 |---|---|---|
-| Leads | id, date, name, phone, source, value, status, notes | Lead count by date/source; status counts; estimated active pipeline only after status mapping is verified |
+| Leads | id, date, name, phone, source, value, status, notes, pic, score, nextFollowUp, lastContactAt, followUpNote | Lead count by date/source; status counts; estimated active pipeline; read-only follow-up queue from nextFollowUp. Fields are confirmed in repository FIELD_MAP; live deployed schema/runtime population is not independently verified |
 | Projects | id, title, client, value, status, deadline, notes; app also uses SOP checklist and PIC | Active project count and overdue deadline only after active/done status mapping is verified |
 | Finance | id, date, type, category, amount, description | Actual cash-in and cash-out by transaction date/type |
 | Marketing Spend | id, date, platform, campaign, budget, spent, leadsGenerated, notes | Recorded spend, recorded lead count, and blended CPL within matching date windows |
@@ -39,8 +39,14 @@ Define which existing Business OS records can safely support the first Business 
 - Campaign ROAS: there is no confirmed campaign-to-invoice-payment attribution contract.
 - Net profit or profit margin: current aggregate Finance expenses and Marketing Spend may overlap, and project-level cost completeness is not established.
 - Win rate: must use resolved outcomes only (won / (won + lost)); first confirm all terminal status values and cohort rules.
-- Lead response/follow-up SLA: follow-up date and last-contact fields are not part of the confirmed backend Leads field mapping.
+- Lead response/follow-up SLA: repository FIELD_MAP contains nextFollowUp, lastContactAt, and followUpNote, so a scheduled follow-up queue can be displayed. Do not claim response-time SLA or compliance until timestamp semantics, historical completeness, and deployed runtime population are verified.
 - Marketing-to-CRM conversion: no verified deterministic link from campaign lead to CRM lead is established.
+
+## Follow-up queue contract
+- Source fields: Leads.nextFollowUp, status, name, pic, lastContactAt, followUpNote. The repository field mapping is confirmed in apps-script/Code.gs FIELD_MAP; the frontend also writes nextFollowUp and followUpNote in the lead form.
+- Include only explicitly mapped active statuses: new, contacted, nego. Exclude won, lost, and unknown statuses.
+- Classify scheduled dates against the current Asia/Jakarta date as overdue, due today, or upcoming. Missing/invalid dates count as unscheduled; do not infer a due date. The default current date is derived with the Asia/Jakarta timezone, including UTC-to-Jakarta date rollover.
+- This is a read-only operational queue, not a response-time SLA, follow-up completion rate, or proof of contact. Runtime population and deployed backend parity remain unverified.
 
 ## Double-counting control
 Marketing Spend is stored separately from Finance. Before combining them as expenses, reconcile whether Finance expense entries categorized as advertising include the same campaign payments. Until this is proven, do not sum both sources into a single profit, ad-cost ratio, or ROAS KPI.
@@ -59,4 +65,4 @@ Diagnostics must not fabricate thresholds. Start with transparent exception list
 1. Add tests for date filtering, status mapping, cash-vs-contract distinction, zero-denominator CPL, and duplicate ad-cost exclusion.
 2. Build a read-only Business Map view from the verified sources.
 3. Add diagnostics with evidence and links to existing modules.
-4. Add marketing attribution and project profitability only after their source contracts are implemented and reconciled.
+4. Add a read-only CRM follow-up queue from existing nextFollowUp fields; do not claim SLA without verified event timestamps.\n5. Add marketing attribution and project profitability only after their source contracts are implemented and reconciled.

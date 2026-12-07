@@ -1561,10 +1561,6 @@
     function mobileGo(page) { toggleMobileMore(false); nav(page); }
 
     function nav(page) {
-      if (page === 'business-map' && !isOwnerSession()) {
-        if (typeof showToast === 'function') showToast('Business Map hanya tersedia untuk Owner.', true);
-        return false;
-      }
       const target = document.getElementById('page-' + page);
       if (!target) {
         console.error('CSK navigation target not found:', page);
@@ -1707,15 +1703,7 @@
       renderMarketing();
       renderMemory();
       renderAnalysis();
-      if (typeof window.renderBusinessMap === 'function') {
-        if (isOwnerSession()) {
-          window.renderBusinessMap(db);
-        } else {
-          window.__CSKBusinessMapData = {};
-          const businessMapContent = document.getElementById('bm-content');
-          if (businessMapContent) businessMapContent.textContent = 'Business Map hanya tersedia untuk Owner.';
-        }
-      }
+      if (typeof window.renderBusinessMap === 'function') window.renderBusinessMap(db);
       (window.renderDocuments || renderDocuments)();
       applyRoleUI();
       renderMarketingCharts(db.marketingSpend, db.finance);

@@ -48,8 +48,12 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   }
 
+  function currentDateKey(nowValue) {
+    return dateKey(nowValue instanceof Date ? nowValue : new Date()) || localDateKey(new Date());
+  }
+
   function defaultPeriod(todayValue) {
-    const today = dateKey(todayValue) || localDateKey(new Date());
+    const today = dateKey(todayValue) || currentDateKey();
     const parts = today.split('-').map(Number);
     const start = new Date(parts[0], parts[1] - 1, parts[2]);
     start.setDate(start.getDate() - 29);
@@ -118,6 +122,31 @@
     }).sort(function (a, b) { return b.spent - a.spent; });
   }
 
+  function buildFollowUpQueue(records, todayValue) {
+    const today = dateKey(todayValue) || currentDateKey();
+    const queue = { overdue: [], dueToday: [], upcoming: [], unscheduledCount: 0, activeLeadCount: 0 };
+    (Array.isArray(records) ? records : []).forEach(function (lead) {
+      if (!lead || !ACTIVE_LEAD_STATUSES.has(mapLeadStatus(lead.status))) return;
+      queue.activeLeadCount += 1;
+      const dueDate = dateKey(lead.nextFollowUp);
+      if (!dueDate) { queue.unscheduledCount += 1; return; }
+      const item = { lead: lead, dueDate: dueDate };
+      if (dueDate < today) queue.overdue.push(item);
+      else if (dueDate === today) queue.dueToday.push(item);
+      else queue.upcoming.push(item);
+    });
+    function sortItems(a, b) {
+      return a.dueDate.localeCompare(b.dueDate) ||
+        String(a.lead.name || '').localeCompare(String(b.lead.name || ''), 'id') ||
+        String(a.lead.id || '').localeCompare(String(b.lead.id || ''));
+    }
+    queue.overdue.sort(sortItems);
+    queue.dueToday.sort(sortItems);
+    queue.upcoming.sort(sortItems);
+    queue.scheduledCount = queue.overdue.length + queue.dueToday.length + queue.upcoming.length;
+    return queue;
+  }
+
   function calculateMetrics(data, options) {
     const source = data || {};
     const opts = options || {};
@@ -128,7 +157,7 @@
     if (!period.startDate || !period.endDate || period.startDate > period.endDate) {
       throw new Error('Rentang tanggal Business Map tidak valid.');
     }
-    const today = dateKey(opts.today) || localDateKey(new Date());
+    const today = dateKey(opts.today) || currentDateKey();
     const leads = filterByDateRange(source.leads, 'date', period.startDate, period.endDate);
     const finance = filterByDateRange(source.finance, 'date', period.startDate, period.endDate);
     const marketing = filterByDateRange(source.marketingSpend, 'date', period.startDate, period.endDate);
@@ -179,9 +208,20 @@
       netCashMovement: comparisonCashReceived - comparisonCashExpenses,
       marketingSpend: comparisonMarketingSpend
     };
+    const followUps = buildFollowUpQueue(source.leads, today);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
+    if (followUps.overdue.length) diagnostics.push({
+      key: 'overdue-lead-follow-ups', priority: 'high', title: 'Follow-up lead terlambat',
+      detail: followUps.overdue.length + ' lead aktif memiliki tanggal follow-up sebelum ' + today + '.',
+      action: 'Tinjau daftar follow-up dan catat hasil kontak di CRM.', route: 'leads', count: followUps.overdue.length
+    });
+    if (followUps.unscheduledCount) diagnostics.push({
+      key: 'lead-follow-up-unscheduled', priority: 'medium', title: 'Lead aktif tanpa jadwal follow-up',
+      detail: followUps.unscheduledCount + ' lead aktif belum memiliki tanggal follow-up yang valid.',
+      action: 'Tentukan jadwal tindak lanjut di CRM bila memang diperlukan.', route: 'leads', count: followUps.unscheduledCount
+    });
     if (overdueProjects.length) diagnostics.push({
       key: 'overdue-projects', priority: 'high', title: 'Proyek melewati deadline',
       detail: overdueProjects.length + ' proyek aktif memiliki deadline sebelum ' + today + '.',
@@ -212,6 +252,7 @@
       period: period,
       comparison: comparison,
       today: today,
+      followUps: followUps,
       leadCount: leads.length,
       leadCounts: leadCounts,
       activeLeadCount: activeLeads.length,
@@ -295,6 +336,32 @@
       return '<article class="rounded-xl border p-4 ' + tone + '"><div class="flex items-start justify-between gap-3"><div class="font-semibold text-sm text-stone-900">' + escapeHtml(item.title) + '</div><span class="text-[10px] uppercase font-bold text-stone-500">' + escapeHtml(item.priority) + '</span></div><p class="mt-2 text-xs leading-relaxed text-stone-600">' + escapeHtml(item.detail) + '</p><p class="mt-2 text-xs text-stone-700">' + escapeHtml(item.action) + '</p><button type="button" onclick="nav(\'' + escapeHtml(item.route) + '\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka modul terkait</button></article>';
     }).join('') : '<div class="bg-white rounded-xl border border-stone-200 p-4 text-xs text-stone-500">Tidak ada pengecualian yang terdeteksi dari data pada periode ini.</div>';
 
+    const followUps = metrics.followUps;
+    function followUpRows(items, label) {
+      if (!items.length) return '<p class="text-xs text-stone-400">Tidak ada lead ' + escapeHtml(label) + '.</p>';
+      return items.slice(0, 8).map(function (item) {
+        const lead = item.lead;
+        const details = [];
+        if (lead.pic) details.push('PIC: ' + escapeHtml(lead.pic));
+        if (lead.followUpNote) details.push(escapeHtml(lead.followUpNote));
+        if (lead.lastContactAt) details.push('Kontak terakhir: ' + escapeHtml(dateKey(lead.lastContactAt) || lead.lastContactAt));
+        return '<article class="py-2 border-b border-stone-100 last:border-0"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="text-xs font-semibold text-stone-800 break-words">' + escapeHtml(lead.name || 'Lead tanpa nama') + '</div><div class="mt-1 text-[11px] text-stone-500">' + (details.length ? details.join(' · ') : 'Belum ada catatan tambahan') + '</div></div><span class="text-[11px] font-semibold tabular-nums whitespace-nowrap">' + escapeHtml(item.dueDate) + '</span></div></article>';
+      }).join('') + (items.length > 8 ? '<p class="pt-2 text-[10px] text-stone-400">+' + (items.length - 8) + ' lead lainnya.</p>' : '');
+    }
+    const followUpSection =
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">CRM Follow-up Queue</h2><p class="mt-1 text-[11px] text-stone-500">Berdasarkan NextFollowUp · tidak dibatasi filter periode transaksi · status lead aktif saja</p></div><span class="text-[10px] text-stone-400">Sumber: Leads</span></div>' +
+      '<div class="grid grid-cols-2 xl:grid-cols-4 gap-2 mt-3">' +
+      '<div class="rounded-lg bg-red-50 p-3"><div class="text-[10px] uppercase text-red-700">Terlambat</div><div class="mt-1 text-lg font-bold text-red-800">' + followUps.overdue.length + '</div></div>' +
+      '<div class="rounded-lg bg-amber-50 p-3"><div class="text-[10px] uppercase text-amber-700">Hari ini</div><div class="mt-1 text-lg font-bold text-amber-800">' + followUps.dueToday.length + '</div></div>' +
+      '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Mendatang</div><div class="mt-1 text-lg font-bold">' + followUps.upcoming.length + '</div></div>' +
+      '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Belum dijadwalkan</div><div class="mt-1 text-lg font-bold">' + followUps.unscheduledCount + '</div></div></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-red-700 mb-1">Terlambat</h3>' + followUpRows(followUps.overdue, 'terlambat') + '</div>' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-amber-700 mb-1">Jatuh tempo hari ini</h3>' + followUpRows(followUps.dueToday, 'jatuh tempo hari ini') + '</div>' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-stone-500 mb-1">Mendatang</h3>' + followUpRows(followUps.upcoming, 'dengan jadwal mendatang') + '</div></div>' +
+      '<p class="mt-3 text-[10px] text-stone-400">Hanya status new, contacted, dan nego yang dihitung. Lead won/lost atau status tidak dikenal dikecualikan. Data kosong tidak dianggap sebagai jadwal.</p>' +
+      '<button type="button" onclick="nav(\'leads\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka CRM untuk tindak lanjut</button></section>';
+
     const content = root.document.getElementById('bm-content');
     if (!content) return metrics;
     function comparisonCard(label, current, previous, formatter) {
@@ -315,6 +382,7 @@
         metricCard('Nilai deal menang', formatRp(metrics.wonContractValue), 'Nilai kontrak/estimasi lead menang, bukan kas diterima.', 'Leads · status won') +
         metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status saat ini') +
       '</div>' +
+      followUpSection +
       '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode</h2><p class="mt-1 text-[11px] text-stone-500">Periode terpilih: ' + escapeHtml(metrics.period.startDate) + ' s.d. ' + escapeHtml(metrics.period.endDate) + ' · pembanding berdurasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + '</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
         comparisonCard('Lead masuk', metrics.leadCount, metrics.comparison.leadCount, function (value) { return String(value); }) +
         comparisonCard('Kas diterima', metrics.cashReceived, metrics.comparison.cashReceived, formatRp) +
@@ -345,11 +413,13 @@
     LEAD_STATUS: LEAD_STATUS,
     PROJECT_STATUS: PROJECT_STATUS,
     dateKey: dateKey,
+    currentDateKey: currentDateKey,
     defaultPeriod: defaultPeriod,
     filterByDateRange: filterByDateRange,
     mapLeadStatus: mapLeadStatus,
     mapProjectStatus: mapProjectStatus,
     groupCampaigns: groupCampaigns,
+    buildFollowUpQueue: buildFollowUpQueue,
     calculateMetrics: calculateMetrics,
     renderBusinessMap: renderBusinessMap
   };
