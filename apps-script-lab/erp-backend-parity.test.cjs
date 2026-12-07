@@ -73,6 +73,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
+const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
@@ -458,14 +459,14 @@ const sameBatchOpening = {
   createdAt: '2026-12-08T00:00:00.000Z'
 };
 assert.equal(
-  context.erpValidateInventoryTransactionsBeforeMerge_(
+  backendInventoryValidator(
     {}, [sameBatchOpening], [], [], [sameBatchMaterial]
   ),
   true,
   'an opening stock movement must validate against a new material in the same batch'
 );
 assert.throws(
-  () => context.erpValidateInventoryTransactionsBeforeMerge_({}, [sameBatchOpening], [], [], []),
+  () => backendInventoryValidator({}, [sameBatchOpening], [], [], []),
   /INVENTORY_MATERIAL_NOT_FOUND/,
   'an opening stock movement must not accept an unknown material'
 );
