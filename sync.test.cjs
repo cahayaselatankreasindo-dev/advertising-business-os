@@ -7,7 +7,9 @@ const guard = fs.readFileSync('security/guard.js', 'utf8');
 const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \{ 'Content-Type': '([^']+)' \}/g)];
 
-assert.equal(noCorsPosts.length, 2, 'delete and sync POST calls remain; cold email POST is disabled');
+assert.equal(noCorsPosts.length, 1, 'only the authenticated data transport retains a no-cors POST; public PIN login is routed to the private Apps Script UI');
+assert.ok(guard.includes("target.searchParams.set('view', 'app')"), 'public gate opens the private Apps Script application');
+assert.ok(!guard.includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'public GitHub Pages never sends PIN login credentials');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
