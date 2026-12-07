@@ -72,6 +72,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
+const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
@@ -363,7 +364,7 @@ function runPreflightFailure(area, row) {
     leads: [{ id: 'QA-LAB-LEAD-PREFLIGHT' }],
     [area]: [row]
   };
-  return JSON.parse(context.erpDoPost_({
+  return JSON.parse(backendErpDoPost({
     postData: { contents: JSON.stringify(payload) }
   }).getContent());
 }
@@ -427,7 +428,7 @@ const fullSyncPayload = {
   quotations: [{ id: 'QA-LAB-QUO-COMMIT' }],
   invoices: [{ id: 'QA-LAB-INV-COMMIT' }]
 };
-const fullSyncResult = JSON.parse(context.erpDoPost_({
+const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
 }).getContent());
 assert.equal(fullSyncResult.status, 'success');
