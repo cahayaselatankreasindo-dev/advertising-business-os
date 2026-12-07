@@ -43,6 +43,9 @@
     const date=toISODate(project&&project.deadline);if(!date)return "no-date";
     const current=toISODate(today)||todayISO();return date<current?"overdue":date===current?"today":"upcoming";
   }
+  function isActiveLead(lead) {
+    return !!lead && ACTIVE_LEAD_STATUSES.has(normalizeText(lead.status));
+  }
   function leadMatchesQuery(lead,query){
     const q=normalizeText(query);if(!q)return true;
     return [lead&&lead.name,lead&&lead.phone,lead&&lead.email,lead&&lead.source,lead&&lead.industry,lead&&lead.pic,lead&&lead.picTitle,lead&&lead.notes,lead&&lead.followUpNote]
@@ -54,7 +57,7 @@
       if(opts.status&&opts.status!=="all"&&normalizeText(lead.status)!==normalizeText(opts.status))return false;
       if(!leadMatchesQuery(lead,opts.query))return false;
       if(opts.followUp&&opts.followUp!=="all"){
-        if(!lead||!ACTIVE_LEAD_STATUSES.has(normalizeText(lead.status)))return false;
+        if(!isActiveLead(lead))return false;
         if(getLeadFollowUpState(lead,today)!==opts.followUp)return false;
       }
       return true;
@@ -79,14 +82,14 @@
     return {completed:completed,total:total,percent:Math.round(completed/total*100)};
   }
   function summarizeCRM(leads,projects,today){
-    const active=(Array.isArray(leads)?leads:[]).filter(lead=>lead&&ACTIVE_LEAD_STATUSES.has(normalizeText(lead.status)));
+    const active=(Array.isArray(leads)?leads:[]).filter(isActiveLead);
     const overdueLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="overdue").sort((a,b)=>toISODate(a.nextFollowUp).localeCompare(toISODate(b.nextFollowUp)));
     const dueTodayLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="today");
     const unscheduledLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="unscheduled");
     const overdueProjects=(Array.isArray(projects)?projects:[]).filter(project=>getProjectDeadlineState(project,today)==="overdue").sort((a,b)=>toISODate(a.deadline).localeCompare(toISODate(b.deadline)));
     return {activeLeads:active.length,overdueLeads:overdueLeads,dueTodayLeads:dueTodayLeads,unscheduledLeads:unscheduledLeads,overdueProjects:overdueProjects};
   }
-  return {LEAD_STATUSES,PROJECT_STATUSES,normalizeText,toISODate,todayISO,getLeadFollowUpState,getProjectDeadlineState,filterLeadRecords,filterClientRecords,filterProjectRecords,getProjectProgress,summarizeCRM};
+  return {LEAD_STATUSES,PROJECT_STATUSES,normalizeText,isActiveLead,toISODate,todayISO,getLeadFollowUpState,getProjectDeadlineState,filterLeadRecords,filterClientRecords,filterProjectRecords,getProjectProgress,summarizeCRM};
 });
 
 /* Browser integration for the existing CSK Business OS. */
@@ -148,7 +151,7 @@
   function decorateLeadCards(leads){
     const container=doc.getElementById("leads-container");if(!container)return;
     Array.from(container.querySelectorAll("article")).forEach((card,index)=>{
-      const lead=leads[index];if(!lead||card.querySelector(".csk-lead-followup"))return;
+      const lead=leads[index];if(!lead||!api.isActiveLead(lead)||card.querySelector(".csk-lead-followup"))return;
       const state=api.getLeadFollowUpState(lead),labels={overdue:"Terlambat",today:"Hari ini",scheduled:"Terjadwal",unscheduled:"Belum dijadwalkan"};
       const color=state==="overdue"?"bg-red-100 text-red-700":state==="today"?"bg-amber-100 text-amber-700":"bg-slate-100 text-slate-600";
       const panel=el("section","csk-lead-followup border border-slate-200 bg-slate-50 rounded-xl p-3 space-y-2"),heading=el("div","flex items-center justify-between gap-2");
