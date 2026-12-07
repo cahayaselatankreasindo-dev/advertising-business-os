@@ -3664,13 +3664,21 @@
         db.role = cskIdentity.role;
         safeSync.init(db);
         safeSync.track(db);
-        document.getElementById('csk-erp-auth-gate').classList.add('hidden');
-        document.getElementById('csk-erp-auth-gate').classList.remove('flex');
         renderAll(); initStarPicker('client-star-picker'); updateCloudIndicator();
-        await cskErpPull();
-        if (safeSync.countPending()) cskErpSync(true);
+        const gate = document.getElementById('csk-erp-auth-gate');
+        gate.classList.add('hidden');
+        gate.classList.remove('flex');
         const logout = document.getElementById('csk-erp-logout');
         if (logout) logout.hidden = false;
+        try {
+          await cskErpPull();
+          if (safeSync.countPending()) {
+            const verified = await cskErpSync(true);
+            if (!verified) showToast('Ada perubahan lokal yang belum terverifikasi. Data tetap tersimpan di perangkat.', true);
+          }
+        } catch (syncError) {
+          showToast('Login berhasil, tetapi sinkronisasi tertunda: ' + (syncError.message || 'periksa koneksi.'), true);
+        }
       } catch (error) {
         if (accepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
         cskIdentity = null; cskStorage = null; safeSync = null;
