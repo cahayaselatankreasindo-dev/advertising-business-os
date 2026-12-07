@@ -211,8 +211,6 @@ For attribution, use `Invoice_Payments.amount` once. Use Finance only to verify 
 
 **Proposed model: first eligible non-direct touch.**
 
-The current Lead form records a date-only `date` value using an ISO UTC date slice. A reliable 90-day window therefore requires an additive `Leads.createdAt` ISO timestamp, captured at Lead creation and normalized to Asia/Jakarta for reporting. Preserve the existing `date` field for backward compatibility; do not derive a precise timestamp from the existing date-only field or from the numeric portion of the Lead ID.
-
 
 
 - Select the earliest eligible non-direct touch recorded within the proposed 90-day window before Lead creation.
