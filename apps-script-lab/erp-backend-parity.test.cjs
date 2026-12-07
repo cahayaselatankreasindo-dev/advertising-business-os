@@ -27,6 +27,11 @@ assert.match(erpIndex, /cskStorage\.setItem\(DB_KEY, JSON\.stringify\(db\)\)/);
 assert.match(erpIndex, /window\.CSKSafeSync\.createEngine\(cskStorage, window\.CSKAppsScriptTransport\.createTransport\(\)\)/);
 assert.match(erpIndex, /safeSync\.flush\(window\.CSK_GAS_API_URL, cskErpGetToken\(\)\)/);
 assert.match(erpIndex, /safeSync\.readCloud\(window\.CSK_GAS_API_URL, cskErpGetToken\(\)\)/);
+assert.match(
+  erpIndex,
+  /function renderAll\(\) \{[\s\S]*?renderPurchasing\(\);[\s\S]*?window\.renderSalesOrders[\s\S]*?renderFinance\(\);/,
+  'Purchasing and Sales Orders must refresh after cloud reads and syncs'
+);
 assert.match(bridge, /function createTransport\(\)/);
 assert.match(bridge, /return async function \(_url, init\)/);
 assert.match(bridge, /type: 'basic'/);
