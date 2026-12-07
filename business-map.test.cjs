@@ -1,7 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const businessMap = require('./business-map.js');
+const appHtml = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
 
 const sample = {
   leads: [
@@ -105,6 +107,17 @@ test('calculations do not mutate input records', function () {
   const before = JSON.stringify(frozen);
   businessMap.calculateMetrics(frozen, { startDate: '2026-12-01', endDate: '2026-12-08', today: '2026-12-08' });
   assert.equal(JSON.stringify(frozen), before);
+});
+
+test('app inline script parses and legacy unverified ROI labels are absent', function () {
+  const inlineScripts = Array.from(appHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/g));
+  assert.ok(inlineScripts.length >= 1, 'main application inline script exists');
+  inlineScripts.forEach(match => new Function(match[1]));
+  assert.ok(appHtml.includes('ROAS belum tersedia'), 'ROAS limitation is explained');
+  assert.ok(!appHtml.includes('id="chartRoas"'), 'unattributed ROAS chart is removed');
+  assert.ok(!appHtml.includes('Total ROAS'), 'legacy total ROAS is not displayed');
+  assert.ok(appHtml.includes('const netCashMovement = totalIncome - totalExpense;'), 'dashboard uses cash movement, not inferred profit');
+  assert.ok(appHtml.includes("cpl === null ? 'Belum tersedia'"), 'zero denominator is not shown as zero CPL');
 });
 
 console.log('Business Map v1 tests completed.');
