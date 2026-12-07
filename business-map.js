@@ -297,18 +297,29 @@
 
     const content = root.document.getElementById('bm-content');
     if (!content) return metrics;
+    function comparisonCard(label, current, previous, formatter) {
+      const change = previous === 0
+        ? (current === 0 ? 'Tidak berubah · kedua periode 0' : 'Ada nilai saat ini · pembanding 0; persentase tidak terdefinisi')
+        : ((current - previous) > 0 ? '+' : '') + (((current - previous) / Math.abs(previous)) * 100).toFixed(1) + '% vs periode sebelumnya';
+      const tone = current > previous ? 'text-emerald-700' : current < previous ? 'text-red-700' : 'text-stone-500';
+      return '<div class="rounded-lg bg-stone-50 p-3 min-w-0">' +
+        '<div class="text-[10px] uppercase text-stone-500">' + escapeHtml(label) + '</div>' +
+        '<div class="mt-1 text-base sm:text-lg font-bold text-stone-900 break-words">' + escapeHtml(formatter(current)) + '</div>' +
+        '<div class="text-[10px] text-stone-500 mt-1">Sebelumnya: ' + escapeHtml(formatter(previous)) + '</div>' +
+        '<div class="text-[10px] font-semibold mt-1 ' + tone + '">' + escapeHtml(change) + '</div></div>';
+    }
     content.innerHTML =
       '<div class="grid grid-cols-2 xl:grid-cols-4 gap-3">' +
         metricCard('Lead masuk', String(metrics.leadCount), 'Jumlah lead berdasarkan tanggal dibuat.', 'Leads · tanggal') +
         metricCard('Pipeline aktif', formatRp(metrics.estimatedPipelineValue), 'Estimasi nilai lead aktif, bukan pendapatan.', 'Leads · value/status') +
         metricCard('Nilai deal menang', formatRp(metrics.wonContractValue), 'Nilai kontrak/estimasi lead menang, bukan kas diterima.', 'Leads · status won') +
-        metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status') +
+        metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status saat ini') +
       '</div>' +
-      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode sebelumnya</h2><p class="mt-1 text-[11px] text-stone-500">Durasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + ' · dibanding periode terpilih</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
-        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Lead masuk</div><div class="mt-1 font-bold text-lg">' + metrics.comparison.leadCount + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
-        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Kas diterima</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.cashReceived) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
-        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Kas keluar</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.cashExpenses) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
-        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Marketing Spend</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.marketingSpend) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode</h2><p class="mt-1 text-[11px] text-stone-500">Periode terpilih: ' + escapeHtml(metrics.period.startDate) + ' s.d. ' + escapeHtml(metrics.period.endDate) + ' · pembanding berdurasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + '</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
+        comparisonCard('Lead masuk', metrics.leadCount, metrics.comparison.leadCount, function (value) { return String(value); }) +
+        comparisonCard('Kas diterima', metrics.cashReceived, metrics.comparison.cashReceived, formatRp) +
+        comparisonCard('Kas keluar', metrics.cashExpenses, metrics.comparison.cashExpenses, formatRp) +
+        comparisonCard('Marketing Spend', metrics.marketingSpend, metrics.comparison.marketingSpend, formatRp) +
       '</div></section>' +
       '<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">' +
         '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Market & Conversion</h2><span class="text-[10px] text-stone-400">Lead cohort</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Status lead</div>' + statusLabels + (metrics.leadCounts.unknown ? '<div class="text-xs text-amber-700 mt-2">' + metrics.leadCounts.unknown + ' status tidak dikenali.</div>' : '') + '</div><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Sumber lead</div>' + sourceRows + '</div></div><p class="mt-3 text-[11px] text-stone-400">Status yang dihitung eksplisit: new, contacted, nego, won, lost. Win rate tidak ditampilkan sampai definisi cohort dan kualitas status tervalidasi.</p><button type="button" onclick="nav(\'leads\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka CRM</button></section>' +
