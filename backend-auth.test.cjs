@@ -58,12 +58,21 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
 const canonicalBackend = fs.readFileSync('google_apps_script.js', 'utf8').trimEnd();
 const claspBackend = fs.readFileSync('apps-script/Code.gs', 'utf8').trimEnd();
 assert.equal(canonicalBackend, claspBackend, 'backend: canonical source and Apps Script upload copy stay identical');
-assert.match(canonicalBackend, /function onOpen\(e\)[\s\S]*?createMenu\("CSK Security"\)[\s\S]*?addToUi\(\)/, 'backend: spreadsheet menu exposes PIN setup and rotation');
+const onOpenMenu = canonicalBackend.match(/function onOpen\(e\)[\s\S]*?\n\}/);
+assert.ok(onOpenMenu, 'backend: spreadsheet onOpen menu handler exists');
+const securityMenu = onOpenMenu[0].match(/createMenu\("CSK Security"\)[\s\S]*?\.addToUi\(\)/);
+assert.ok(securityMenu, 'backend: CSK Security menu exists');
+assert.match(securityMenu[0], /Setup PIN Owner & Tim/, 'backend: CSK Security exposes PIN setup');
+assert.match(securityMenu[0], /Rotasi PIN Owner & Tim/, 'backend: CSK Security exposes PIN rotation');
+assert.doesNotMatch(securityMenu[0], /Import Lead Website/, 'backend: CSK Security contains PIN actions only');
+const crmMenu = onOpenMenu[0].match(/createMenu\("CSK CRM"\)[\s\S]*?\.addToUi\(\)/);
+assert.ok(crmMenu, 'backend: separate CSK CRM menu exists');
+assert.match(crmMenu[0], /\.addItem\("Import Lead Website",\s*"importWebsiteLeadsToCRM"\)/, 'backend: CSK CRM exposes website lead import');
 
 assert.match(canonicalBackend, /function importWebsiteLeadsToCRM\(\)/, 'website import: Owner import function exists');
 assert.match(canonicalBackend, /CSK_WEBSITE_INTAKE_SPREADSHEET_ID/, 'website import: source spreadsheet ID is saved once');
 assert.match(canonicalBackend, /function cskRequireWebsiteOwner_\(\)/, 'website import: Owner-only execution guard exists');
-assert.match(canonicalBackend, /\.addItem\("Import Lead Website",\s*"importWebsiteLeadsToCRM"\)/, 'website import: Google Sheets menu exposes the import action');
+assert.match(canonicalBackend, /createMenu\("CSK CRM"\)[\s\S]*?\.addItem\("Import Lead Website",\s*"importWebsiteLeadsToCRM"\)/, 'website import: separate CSK CRM menu exposes the import action');
 const websiteImporter = canonicalBackend.match(/function importWebsiteLeadsToCRM\(\)[\s\S]*?\n\}/);
 assert.ok(websiteImporter, 'website import: importer implementation exists');
 assert.doesNotMatch(websiteImporter[0], /deleteRow|clearContent|overwriteSheet|autoTriggerPillars/, 'website import: does not delete or alter other CRM data');
