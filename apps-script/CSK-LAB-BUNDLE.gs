@@ -1339,7 +1339,7 @@ function cskLabRunGuardNegativeTests() {
  * This file MUST NOT be deployed or copied into the production script.
  * No web app is created. No email is sent. No production data is accessed.
  */
-var CSK_LAB_SHEET_ID = "19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y";
+var CSK_LAB_SHEET_ID = "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg";
 var CSK_LAB_TABLES = [
   "Leads", "Clients", "Projects", "Finance", "Memory", "Marketing_Spend",
   "Costings", "Project_Costs"
@@ -1347,8 +1347,9 @@ var CSK_LAB_TABLES = [
 
 function cskLabRequireDummySheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
-    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
+  if (!ss || String(ss.getId()) !== String(CSK_LAB_SHEET_ID)) {
+    var actualId = ss && typeof ss.getId === "function" ? String(ss.getId()) : "(tidak tersedia)";
+    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar. actual=" + actualId + "; expected=" + String(CSK_LAB_SHEET_ID));
   }
   var title = ss.getName();
   if (title.indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
