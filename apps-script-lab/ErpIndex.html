@@ -1543,7 +1543,8 @@
     }
 
     function saveDB(skipCloudSync = false) {
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      if (!cskStorage) throw new Error('Login diperlukan sebelum database disimpan.');
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
       renderAll();
       // Auto-sync in background if cloud URL is active, except during cloud deletes.
       if (!skipCloudSync && db.settings && db.settings.googleSheetUrl) {
@@ -3248,7 +3249,8 @@
         return;
       }
       db.settings.googleSheetUrl = url;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      if (!cskStorage) throw new Error('Login diperlukan sebelum database disimpan.');
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
       updateCloudIndicator();
       showToast('URL backend tersimpan. Login PIN diperlukan untuk sinkronisasi.');
     }
