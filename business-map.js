@@ -159,6 +159,26 @@
     const recordedCpl = reportedMarketingLeads > 0 ? marketingSpend / reportedMarketingLeads : null;
     const possibleDuplicateAdCost = financeAdExpenses.length > 0 && marketingSpend > 0;
 
+    const periodDays = Math.round((Date.parse(period.endDate + 'T00:00:00Z') - Date.parse(period.startDate + 'T00:00:00Z')) / 86400000) + 1;
+    const comparisonEnd = new Date(Date.parse(period.startDate + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    const comparisonStart = new Date(Date.parse(comparisonEnd + 'T00:00:00Z') - ((periodDays - 1) * 86400000)).toISOString().slice(0, 10);
+    const comparisonLeads = filterByDateRange(source.leads, 'date', comparisonStart, comparisonEnd);
+    const comparisonFinance = filterByDateRange(source.finance, 'date', comparisonStart, comparisonEnd);
+    const comparisonMarketing = filterByDateRange(source.marketingSpend, 'date', comparisonStart, comparisonEnd);
+    const comparisonIncome = comparisonFinance.filter(function (row) { return String(row.type || '').toLowerCase() === 'income'; });
+    const comparisonExpenses = comparisonFinance.filter(function (row) { return String(row.type || '').toLowerCase() === 'expense'; });
+    const comparisonCashReceived = sum(comparisonIncome, 'amount');
+    const comparisonCashExpenses = sum(comparisonExpenses, 'amount');
+    const comparisonMarketingSpend = sum(comparisonMarketing, 'spent');
+    const comparison = {
+      startDate: comparisonStart,
+      endDate: comparisonEnd,
+      leadCount: comparisonLeads.length,
+      cashReceived: comparisonCashReceived,
+      cashExpenses: comparisonCashExpenses,
+      netCashMovement: comparisonCashReceived - comparisonCashExpenses,
+      marketingSpend: comparisonMarketingSpend
+    };
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
@@ -190,6 +210,7 @@
 
     return {
       period: period,
+      comparison: comparison,
       today: today,
       leadCount: leads.length,
       leadCounts: leadCounts,
@@ -283,6 +304,12 @@
         metricCard('Nilai deal menang', formatRp(metrics.wonContractValue), 'Nilai kontrak/estimasi lead menang, bukan kas diterima.', 'Leads · status won') +
         metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status') +
       '</div>' +
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode sebelumnya</h2><p class="mt-1 text-[11px] text-stone-500">Durasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + ' · dibanding periode terpilih</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
+        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Lead masuk</div><div class="mt-1 font-bold text-lg">' + metrics.comparison.leadCount + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
+        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Kas diterima</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.cashReceived) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
+        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Kas keluar</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.cashExpenses) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
+        '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Marketing Spend</div><div class="mt-1 font-bold text-lg">' + formatRp(metrics.comparison.marketingSpend) + '</div><div class="text-[10px] text-stone-500">Periode pembanding</div></div>' +
+      '</div></section>' +
       '<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">' +
         '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Market & Conversion</h2><span class="text-[10px] text-stone-400">Lead cohort</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Status lead</div>' + statusLabels + (metrics.leadCounts.unknown ? '<div class="text-xs text-amber-700 mt-2">' + metrics.leadCounts.unknown + ' status tidak dikenali.</div>' : '') + '</div><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Sumber lead</div>' + sourceRows + '</div></div><p class="mt-3 text-[11px] text-stone-400">Status yang dihitung eksplisit: new, contacted, nego, won, lost. Win rate tidak ditampilkan sampai definisi cohort dan kualitas status tervalidasi.</p><button type="button" onclick="nav(\'leads\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka CRM</button></section>' +
         '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Acquisition & Campaign</h2><span class="text-[10px] text-stone-400">Platform-reported</span></div><div class="grid grid-cols-2 gap-3 mt-3">' +
