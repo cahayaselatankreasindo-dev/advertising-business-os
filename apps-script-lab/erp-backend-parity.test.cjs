@@ -203,6 +203,98 @@ const conflict = context.erpValidateExpectedRecords_({}, {
 assert.equal(conflict.code, 'SYNC_CONFLICT');
 assert.deepEqual(Array.from(conflict.conflicts), ['Materials/QA-LAB-MAT-002']);
 
+// Reference-integrity regression coverage for generic Owner deletes.
+const referenceRows = Object.create(null);
+context.erpReadSheetData_ = (_ss, sheetName) => referenceRows[sheetName] || [];
+const assertDeleteBlocked = (sheet, id, code) => {
+  assert.throws(
+    () => context.erpAssertCommercialRecordDeletionAllowed_({}, sheet, id),
+    new RegExp(code),
+    sheet + " delete must be blocked by " + code
+  );
+};
+
+assert.equal(
+  context.erpAssertCommercialRecordDeletionAllowed_({}, 'Materials', 'QA-LAB-MAT-REF-001'),
+  true,
+  'an unreferenced material can be deleted'
+);
+referenceRows.Inventory_Transactions = [
+  { id: 'QA-LAB-ITX-REF-0001', materialId: 'QA-LAB-MAT-REF-001', movement: 'receipt' }
+];
+assertDeleteBlocked('Materials', 'QA-LAB-MAT-REF-001', 'MATERIAL_HAS_INVENTORY_HISTORY');
+referenceRows.Inventory_Transactions = [];
+referenceRows.Inventory_Reservations = [
+  { id: 'QA-LAB-RES-REF-0001', materialId: 'QA-LAB-MAT-REF-001', status: 'released' }
+];
+assertDeleteBlocked('Materials', 'QA-LAB-MAT-REF-001', 'MATERIAL_HAS_INVENTORY_HISTORY');
+referenceRows.Inventory_Reservations = [];
+referenceRows.Purchase_Orders = [
+  { id: 'QA-LAB-PO-REF-0001', itemsJson: JSON.stringify([{ materialId: 'QA-LAB-MAT-REF-001' }]) }
+];
+assertDeleteBlocked('Materials', 'QA-LAB-MAT-REF-001', 'MATERIAL_REFERENCED_BY_COSTING_OR_DOCUMENT');
+
+referenceRows.Cost_Sheets = [
+  { id: 'QA-LAB-HPP-REF-0001', itemsJson: JSON.stringify([{ serviceId: 'QA-LAB-SVC-REF-001' }]) }
+];
+assertDeleteBlocked('Services', 'QA-LAB-SVC-REF-001', 'SERVICE_REFERENCED_BY_COSTING_OR_DOCUMENT');
+referenceRows.Cost_Sheets = [];
+referenceRows.Invoices = [
+  { id: 'QA-LAB-INV-REF-0001', linesJson: JSON.stringify([{ serviceId: 'QA-LAB-SVC-REF-001' }]) }
+];
+assertDeleteBlocked('Services', 'QA-LAB-SVC-REF-001', 'SERVICE_REFERENCED_BY_COSTING_OR_DOCUMENT');
+referenceRows.Invoices = [];
+
+referenceRows.Inventory_Reservations = [
+  { id: 'QA-LAB-RES-REF-0002', salesOrderId: 'SO-QA-LAB-REF-0001', status: 'released' }
+];
+assertDeleteBlocked('Sales_Orders', 'SO-QA-LAB-REF-0001', 'SALES_ORDER_HAS_STOCK_RESERVATION_HISTORY');
+referenceRows.Inventory_Reservations = [];
+referenceRows.Inventory_Transactions = [
+  { id: 'QA-LAB-ITX-REF-0002', salesOrderId: 'SO-QA-LAB-REF-0001', movement: 'issue' }
+];
+assertDeleteBlocked('Sales_Orders', 'SO-QA-LAB-REF-0001', 'SALES_ORDER_HAS_INVENTORY_HISTORY');
+referenceRows.Inventory_Transactions = [];
+referenceRows.Sales_Orders = [
+  { id: 'SO-QA-LAB-REF-0001', quotationId: 'QA-LAB-QUO-REF-0001' }
+];
+referenceRows.Invoices = [
+  { id: 'QA-LAB-INV-REF-0002', sourceQuotationId: 'QA-LAB-QUO-REF-0001' }
+];
+assertDeleteBlocked('Sales_Orders', 'SO-QA-LAB-REF-0001', 'SALES_ORDER_HAS_INVOICE');
+assertDeleteBlocked('Commercial_Quotations', 'QA-LAB-QUO-REF-0001', 'QUOTATION_HAS_INVOICE');
+referenceRows.Invoices = [];
+assertDeleteBlocked('Commercial_Quotations', 'QA-LAB-QUO-REF-0001', 'QUOTATION_HAS_SALES_ORDER');
+referenceRows.Sales_Orders = [];
+
+referenceRows.Inventory_Transactions = [
+  { id: 'QA-LAB-ITX-REF-0003', purchaseOrderId: 'QA-LAB-PO-REF-0002', movement: 'receipt' }
+];
+assertDeleteBlocked('Purchase_Orders', 'QA-LAB-PO-REF-0002', 'PURCHASE_ORDER_HAS_INVENTORY_HISTORY');
+referenceRows.Inventory_Transactions = [];
+
+for (const sheet of ['Materials', 'Cost_Sheets', 'Services', 'Purchase_Orders', 'Quotations', 'Sales_Orders']) {
+  assert.throws(
+    () => context.erpCskAssertPayloadAllowed_(owner, {
+      action: 'insert', sheet, data: { id: 'QA-LAB-INSERT-0001' }
+    }),
+    /ERP_COLLECTION_REQUIRES_SYNC/,
+    sheet + ' inserts must use the validated Safe Sync path'
+  );
+}
+
+const deleteCase = backend.slice(backend.indexOf('case "delete":'), backend.indexOf('case "insert":'));
+assert.ok(
+  deleteCase.indexOf('requestedLock.waitLock(30000)') < deleteCase.indexOf('erpValidateExpectedDelete_'),
+  'reference-sensitive deletes must acquire the mutation lock before checking fingerprints or references'
+);
+const syncCase = backend.slice(backend.indexOf('case "sync_all":'), backend.indexOf('case "reserve_sales_order_stock":'));
+assert.ok(
+  syncCase.indexOf('inventoryLock.waitLock(30000)') < syncCase.indexOf('erpMergeInvoicesSafely_') &&
+  syncCase.indexOf('erpMergeInvoicesSafely_') < syncCase.indexOf('inventoryLock.releaseLock()'),
+  'linked costing, material, PO, SO and commercial document writes must share the deletion lock'
+);
+
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
   pin: '8251', sessionId: 'session-test'
@@ -214,4 +306,4 @@ const read = context.cskLabErpApiRequest_({
 assert.equal(read.status, 'success');
 assert.equal(read.identity.role, 'owner');
 
-console.log('CSK ERP LAB backend contract tests passed (17 schemas, 15 sync areas, private session bridge, synthetic IDs, Owner/Team RBAC, server-owned ledgers, concurrency, batch limit, disabled triggers).');
+console.log('CSK ERP LAB backend contract tests passed (17 schemas, 15 sync areas, private session bridge, Owner/Team RBAC, reference-safe deletes, serialized linked writes, server-owned ledgers, concurrency, batch limit, disabled triggers).');
