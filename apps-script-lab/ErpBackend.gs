@@ -672,6 +672,40 @@ function erpAssertPaidInvoiceChangesAllowed_(ss, incomingInvoices) {
   return true;
 }
 
+// Look for exact foreign-key references in decoded records and the JSON snapshots
+// that carry nested HPP/document lines. This check is server-owned and read-only.
+function erpRecordReferencesValue_(record, fieldName, expectedId) {
+  var target = String(expectedId || "");
+  if (!target || !record || typeof record !== "object") return false;
+  function visit(value, depth) {
+    if (!value || depth > 12) return false;
+    if (Array.isArray(value)) return value.some(function(item) { return visit(item, depth + 1); });
+    if (typeof value !== "object") return false;
+    if (Object.prototype.hasOwnProperty.call(value, fieldName) && String(value[fieldName] || "") === target) return true;
+    return Object.keys(value).some(function(key) {
+      var child = value[key];
+      if (typeof child === "string" &&
+          ["itemsJson", "linesJson", "sourceCostSheetSnapshotJson"].indexOf(key) >= 0 &&
+          child.trim()) {
+        try {
+          var parsed = JSON.parse(child);
+          if (parsed && typeof parsed === "object" && visit(parsed, depth + 1)) return true;
+        } catch (error) {
+          // Invalid historical JSON is not treated as a verified foreign-key reference.
+        }
+      }
+      return visit(child, depth + 1);
+    });
+  }
+  return visit(record, 0);
+}
+
+function erpSheetHasReference_(ss, sheetName, fieldName, expectedId) {
+  return erpReadSheetData_(ss, sheetName).some(function(record) {
+    return erpRecordReferencesValue_(record, fieldName, expectedId);
+  });
+}
+
 function erpAssertCommercialRecordDeletionAllowed_(ss, sheetName, recordId) {
   var id = String(recordId || "").trim();
   if (sheetName === "Invoices") {
@@ -683,10 +717,53 @@ function erpAssertCommercialRecordDeletionAllowed_(ss, sheetName, recordId) {
       return String(invoice.sourceQuotationId || invoice.quotationId || "") === id;
     });
     if (hasInvoice) throw new Error("QUOTATION_HAS_INVOICE");
+    var hasSalesOrder = erpReadSheetData_(ss, "Sales_Orders").some(function(order) {
+      return String(order.quotationId || "") === id;
+    });
+    if (hasSalesOrder) throw new Error("QUOTATION_HAS_SALES_ORDER");
   }
   if (sheetName === "Finance") {
     var linkedPayment = id.toUpperCase().indexOf("QA-LAB-FIN-PAY-") === 0 || erpReadSheetData_(ss, "Invoice_Payments").some(function(payment) { return String(payment.financeId || "") === id; });
     if (linkedPayment) throw new Error("PAYMENT_FINANCE_LEDGER_PROTECTED");
+  }
+  if (sheetName === "Sales_Orders") {
+    if (erpSheetHasReference_(ss, "Inventory_Reservations", "salesOrderId", id)) {
+      throw new Error("SALES_ORDER_HAS_STOCK_RESERVATION_HISTORY");
+    }
+    if (erpSheetHasReference_(ss, "Inventory_Transactions", "salesOrderId", id)) {
+      throw new Error("SALES_ORDER_HAS_INVENTORY_HISTORY");
+    }
+    var order = erpReadSheetData_(ss, "Sales_Orders").find(function(row) { return String(row.id || "") === id; });
+    var quotationId = String(order && order.quotationId || "");
+    if (quotationId && erpReadSheetData_(ss, "Invoices").some(function(invoice) {
+      return String(invoice.sourceQuotationId || invoice.quotationId || "") === quotationId;
+    })) throw new Error("SALES_ORDER_HAS_INVOICE");
+  }
+  if (sheetName === "Purchase_Orders" &&
+      erpSheetHasReference_(ss, "Inventory_Transactions", "purchaseOrderId", id)) {
+    throw new Error("PURCHASE_ORDER_HAS_INVENTORY_HISTORY");
+  }
+  if (sheetName === "Materials") {
+    if (erpSheetHasReference_(ss, "Inventory_Transactions", "materialId", id) ||
+        erpSheetHasReference_(ss, "Inventory_Reservations", "materialId", id)) {
+      throw new Error("MATERIAL_HAS_INVENTORY_HISTORY");
+    }
+    var materialReferenceSheets = [
+      "Purchase_Orders", "Cost_Sheets", "Quotations",
+      "Commercial_Quotations", "Invoices", "Sales_Orders"
+    ];
+    if (materialReferenceSheets.some(function(name) {
+      return erpSheetHasReference_(ss, name, "materialId", id);
+    })) throw new Error("MATERIAL_REFERENCED_BY_COSTING_OR_DOCUMENT");
+  }
+  if (sheetName === "Services") {
+    var serviceReferenceSheets = [
+      "Cost_Sheets", "Quotations", "Commercial_Quotations",
+      "Invoices", "Sales_Orders"
+    ];
+    if (serviceReferenceSheets.some(function(name) {
+      return erpSheetHasReference_(ss, name, "serviceId", id);
+    })) throw new Error("SERVICE_REFERENCED_BY_COSTING_OR_DOCUMENT");
   }
   return true;
 }
@@ -1666,11 +1743,15 @@ function erpDoPost_(e) {
         if (payload.finance)        mergeSummary.Finance         = erpMergeFinanceSafely_(ss, payload.finance);
         if (payload.memory)         mergeSummary.Memory          = erpMergeSheet_(ss, "Memory", payload.memory);
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = erpMergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
-        if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
-        if (payload.services) mergeSummary.Services = erpMergeSheet_(ss, "Services", payload.services);
         var inventoryLock = null;
         try {
-          var hasInventoryWrites = !!(payload.materials || payload.purchaseOrders || payload.salesOrders || payload.inventoryTransactions);
+          // Serialize all mutations that can create or remove references checked by
+          // the delete guard, not only stock movements.
+          var hasInventoryWrites = !!(
+            payload.materials || payload.purchaseOrders || payload.salesOrders ||
+            payload.inventoryTransactions || payload.costSheets || payload.services ||
+            payload.quotationSnapshots || payload.quotations || payload.invoices
+          );
           if (hasInventoryWrites) {
             inventoryLock = LockService.getScriptLock();
             inventoryLock.waitLock(30000);
@@ -1695,12 +1776,14 @@ function erpDoPost_(e) {
               ? erpReleaseTerminalSalesOrderReservations_(ss, payload.salesOrders, identity, true)
               : 0;
           }
+          if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
+          if (payload.services) mergeSummary.Services = erpMergeSheet_(ss, "Services", payload.services);
+          if (payload.quotationSnapshots) mergeSummary.Quotations = erpMergeSheet_(ss, "Quotations", payload.quotationSnapshots.map(function(x){ var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y; }));
+          if (payload.quotations) mergeSummary.Commercial_Quotations = erpMergeCommercialQuotationsSafely_(ss, payload.quotations);
+          if (payload.invoices) mergeSummary.Invoices = erpMergeInvoicesSafely_(ss, payload.invoices);
         } finally {
           if (inventoryLock) inventoryLock.releaseLock();
         }
-        if (payload.quotationSnapshots) mergeSummary.Quotations = erpMergeSheet_(ss, "Quotations", payload.quotationSnapshots.map(function(x){ var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y; }));
-        if (payload.quotations) mergeSummary.Commercial_Quotations = erpMergeCommercialQuotationsSafely_(ss, payload.quotations);
-        if (payload.invoices) mergeSummary.Invoices = erpMergeInvoicesSafely_(ss, payload.invoices);
         
         return erpJsonResponse_({ status: "success", message: "Data di-merge; data lama yang tidak dikirim tetap dipertahankan.", summary: mergeSummary });
       }
@@ -1729,14 +1812,22 @@ function erpDoPost_(e) {
         var sheetName = String(payload.sheet || "Leads");
         var delId = payload.id;
         if (!delId) throw new Error("ID_REQUIRED");
-        var deleteCheck = erpValidateExpectedDelete_(ss, sheetName, delId, payload.expectedFingerprint);
-        if (deleteCheck.alreadyAbsent) return erpJsonResponse_({ status: 'success', message: 'Data sudah tidak ada.' });
         var deletionLock = null;
-        if (sheetName === "Invoices" || sheetName === "Finance") {
-          deletionLock = LockService.getScriptLock();
-          deletionLock.waitLock(30000);
-        }
         try {
+          var referenceSensitiveSheets = [
+            "Finance", "Invoices", "Materials", "Purchase_Orders",
+            "Sales_Orders", "Services", "Quotations", "Commercial_Quotations"
+          ];
+          if (referenceSensitiveSheets.indexOf(sheetName) >= 0) {
+            var requestedLock = LockService.getScriptLock();
+            requestedLock.waitLock(30000);
+            deletionLock = requestedLock;
+          }
+          // Read the expected version only after taking the same lock used by
+          // sync writes to linked ERP entities. The reference check and delete
+          // therefore operate on one serialized view of the ledgers.
+          var deleteCheck = erpValidateExpectedDelete_(ss, sheetName, delId, payload.expectedFingerprint);
+          if (deleteCheck.alreadyAbsent) return erpJsonResponse_({ status: 'success', message: 'Data sudah tidak ada.' });
           var delSheet = ss.getSheetByName(sheetName);
           if (!delSheet) throw new Error("SHEET_NOT_FOUND");
           var rowNum = erpFindRowById_(delSheet, delId);
@@ -2016,6 +2107,9 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
     if (allowedSheets.indexOf(sheet) < 0) throw new Error("FORBIDDEN_SHEET");
     if (action === "insert") {
       if (["Invoices","Commercial_Quotations"].indexOf(sheet) >= 0) throw new Error("COMMERCIAL_DOCUMENT_REQUIRES_SYNC");
+      if (["Materials","Cost_Sheets","Services","Purchase_Orders","Quotations","Sales_Orders"].indexOf(sheet) >= 0) {
+        throw new Error("ERP_COLLECTION_REQUIRES_SYNC");
+      }
       var data = payload.data || {};
       if (sheet === "Finance" && /^QA-LAB-FIN-PAY-/i.test(String(data.id || ""))) throw new Error("PAYMENT_FINANCE_SERVER_ONLY");
     }
