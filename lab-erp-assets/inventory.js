@@ -23,6 +23,7 @@
   ];
   var TERMINAL = { cancelled: true, delivered: true, closed: true };
   var ACTIVE_SO = { ready_production: true, in_production: true, quality_check: true, ready_delivery: true };
+  var pendingTransaction = null;
 
   function arr(value) { return Array.isArray(value) ? value : []; }
   function text(value) { return String(value === undefined || value === null ? '' : value).trim(); }
@@ -280,6 +281,13 @@
       '<section class="rounded-xl border border-slate-200 bg-white p-4"><div class="mb-3 flex items-center justify-between gap-2"><div><h2 class="text-sm font-bold text-slate-800">Ledger transaksi terbaru</h2><p class="text-[10px] text-slate-500">Menampilkan 30 transaksi terakhir; audit trail bersifat append-only.</p></div><span class="text-[10px] text-slate-400">' + view.transactions.length + ' baris</span></div>' +
       '<div class="overflow-x-auto"><table class="w-full min-w-[500px] text-left"><thead><tr class="text-[10px] text-slate-500"><th class="pb-2">Tanggal / nomor</th><th class="pb-2">Material / pergerakan</th><th class="pb-2 text-right">Jumlah</th></tr></thead><tbody>' + (txRows || '<tr><td colspan="3" class="py-5 text-center text-xs text-slate-400">Belum ada transaksi stok.</td></tr>') + '</tbody></table></div></section>';
 
+    if (pendingTransaction) {
+      var pendingNotice = document.createElement('div');
+      pendingNotice.setAttribute('data-inventory-pending-notice', 'true');
+      pendingNotice.className = 'rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900';
+      pendingNotice.innerHTML = '<b>Transaksi belum terverifikasi.</b> ID ' + escapeHtml(pendingTransaction.id) + ' dipertahankan agar percobaan ulang tidak membuat transaksi baru. Periksa status cloud sebelum memasukkan transaksi lain. <button type="button" data-inventory-action="retry" data-id="' + escapeHtml(pendingTransaction.id) + '" class="ml-2 underline font-bold">Ulangi verifikasi</button>';
+      box.insertBefore(pendingNotice, box.firstChild);
+    }
     bindEvents(root, box, bridge, engine);
     var form = box.querySelector('#inventory-transaction-form');
     if (form) refreshConditionalFields(form, data, engine);
@@ -343,7 +351,7 @@
       var form = event.target;
       if (!form || form.id !== 'inventory-transaction-form') return;
       event.preventDefault();
-      if (box.dataset.inventoryPending === 'true') {
+      if (pendingTransaction || box.dataset.inventoryPending === 'true') {
         notify(bridge, root, 'Masih ada transaksi yang menunggu verifikasi. Ulangi sinkronisasi sebelum membuat transaksi baru.', true);
         return;
       }
@@ -363,6 +371,7 @@
       }
       data.inventoryTransactions = arr(data.inventoryTransactions);
       data.inventoryTransactions.push(transaction);
+      pendingTransaction = transaction;
       box.dataset.inventoryPending = 'true';
       var submit = form.querySelector('button[type="submit"]');
       if (submit) submit.disabled = true;
@@ -370,6 +379,7 @@
       try {
         await bridge.save();
         box.dataset.inventoryPending = 'false';
+        pendingTransaction = null;
         notify(bridge, root, 'Transaksi ' + transaction.transactionNo + ' berhasil disimpan dan diverifikasi.');
         render(root);
       } catch (error) {
@@ -402,6 +412,7 @@
         try {
           await bridge.save();
           box.dataset.inventoryPending = 'false';
+          pendingTransaction = null;
           notify(bridge, root, 'Transaksi berhasil diverifikasi.');
           render(root);
         } catch (error) {
