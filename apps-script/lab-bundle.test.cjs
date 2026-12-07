@@ -29,5 +29,5 @@ assert.equal(actual,expected,'one-file LAB bundle must match all source modules'
 assert.ok(actual.includes('cskLabGuardRead_()'),'bundle contains the GET guard');
 assert.ok(actual.includes('cskLabGuardPost_(payload)'),'bundle contains the POST guard');
 assert.ok(actual.includes('cskLabRunRoleIsolationTests()'),'bundle contains role isolation test');
-assert.ok(actual.includes('CSK_LAB_SHEET_ID = "19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y"'),'bundle is bound to the exact LAB sheet');
+assert.ok(actual.includes('CSK_LAB_SHEET_ID = "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg"'),'bundle is bound to the exact LAB sheet');
 console.log('CSK LAB bundle contract passed');
