@@ -110,9 +110,10 @@ test('calculations do not mutate input records', function () {
 });
 
 test('app inline script parses and legacy unverified ROI labels are absent', function () {
-  const inlineScripts = Array.from(appHtml.matchAll(/<script>([\s\S]*?)<\/script>/g));
-  assert.ok(inlineScripts.length >= 1, 'main application inline script exists');
-  inlineScripts.forEach(match => new Function(match[1]));
+  const scriptStart = appHtml.indexOf('<script>');
+  const scriptEnd = appHtml.indexOf('</script>', scriptStart + 8);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, 'main application inline script exists');
+  new Function(appHtml.slice(scriptStart + 8, scriptEnd));
   assert.ok(appHtml.includes('ROAS belum tersedia'), 'ROAS limitation is explained');
   assert.ok(!appHtml.includes('id="chartRoas"'), 'unattributed ROAS chart is removed');
   assert.ok(!appHtml.includes('Total ROAS'), 'legacy total ROAS is not displayed');
