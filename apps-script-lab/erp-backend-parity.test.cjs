@@ -75,6 +75,11 @@ context.erpDoPost_ = event => {
   return { getContent: () => JSON.stringify({ status: 'success', action: payload.action }) };
 };
 
+assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('QA-LAB-ITX-12345678'), true, 'Inventory Engine QA-LAB IDs must pass the LAB backend contract');
+assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('TEST-ITX-12345678'), true, 'TEST-prefixed inventory IDs remain supported');
+assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('ITX-12345678'), false, 'Unscoped inventory IDs must be rejected');
+assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('QA-LAB-ITX-1'), false, 'Inventory transaction IDs must meet the minimum suffix length');
+
 const expectedSheets = [
   'Leads','Clients','Projects','Finance','Memory','Marketing_Spend','Materials',
   'Cost_Sheets','Services','Purchase_Orders','Sales_Orders','Inventory_Transactions',
