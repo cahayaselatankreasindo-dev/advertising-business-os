@@ -14,6 +14,28 @@ const labBridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'appsscript.json'), 'utf8'));
 const labGuard = fs.readFileSync(path.join(root, 'LabRequestGuard.gs'), 'utf8');
 
+const erpIndex = fs.readFileSync(path.join(root, 'ErpIndex.html'), 'utf8');
+const bridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf8');
+const safeSync = fs.readFileSync(path.join(root, '..', 'sync-safe-erp.js'), 'utf8');
+
+assert.match(erpIndex, /function cskScopedStorage\(prefix\)/);
+assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
+assert.match(erpIndex, /setItem: \(key, value\) => localStorage\.setItem\(prefix \+ key, value\)/);
+assert.doesNotMatch(erpIndex, /localStorage\.setItem\(DB_KEY/);
+assert.doesNotMatch(erpIndex, /localStorage\.getItem\(DB_KEY/);
+assert.match(erpIndex, /cskStorage\.setItem\(DB_KEY, JSON\.stringify\(db\)\)/);
+assert.match(erpIndex, /window\.CSKSafeSync\.createEngine\(cskStorage, window\.CSKAppsScriptTransport\.createTransport\(\)\)/);
+assert.match(erpIndex, /safeSync\.flush\(window\.CSK_GAS_API_URL, cskErpGetToken\(\)\)/);
+assert.match(erpIndex, /safeSync\.readCloud\(window\.CSK_GAS_API_URL, cskErpGetToken\(\)\)/);
+assert.match(bridge, /function createTransport\(\)/);
+assert.match(bridge, /return async function \(_url, init\)/);
+assert.match(bridge, /type: 'basic'/);
+assert.match(bridge, /json: function \(\) \{ return Promise\.resolve\(result\); \}/);
+assert.match(safeSync, /async function readCloud\(url, token\)/);
+assert.match(safeSync, /Number\(json\.protocolVersion\) !== PROTOCOL_VERSION/);
+assert.match(safeSync, /async function flush\(url, token\)/);
+
+
 new Function(backend);
 
 const context = {
