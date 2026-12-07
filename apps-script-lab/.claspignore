@@ -4,3 +4,6 @@
 **/*.sh
 CSK-LAB-CODE-BUNDLE.gs
 CSK-LAB-INDEX-BUNDLE.html
+
+# Browser-only inventory UI is served from the pinned lab-erp-assets CDN, not as Apps Script server code.
+inventory.js
