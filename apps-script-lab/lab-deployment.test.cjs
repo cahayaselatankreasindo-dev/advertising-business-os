@@ -209,11 +209,11 @@ assert.match(escapedStartupError.content, /&lt;script&gt;/, 'startup diagnostics
 assert.doesNotMatch(escapedStartupError.content, /<script>alert/);
 doGetSandbox.ScriptApp.getService = savedGetService;
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
-const appRoute = getEntry.slice(
+const appShellRoute = getEntry.slice(
   getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")'),
   getEntry.indexOf('// Non-UI GET routes remain behind the full LAB guard')
 );
-assert.doesNotMatch(appRoute, /cskLabRequireDummySheet_|cskLabGuardRead_/, 'app GET must only serve the inert login shell');
+assert.doesNotMatch(appShellRoute, /cskLabRequireDummySheet_|cskLabGuardRead_/, 'app GET must only serve the inert login shell');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);
