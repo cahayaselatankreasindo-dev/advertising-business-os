@@ -1502,7 +1502,8 @@
     // ============== CORE STATE ==============
 
     function loadDB() {
-      if (!cskStorage) throw new Error('Login diperlukan sebelum database dibuka.');\n      const saved = cskStorage.getItem(DB_KEY);
+      if (!cskStorage) throw new Error('Login diperlukan sebelum database dibuka.');
+      const saved = cskStorage.getItem(DB_KEY);
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
