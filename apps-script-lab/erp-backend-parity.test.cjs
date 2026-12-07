@@ -41,6 +41,18 @@ const context = {
 vm.createContext(context);
 vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 
+// Backend function declarations replace same-named context stubs during vm evaluation.
+// Rebind the two transport handlers afterward so this contract test exercises the
+// private LAB bridge without invoking Apps Script Spreadsheet services.
+context.erpDoGet_ = () => ({ getContent: () => JSON.stringify({
+  status: 'success', identity: { email: 'owner@example.test', role: 'owner' },
+  data: { leads: [], invoices: [], invoicePayments: [], inventoryReservations: [] }
+}) });
+context.erpDoPost_ = event => {
+  const payload = JSON.parse(event.postData.contents);
+  return { getContent: () => JSON.stringify({ status: 'success', action: payload.action }) };
+};
+
 const expectedSheets = [
   'Leads','Clients','Projects','Finance','Memory','Marketing_Spend','Materials',
   'Cost_Sheets','Services','Purchase_Orders','Sales_Orders','Inventory_Transactions',
