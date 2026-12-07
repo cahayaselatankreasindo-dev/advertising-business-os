@@ -45,7 +45,7 @@ All findings below are source-code observations from the stated `main` commit. T
 1. The Lead form writes `source` using the current values `WhatsApp`, `Instagram Ads`, `TikTok`, `Referensi`, and `Lainnya`. It does not capture UTM parameters or a canonical campaign ID.
 2. The Marketing form creates a record with a local `Date.now()`-based ID, date, platform, free-text campaign name, budget, spend, and platform-reported leads. It does not establish daily spend grain or an external source-record key.
 3. The commercial document editor has a Lead selector. Selecting a Lead writes its exact `leadId` into the document.
-4. The current `defaultDoc(k, pid)` helper can prefill `leadId` by comparing a project's client name with a Lead name. That is a convenience heuristic, not attribution evidence. A name match must not qualify for campaign cash attribution until an Owner confirms the exact Lead relationship.
+4. The current `defaultDoc(k, pid)` helper can prefill `leadId` by selecting the first Lead whose name is equal to the project's client name after lowercasing. This exact-name convenience heuristic can still select the wrong Lead when names collide; it is not attribution evidence until an Owner confirms the exact Lead relationship.
 5. Converting an approved quotation to an invoice copies the quotation data, sets `quotationId` and `sourceQuotationId`, and preserves `leadId`. Backend source guards prevent duplicate invoices from the same quotation.
 6. `recordInvoicePayment_` validates payment ID, invoice, date, method, amount, balance, and payment type. It uses the payment ID for idempotency, writes one `Invoice_Payments` row and one linked Finance income row with ID `FIN-PAY-<paymentId>`. A retry with the same ID is checked against the original payment values.
 
@@ -55,7 +55,7 @@ All findings below are source-code observations from the stated `main` commit. T
 - No UTM/campaign-ID capture in the current Business OS Lead form.
 - No stable internal campaign registry or external platform campaign identifier in the current spend schema.
 - Current spend rows do not state whether `spent` is a daily value or a total for a multi-day period.
-- A Lead-to-document ID can be prefilled by client-name matching; this link is not inherently verified.
+- A Lead-to-document ID can be prefilled by exact, case-insensitive client/Lead name equality; this link is not inherently verified.
 - No refund / reversal ledger contract was found in the inspected payment schema.
 - GA4 is recorded as connected in the 8 December project context, while Meta Ads and Search Console were not verified as connected in the same context. This design does not assume that campaign APIs are available.
 
@@ -189,8 +189,8 @@ Requirements:
 - A new quotation must be linked through the exact Lead selector or explicitly saved as unlinked.
 - An invoice converted from a quotation inherits the exact `leadId`, `sourceQuotationId`, and `leadAttributionId`.
 - A direct invoice may be attributed only after an Owner explicitly selects and confirms the Lead.
-- The current project-client-name matching helper must be treated as a suggestion only. It must not silently produce an attribution-eligible Lead link.
-- Historical links produced by the name-matching helper remain `unverified_suggestion` until an Owner confirms them.
+- The current exact, case-insensitive project-client-name matching helper must be treated as a suggestion only. It must not silently produce an attribution-eligible Lead link.
+- Historical links prefilled by the exact-name helper remain `unverified_suggestion` until an Owner confirms them.
 - After the invoice has payments, existing backend protections already make `leadId`, `sourceQuotationId`, and other key commercial fields immutable. The attribution snapshot must receive the same protection.
 
 ### 4.6 Invoice Payments and Finance
@@ -329,7 +329,7 @@ No phase below is authorized by this design document.
 - Inventory Leads and existing Lead IDs; classify source labels without changing them.
 - Inventory quote/invoice relations by exact Lead ID and SourceQuotationID.
 - Verify payment ledger rows against invoice IDs and Finance IDs.
-- Report missing, duplicate, ambiguous, and name-matched links separately.
+- Report missing, duplicate, ambiguous, and exact-name-prefilled links separately.
 
 ### Phase 1 — additive schema proposal in LAB/TEST
 
@@ -345,7 +345,7 @@ Only after Owner approval:
 - Map legacy campaign rows only through an Owner-confirmed exact campaign registry entry.
 - Leave uncertain campaign names as `unmapped`.
 - Leave old Lead source text untouched; create attribution only when evidence is available.
-- Mark name-matched commercial Lead links as `unverified_suggestion` until the Owner checks the exact Lead.
+- Mark exact-name-prefilled commercial Lead links as `unverified_suggestion` until the Owner checks the exact Lead.
 - Never backfill campaign IDs by name similarity, phone number, invoice value, or date coincidence.
 - Never rewrite Invoice_Payments or Finance journals. Payment IDs and finance IDs are immutable reconciliation anchors.
 
