@@ -1,0 +1,304 @@
+(function (root) {
+  'use strict';
+
+  const LEAD_STATUS = Object.freeze({
+    new: 'Baru',
+    contacted: 'Dihubungi',
+    nego: 'Negosiasi',
+    won: 'Menang',
+    lost: 'Kalah / Batal'
+  });
+  const PROJECT_STATUS = Object.freeze({
+    plan: 'Perencanaan',
+    ongoing: 'Pengerjaan',
+    review: 'Review',
+    done: 'Selesai'
+  });
+  const ACTIVE_LEAD_STATUSES = new Set(['new', 'contacted', 'nego']);
+  const ACTIVE_PROJECT_STATUSES = new Set(['plan', 'ongoing', 'review']);
+
+  function dateKey(value) {
+    const text = String(value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+    const parts = text.split('-').map(Number);
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    if (date.getUTCFullYear() !== parts[0] || date.getUTCMonth() !== parts[1] - 1 || date.getUTCDate() !== parts[2]) return null;
+    return text;
+  }
+
+  function localDateKey(date) {
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  }
+
+  function defaultPeriod(todayValue) {
+    const today = dateKey(todayValue) || localDateKey(new Date());
+    const parts = today.split('-').map(Number);
+    const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    start.setDate(start.getDate() - 29);
+    return { startDate: localDateKey(start), endDate: today };
+  }
+
+  function filterByDateRange(records, field, startValue, endValue) {
+    const start = dateKey(startValue);
+    const end = dateKey(endValue);
+    if (!start || !end || start > end) return [];
+    return (Array.isArray(records) ? records : []).filter(function (record) {
+      const value = dateKey(record && record[field]);
+      return value !== null && value >= start && value <= end;
+    });
+  }
+
+  function normalizeStatus(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function mapLeadStatus(value) {
+    const key = normalizeStatus(value);
+    return Object.prototype.hasOwnProperty.call(LEAD_STATUS, key) ? key : 'unknown';
+  }
+
+  function mapProjectStatus(value) {
+    const key = normalizeStatus(value);
+    return Object.prototype.hasOwnProperty.call(PROJECT_STATUS, key) ? key : 'unknown';
+  }
+
+  function amount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  }
+
+  function sum(records, field) {
+    return records.reduce(function (total, record) { return total + amount(record && record[field]); }, 0);
+  }
+
+  function groupLeadsBySource(records) {
+    const groups = Object.create(null);
+    records.forEach(function (lead) {
+      const source = String(lead && lead.source || '').trim() || 'Tidak diketahui';
+      groups[source] = (groups[source] || 0) + 1;
+    });
+    return Object.keys(groups).map(function (source) {
+      return { label: source, count: groups[source] };
+    }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); });
+  }
+
+  function groupCampaigns(records) {
+    const groups = Object.create(null);
+    records.forEach(function (row) {
+      const platform = String(row && row.platform || '').trim() || 'Platform tidak diketahui';
+      const campaign = String(row && row.campaign || '').trim() || 'Kampanye tanpa nama';
+      const key = platform + '::' + campaign;
+      if (!groups[key]) groups[key] = { platform: platform, campaign: campaign, spent: 0, reportedLeads: 0, budget: 0 };
+      groups[key].spent += amount(row && row.spent);
+      groups[key].reportedLeads += amount(row && row.leadsGenerated);
+      groups[key].budget += amount(row && row.budget);
+    });
+    return Object.keys(groups).map(function (key) {
+      const item = groups[key];
+      item.cpl = item.reportedLeads > 0 ? item.spent / item.reportedLeads : null;
+      return item;
+    }).sort(function (a, b) { return b.spent - a.spent; });
+  }
+
+  function calculateMetrics(data, options) {
+    const source = data || {};
+    const opts = options || {};
+    const period = {
+      startDate: dateKey(opts.startDate),
+      endDate: dateKey(opts.endDate)
+    };
+    if (!period.startDate || !period.endDate || period.startDate > period.endDate) {
+      throw new Error('Rentang tanggal Business Map tidak valid.');
+    }
+    const today = dateKey(opts.today) || localDateKey(new Date());
+    const leads = filterByDateRange(source.leads, 'date', period.startDate, period.endDate);
+    const finance = filterByDateRange(source.finance, 'date', period.startDate, period.endDate);
+    const marketing = filterByDateRange(source.marketingSpend, 'date', period.startDate, period.endDate);
+    const projects = Array.isArray(source.projects) ? source.projects : [];
+
+    const leadCounts = { new: 0, contacted: 0, nego: 0, won: 0, lost: 0, unknown: 0 };
+    leads.forEach(function (lead) { leadCounts[mapLeadStatus(lead.status)] += 1; });
+    const activeLeads = leads.filter(function (lead) { return ACTIVE_LEAD_STATUSES.has(mapLeadStatus(lead.status)); });
+    const wonLeads = leads.filter(function (lead) { return mapLeadStatus(lead.status) === 'won'; });
+    const unknownLeadStatuses = leads.filter(function (lead) { return mapLeadStatus(lead.status) === 'unknown'; });
+
+    const projectCounts = { plan: 0, ongoing: 0, review: 0, done: 0, unknown: 0 };
+    projects.forEach(function (project) { projectCounts[mapProjectStatus(project.status)] += 1; });
+    const activeProjects = projects.filter(function (project) { return ACTIVE_PROJECT_STATUSES.has(mapProjectStatus(project.status)); });
+    const unknownProjectStatuses = projects.filter(function (project) { return mapProjectStatus(project.status) === 'unknown'; });
+    const overdueProjects = activeProjects.filter(function (project) {
+      const deadline = dateKey(project.deadline);
+      return deadline !== null && deadline < today;
+    }).sort(function (a, b) { return String(a.deadline).localeCompare(String(b.deadline)); });
+
+    const incomeRows = finance.filter(function (row) { return String(row.type || '').toLowerCase() === 'income'; });
+    const expenseRows = finance.filter(function (row) { return String(row.type || '').toLowerCase() === 'expense'; });
+    const cashReceived = sum(incomeRows, 'amount');
+    const cashExpenses = sum(expenseRows, 'amount');
+    const financeAdExpenses = expenseRows.filter(function (row) { return /iklan|advertis|ads/i.test(String(row.category || '')); });
+    const marketingSpend = sum(marketing, 'spent');
+    const reportedMarketingLeads = sum(marketing, 'leadsGenerated');
+    const recordedCpl = reportedMarketingLeads > 0 ? marketingSpend / reportedMarketingLeads : null;
+    const possibleDuplicateAdCost = financeAdExpenses.length > 0 && marketingSpend > 0;
+
+    const campaigns = groupCampaigns(marketing);
+    const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
+    const diagnostics = [];
+    if (overdueProjects.length) diagnostics.push({
+      key: 'overdue-projects', priority: 'high', title: 'Proyek melewati deadline',
+      detail: overdueProjects.length + ' proyek aktif memiliki deadline sebelum ' + today + '.',
+      action: 'Tinjau deadline dan hambatan produksi.', route: 'projects', count: overdueProjects.length
+    });
+    if (unknownLeadStatuses.length) diagnostics.push({
+      key: 'unknown-lead-status', priority: 'medium', title: 'Status lead belum dikenali',
+      detail: unknownLeadStatuses.length + ' lead memakai status di luar new, contacted, nego, won, lost.',
+      action: 'Periksa dan petakan status di CRM tanpa mengubah data otomatis.', route: 'leads', count: unknownLeadStatuses.length
+    });
+    if (unknownProjectStatuses.length) diagnostics.push({
+      key: 'unknown-project-status', priority: 'medium', title: 'Status proyek belum dikenali',
+      detail: unknownProjectStatuses.length + ' proyek memakai status di luar plan, ongoing, review, done.',
+      action: 'Periksa status proyek sebelum menghitung backlog.', route: 'projects', count: unknownProjectStatuses.length
+    });
+    if (zeroLeadCampaigns.length) diagnostics.push({
+      key: 'campaign-without-leads', priority: 'medium', title: 'Belanja kampanye tanpa lead tercatat',
+      detail: zeroLeadCampaigns.length + ' kampanye memiliki spend tetapi leadsGenerated bernilai nol.',
+      action: 'Lengkapi angka lead yang dilaporkan platform jika tersedia.', route: 'marketing', count: zeroLeadCampaigns.length
+    });
+    if (possibleDuplicateAdCost) diagnostics.push({
+      key: 'possible-duplicate-ad-cost', priority: 'caution', title: 'Periksa kemungkinan biaya iklan tercatat dua kali',
+      detail: 'Finance memiliki pengeluaran kategori iklan dan Marketing Spend juga memiliki biaya pada periode yang sama.',
+      action: 'Rekonsiliasi transaksi sebelum menggabungkan kedua sumber. Business Map tidak menjumlahkannya.', route: 'finance', count: null
+    });
+
+    return {
+      period: period,
+      today: today,
+      leadCount: leads.length,
+      leadCounts: leadCounts,
+      activeLeadCount: activeLeads.length,
+      estimatedPipelineValue: sum(activeLeads, 'value'),
+      wonLeadCount: wonLeads.length,
+      wonContractValue: sum(wonLeads, 'value'),
+      leadsBySource: groupLeadsBySource(leads),
+      unknownLeadStatuses: unknownLeadStatuses,
+      projectCounts: projectCounts,
+      activeProjectCount: activeProjects.length,
+      overdueProjects: overdueProjects,
+      unknownProjectStatuses: unknownProjectStatuses,
+      cashReceived: cashReceived,
+      cashExpenses: cashExpenses,
+      netCashMovement: cashReceived - cashExpenses,
+      financeAdExpenses: sum(financeAdExpenses, 'amount'),
+      marketingSpend: marketingSpend,
+      reportedMarketingLeads: reportedMarketingLeads,
+      recordedCpl: recordedCpl,
+      campaigns: campaigns,
+      possibleDuplicateAdCost: possibleDuplicateAdCost,
+      diagnostics: diagnostics
+    };
+  }
+
+  function formatRp(value) {
+    return 'Rp ' + Math.round(amount(value)).toLocaleString('id-ID');
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char];
+    });
+  }
+
+  function metricCard(label, value, detail, type) {
+    return '<article class="bg-white rounded-xl border border-stone-200 p-4 min-w-0">' +
+      '<div class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">' + escapeHtml(label) + '</div>' +
+      '<div class="mt-2 text-xl sm:text-2xl font-bold text-stone-900 break-words">' + escapeHtml(value) + '</div>' +
+      '<p class="mt-2 text-xs text-stone-500 leading-relaxed">' + escapeHtml(detail) + '</p>' +
+      '<div class="mt-3 text-[10px] font-semibold text-stone-400">Sumber: ' + escapeHtml(type) + '</div></article>';
+  }
+
+  function renderBusinessMap(data) {
+    const page = root.document && root.document.getElementById('page-business-map');
+    if (!page) return null;
+    const inputStart = root.document.getElementById('bm-start');
+    const inputEnd = root.document.getElementById('bm-end');
+    const defaults = defaultPeriod();
+    if (inputStart && !inputStart.value) inputStart.value = defaults.startDate;
+    if (inputEnd && !inputEnd.value) inputEnd.value = defaults.endDate;
+    const period = { startDate: inputStart ? inputStart.value : defaults.startDate, endDate: inputEnd ? inputEnd.value : defaults.endDate };
+    let metrics;
+    try {
+      metrics = calculateMetrics(data, period);
+    } catch (error) {
+      const status = root.document.getElementById('bm-content');
+      if (status) status.innerHTML = '<div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">' + escapeHtml(error.message) + '</div>';
+      return null;
+    }
+
+    const statusLabels = Object.keys(LEAD_STATUS).map(function (key) {
+      return '<div class="flex items-center justify-between gap-3 text-xs py-1"><span class="text-stone-600">' + escapeHtml(LEAD_STATUS[key]) + '</span><strong class="text-stone-900 tabular-nums">' + metrics.leadCounts[key] + '</strong></div>';
+    }).join('');
+    const sourceRows = metrics.leadsBySource.length ? metrics.leadsBySource.slice(0, 6).map(function (row) {
+      return '<div class="flex items-center justify-between gap-3 text-xs py-2 border-b border-stone-100"><span class="truncate text-stone-600">' + escapeHtml(row.label) + '</span><strong class="text-stone-900 tabular-nums">' + row.count + '</strong></div>';
+    }).join('') : '<p class="text-xs text-stone-400">Belum ada lead pada periode ini.</p>';
+    const projectRows = Object.keys(PROJECT_STATUS).map(function (key) {
+      return '<div class="flex items-center justify-between gap-3 text-xs py-1"><span class="text-stone-600">' + escapeHtml(PROJECT_STATUS[key]) + '</span><strong class="text-stone-900 tabular-nums">' + metrics.projectCounts[key] + '</strong></div>';
+    }).join('');
+    const campaignRows = metrics.campaigns.length ? metrics.campaigns.slice(0, 6).map(function (campaign) {
+      const cpl = campaign.cpl === null ? 'Belum tersedia' : formatRp(campaign.cpl);
+      return '<div class="py-2 border-b border-stone-100"><div class="flex justify-between gap-3 text-xs"><span class="font-semibold text-stone-700 break-words">' + escapeHtml(campaign.platform + ' · ' + campaign.campaign) + '</span><strong class="text-stone-900 whitespace-nowrap">' + formatRp(campaign.spent) + '</strong></div><div class="mt-1 text-[11px] text-stone-500">' + campaign.reportedLeads + ' lead dilaporkan · CPL ' + escapeHtml(cpl) + '</div></div>';
+    }).join('') : '<p class="text-xs text-stone-400">Belum ada catatan campaign pada periode ini.</p>';
+    const overdueRows = metrics.overdueProjects.length ? metrics.overdueProjects.slice(0, 8).map(function (project) {
+      return '<div class="flex items-start justify-between gap-3 py-2 border-b border-stone-100"><div class="min-w-0"><div class="text-xs font-semibold text-stone-800 break-words">' + escapeHtml(project.title || 'Proyek tanpa nama') + '</div><div class="text-[11px] text-stone-500">Deadline ' + escapeHtml(project.deadline) + '</div></div><span class="text-[10px] text-red-700 font-semibold whitespace-nowrap">Terlambat</span></div>';
+    }).join('') : '<p class="text-xs text-stone-400">Tidak ada proyek aktif dengan deadline yang terlewati.</p>';
+    const diagnostics = metrics.diagnostics.length ? metrics.diagnostics.map(function (item) {
+      const tone = item.priority === 'high' ? 'border-red-200 bg-red-50' : item.priority === 'caution' ? 'border-amber-200 bg-amber-50' : 'border-stone-200 bg-white';
+      return '<article class="rounded-xl border p-4 ' + tone + '"><div class="flex items-start justify-between gap-3"><div class="font-semibold text-sm text-stone-900">' + escapeHtml(item.title) + '</div><span class="text-[10px] uppercase font-bold text-stone-500">' + escapeHtml(item.priority) + '</span></div><p class="mt-2 text-xs leading-relaxed text-stone-600">' + escapeHtml(item.detail) + '</p><p class="mt-2 text-xs text-stone-700">' + escapeHtml(item.action) + '</p><button type="button" onclick="nav(\'' + escapeHtml(item.route) + '\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka modul terkait</button></article>';
+    }).join('') : '<div class="bg-white rounded-xl border border-stone-200 p-4 text-xs text-stone-500">Tidak ada pengecualian yang terdeteksi dari data pada periode ini.</div>';
+
+    const content = root.document.getElementById('bm-content');
+    if (!content) return metrics;
+    content.innerHTML =
+      '<div class="grid grid-cols-2 xl:grid-cols-4 gap-3">' +
+        metricCard('Lead masuk', String(metrics.leadCount), 'Jumlah lead berdasarkan tanggal dibuat.', 'Leads · tanggal') +
+        metricCard('Pipeline aktif', formatRp(metrics.estimatedPipelineValue), 'Estimasi nilai lead aktif, bukan pendapatan.', 'Leads · value/status') +
+        metricCard('Nilai deal menang', formatRp(metrics.wonContractValue), 'Nilai kontrak/estimasi lead menang, bukan kas diterima.', 'Leads · status won') +
+        metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status') +
+      '</div>' +
+      '<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">' +
+        '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Market & Conversion</h2><span class="text-[10px] text-stone-400">Lead cohort</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Status lead</div>' + statusLabels + (metrics.leadCounts.unknown ? '<div class="text-xs text-amber-700 mt-2">' + metrics.leadCounts.unknown + ' status tidak dikenali.</div>' : '') + '</div><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Sumber lead</div>' + sourceRows + '</div></div><p class="mt-3 text-[11px] text-stone-400">Status yang dihitung eksplisit: new, contacted, nego, won, lost. Win rate tidak ditampilkan sampai definisi cohort dan kualitas status tervalidasi.</p><button type="button" onclick="nav(\'leads\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka CRM</button></section>' +
+        '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Acquisition & Campaign</h2><span class="text-[10px] text-stone-400">Platform-reported</span></div><div class="grid grid-cols-2 gap-3 mt-3">' +
+          '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Spend tercatat</div><div class="mt-1 text-lg font-bold">' + formatRp(metrics.marketingSpend) + '</div></div>' +
+          '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Lead dilaporkan</div><div class="mt-1 text-lg font-bold">' + metrics.reportedMarketingLeads + '</div></div>' +
+          '<div class="rounded-lg bg-stone-50 p-3 col-span-2"><div class="text-[10px] uppercase text-stone-500">CPL tercatat</div><div class="mt-1 text-lg font-bold">' + (metrics.recordedCpl === null ? 'Belum tersedia' : formatRp(metrics.recordedCpl)) + '</div><div class="text-[10px] text-stone-500 mt-1">Spend Marketing Spend ÷ leadsGenerated. Bukan CPL qualified CRM.</div></div>' +
+        '</div><div class="mt-3">' + campaignRows + '</div><p class="mt-3 text-[11px] text-stone-400">Tidak ada ROAS: campaign belum terhubung secara deterministik ke pembayaran invoice.</p></section>' +
+        '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Delivery & Project Risk</h2><span class="text-[10px] text-stone-400">Status saat ini</span></div><div class="grid grid-cols-2 gap-4 mt-3"><div>' + projectRows + '</div><div><div class="text-[11px] font-semibold uppercase text-stone-400 mb-2">Proyek terlambat</div>' + overdueRows + '</div></div><p class="mt-3 text-[11px] text-stone-400">Status aktif: plan, ongoing, review. Status selain empat nilai yang dikenal ditampilkan sebagai pengecualian.</p><button type="button" onclick="nav(\'projects\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Proyek</button></section>' +
+        '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Finance & Cash</h2><span class="text-[10px] text-stone-400">Cash basis</span></div><div class="grid grid-cols-2 gap-3 mt-3">' +
+          '<div class="rounded-lg bg-emerald-50 p-3"><div class="text-[10px] uppercase text-emerald-700">Kas diterima</div><div class="mt-1 text-lg font-bold text-emerald-800">' + formatRp(metrics.cashReceived) + '</div></div>' +
+          '<div class="rounded-lg bg-red-50 p-3"><div class="text-[10px] uppercase text-red-700">Pengeluaran Finance</div><div class="mt-1 text-lg font-bold text-red-800">' + formatRp(metrics.cashExpenses) + '</div></div>' +
+          '<div class="rounded-lg bg-stone-50 p-3 col-span-2"><div class="text-[10px] uppercase text-stone-500">Pergerakan kas bersih</div><div class="mt-1 text-lg font-bold">' + formatRp(metrics.netCashMovement) + '</div><div class="text-[10px] text-stone-500 mt-1">Kas diterima dikurangi pengeluaran pada Finance.</div></div>' +
+        '</div><p class="mt-3 text-[11px] text-stone-400">Marketing Spend tidak ditambahkan ke pengeluaran Finance. Rekonsiliasi diperlukan untuk mencegah biaya iklan ganda.</p><button type="button" onclick="nav(\'finance\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Finance</button></section>' +
+      '</div>' +
+      '<section class="space-y-3"><div class="flex items-center justify-between gap-3"><h2 class="font-bold text-sm">Prioritas Tindakan</h2><span class="text-[10px] text-stone-400">' + metrics.diagnostics.length + ' pengecualian</span></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + diagnostics + '</div></section>' +
+      '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900"><strong>Batas interpretasi:</strong> nilai pipeline dan deal adalah estimasi/kontrak, bukan kas. Data leadsGenerated berasal dari laporan platform. ROAS, laba, margin, dan atribusi marketing-to-CRM belum ditampilkan sebagai KPI tervalidasi. Data kosong atau status tidak dikenal tidak dianggap nol atau dipetakan otomatis.</div>';
+
+    return metrics;
+  }
+
+  const api = {
+    LEAD_STATUS: LEAD_STATUS,
+    PROJECT_STATUS: PROJECT_STATUS,
+    dateKey: dateKey,
+    defaultPeriod: defaultPeriod,
+    filterByDateRange: filterByDateRange,
+    mapLeadStatus: mapLeadStatus,
+    mapProjectStatus: mapProjectStatus,
+    groupCampaigns: groupCampaigns,
+    calculateMetrics: calculateMetrics,
+    renderBusinessMap: renderBusinessMap
+  };
+  if (root) {
+    root.CSKBusinessMap = api;
+    root.renderBusinessMap = renderBusinessMap;
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : null);
