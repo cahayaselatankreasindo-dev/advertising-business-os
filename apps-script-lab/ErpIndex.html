@@ -342,7 +342,9 @@
   <script src="./project-profitability-engine.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@099819e07b05f10ee216f4d161d3ba16e9bc4be5/lab-erp-assets/finance-engine.js"></script>
 </head>
-<body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">\n<div id="csk-erp-auth-gate" class="fixed inset-0 z-[200000] hidden items-center justify-center bg-slate-950 p-5">
+<body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">
+<button id="csk-erp-logout" type="button" onclick="cskErpLogout()" class="fixed bottom-4 right-4 z-[150000] hidden rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-lg">Keluar</button>
+\n<div id="csk-erp-auth-gate" class="fixed inset-0 z-[200000] hidden items-center justify-center bg-slate-950 p-5">
   <form id="csk-erp-auth-form" class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl space-y-4">
     <div><div class="text-xs font-bold uppercase tracking-widest text-amber-600">Cahaya Selatan Kreasindo</div><h1 class="mt-2 text-2xl font-bold text-slate-900">CSK Business OS</h1><p class="mt-1 text-sm text-slate-500">Masuk menggunakan akun Owner atau Team.</p></div>
     <label class="block text-sm font-semibold text-slate-700">Email<input id="csk-erp-auth-email" type="email" autocomplete="username" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 text-base"></label>
@@ -3618,7 +3620,15 @@
       getData: async () => { cskErpRequireSession(); const data = await safeSync.readCloud(window.CSK_GAS_API_URL, cskErpGetToken()); return { status: 'success', data }; },
       sync: cskErpSync,
       pull: cskErpPull,
-      deleteRecord: async (sheet, id) => cskErpRequest({ action: 'delete', sheet, id }),
+      deleteRecord: async (sheet, id) => {
+        cskErpRequireSession();
+        const remote = await safeSync.readCloud(window.CSK_GAS_API_URL, cskErpGetToken());
+        const rowsBySheet = { Leads: remote.leads, Clients: remote.clients, Projects: remote.projects, Finance: remote.finance, Materials: remote.materials, Cost_Sheets: remote.costSheets, Purchase_Orders: remote.purchaseOrders, Quotations: remote.quotationSnapshots, Commercial_Quotations: remote.quotations, Invoices: remote.invoices, Sales_Orders: remote.salesOrders, Inventory_Transactions: remote.inventoryTransactions, Services: remote.services, Marketing_Spend: remote.marketingSpend, Memory: remote.memory };
+        const row = (rowsBySheet[sheet] || []).find(item => String(item.id) === String(id));
+        if (!row) return { status: 'success', message: 'Data sudah tidak ada.' };
+        const expectedFingerprint = JSON.stringify(Object.keys(row).sort().map(key => [key, row[key]]));
+        return cskErpRequest({ action: 'delete', sheet, id, expectedFingerprint });
+      },
       recordFinanceTransaction: async transaction => cskErpRequest({ action: 'record_finance_transaction', transaction }),
       reserveSalesOrderStock: async salesOrderId => cskErpRequest({ action: 'reserve_sales_order_stock', salesOrderId }),
       releaseSalesOrderReservation: async (salesOrderId, reason) => cskErpRequest({ action: 'release_sales_order_reservation', salesOrderId, reason })
