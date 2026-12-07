@@ -351,6 +351,9 @@
       <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition active">
         <i class="fa fa-tachometer w-5 text-amber-500"></i> Dasbor
       </button>
+      <button onclick="nav('business-map')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+        <i class="fa fa-map w-5 text-orange-500"></i> Business Map
+      </button>
       <button onclick="nav('leads')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-bullseye w-5 text-blue-400"></i> Pilar 1 · Leads CRM
       </button>
@@ -452,17 +455,17 @@
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <div class="text-xs font-semibold text-slate-500 uppercase">Deals Menang</div>
             <div id="stat-won-leads" class="text-2xl md:text-3xl font-bold font-heading text-emerald-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Konversi: <span id="stat-win-rate">0%</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">Win rate (won / resolved): <span id="stat-win-rate">0%</span></div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Omset Kas Masuk</div>
+            <div class="text-xs font-semibold text-slate-500 uppercase">Kas Diterima</div>
             <div id="stat-total-income" class="text-xl md:text-2xl font-bold font-heading text-teal-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Profit: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
+            <div class="text-[11px] text-slate-400 mt-1">Pergerakan Kas: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Margin Laba</div>
+            <div class="text-xs font-semibold text-slate-500 uppercase">Pengeluaran Finance</div>
             <div id="stat-margin-pct" class="text-xl md:text-2xl font-bold font-heading text-amber-600 mt-1">0%</div>
-            <div class="text-[11px] text-slate-400 mt-1">Rasio bersih</div>
+            <div class="text-[11px] text-slate-400 mt-1">Total pengeluaran pada Finance</div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-marketing">
             <div class="text-xs font-semibold text-slate-500 uppercase">Biaya Iklan</div>
@@ -517,25 +520,21 @@
           </div>
         </div>
 
-        <!-- Chart Visualisasi ROAS & CPL -->
+        <!-- Chart CPL berbasis leadsGenerated yang dilaporkan platform -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pillar-marketing">
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-              <i class="fa fa-line-chart text-amber-500"></i> Tren ROAS (Return on Ad Spend)
-            </h3>
-            <div style="height: 220px; position: relative;">
-              <canvas id="chartRoas"></canvas>
-              <div id="chartRoasEmpty" class="chart-empty-state">Belum ada data kampanye untuk menampilkan ROAS.</div>
-            </div>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-              <i class="fa fa-bar-chart text-blue-500"></i> Tren CPL (Cost per Lead) — Rp
+              <i class="fa fa-bar-chart text-blue-500"></i> Tren CPL Tercatat — Rp
             </h3>
             <div style="height: 220px; position: relative;">
               <canvas id="chartCpl"></canvas>
               <div id="chartCplEmpty" class="chart-empty-state">Belum ada data kampanye untuk menampilkan CPL.</div>
             </div>
+            <p class="text-[11px] text-slate-400 mt-2">CPL dihitung dari spend dibagi leadsGenerated. Lead qualified CRM dan ROAS belum teratribusi.</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-amber-200 shadow-sm flex flex-col justify-center">
+            <div class="text-xs font-semibold uppercase text-amber-700">ROAS belum tersedia</div>
+            <p class="text-sm text-slate-600 mt-2 leading-relaxed">Business OS belum memiliki relasi campaign → lead CRM → quotation → pembayaran invoice yang tervalidasi. Nilai kontrak tidak digunakan sebagai revenue iklan.</p>
           </div>
         </div>
 
@@ -712,8 +711,8 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <span class="pillar-badge p5">Pilar 5</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Marketing Spend & ROI</h1>
-            <p class="text-sm text-slate-500">Catat biaya iklan per platform & kampanye. Pantau CPL dan ROAS secara real-time.</p>
+            <h1 class="text-2xl font-bold font-heading text-slate-900">Marketing Spend & Acquisition</h1>
+            <p class="text-sm text-slate-500">Catat belanja iklan, lead yang dilaporkan platform, dan CPL tercatat. ROAS belum tersedia tanpa atribusi pembayaran.</p>
           </div>
           <button onclick="openModal('modal-marketing')" class="bg-pink-600 hover:bg-pink-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
             <i class="fa fa-bullhorn"></i> Catat Iklan
@@ -734,13 +733,13 @@
             <div id="mk-leads" class="text-xl font-bold text-blue-600 mt-1">0</div>
           </div>
           <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500 uppercase">CPL Rata-rata</div>
-            <div id="mk-cpl" class="text-xl font-bold text-amber-600 mt-1">Rp 0</div>
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">CPL Tercatat</div>
+            <div id="mk-cpl" class="text-xl font-bold text-amber-600 mt-1">Belum tersedia</div>
           </div>
         </div>
 
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="font-heading font-bold text-slate-800 text-sm mb-3">ROAS per Platform</h3>
+          <h3 class="font-heading font-bold text-slate-800 text-sm mb-3">Spend & CPL per Platform</h3>
           <div id="mk-roas-table" class="space-y-2 text-xs"></div>
         </div>
 
@@ -766,6 +765,25 @@
         <div id="memory-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
+      <!-- BUSINESS MAP v1: read-only decision layer -->
+      <section id="page-business-map" class="page-content hidden space-y-5 pillar-finance" aria-hidden="true" style="display:none">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          <div>
+            <span class="pillar-badge p5">Owner view · Read only</span>
+            <h1 class="text-2xl font-bold text-stone-900">Business Map</h1>
+            <p class="text-sm text-stone-500 mt-1">Peta ringkas market, acquisition, conversion, delivery, dan cash flow CSK.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-white border border-stone-200 rounded-xl p-3">
+            <label class="text-[10px] font-semibold text-stone-500">Dari tanggal<input id="bm-start" type="date" class="block mt-1 w-full text-xs border rounded-lg p-2" onchange="renderBusinessMap(window.__CSKBusinessMapData || {})"></label>
+            <label class="text-[10px] font-semibold text-stone-500">Sampai tanggal<input id="bm-end" type="date" class="block mt-1 w-full text-xs border rounded-lg p-2" onchange="renderBusinessMap(window.__CSKBusinessMapData || {})"></label>
+          </div>
+        </div>
+        <div class="text-[11px] text-stone-500">Periode memfilter Leads, Finance, dan Marketing Spend. Ringkasan proyek menunjukkan status saat ini; deadline dibandingkan dengan tanggal hari ini.</div>
+        <div id="bm-content" class="space-y-4">
+          <div class="bg-white border border-stone-200 rounded-xl p-5 text-sm text-stone-500">Business Map sedang memuat data lokal yang sudah tersedia.</div>
+        </div>
+      </section>
+
       <!-- 8. ANALYSIS -->
       <section id="page-analysis" class="page-content hidden space-y-6">
         <div>
@@ -775,24 +793,24 @@
 
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Rata-rata Nilai Deal</div>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Rata-rata Nilai Deal Menang</div>
             <div id="ana-avg-deal" class="text-2xl font-bold text-slate-800 mt-2">Rp 0</div>
-            <p class="text-xs text-slate-500 mt-1">Rata-rata omset per klien yang deal.</p>
+            <p class="text-xs text-slate-500 mt-1">Rata-rata estimasi nilai lead berstatus won, bukan kas diterima.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Biaya Iklan vs Omset</div>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Spend Marketing Tercatat</div>
             <div id="ana-adspend-ratio" class="text-2xl font-bold text-amber-600 mt-2">0%</div>
-            <p class="text-xs text-slate-500 mt-1">Persentase pengeluaran iklan dibanding omset.</p>
+            <p class="text-xs text-slate-500 mt-1">Nilai dari Marketing Spend; tidak digabung dengan Finance.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200 pillar-finance">
-            <div class="text-xs font-semibold text-slate-400 uppercase">Kesehatan Margin</div>
-            <div id="ana-health" class="text-2xl font-bold text-emerald-600 mt-2">Sangat Sehat</div>
-            <p class="text-xs text-slate-500 mt-1">Target margin jasa periklanan > 50%.</p>
+            <div class="text-xs font-semibold text-slate-400 uppercase">Profitabilitas</div>
+            <div id="ana-health" class="text-2xl font-bold text-slate-600 mt-2">Belum tersedia</div>
+            <p class="text-xs text-slate-500 mt-1">HPP aktual dan alokasi biaya proyek belum lengkap untuk menghitung laba.</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200 pillar-marketing">
-            <div class="text-xs font-semibold text-slate-400 uppercase">ROAS Bersih</div>
-            <div id="ana-roas" class="text-2xl font-bold text-pink-600 mt-2">0x</div>
-            <p class="text-xs text-slate-500 mt-1">Return over Ad Spend (omset ÷ biaya iklan).</p>
+            <div class="text-xs font-semibold text-slate-400 uppercase">ROAS</div>
+            <div id="ana-roas" class="text-2xl font-bold text-slate-600 mt-2">Belum tersedia</div>
+            <p class="text-xs text-slate-500 mt-1">Belum ada hubungan terverifikasi antara campaign dan pembayaran invoice.</p>
           </div>
         </div>
 
@@ -891,6 +909,7 @@
           <button onclick="mobileGo('clients')"><i class="fa fa-users"></i>Klien</button>
           <button onclick="mobileGo('finance')" class="pillar-finance"><i class="fa fa-line-chart"></i>Keuangan</button>
           <button onclick="mobileGo('marketing')" class="pillar-marketing-mob"><i class="fa fa-bullhorn"></i>Iklan</button>
+          <button onclick="mobileGo('business-map')" class="pillar-finance"><i class="fa fa-map"></i>Business Map</button>
           <button onclick="mobileGo('analysis')"><i class="fa fa-bar-chart"></i>Analisis</button>
           <button onclick="mobileGo('memory')"><i class="fa fa-sticky-note-o"></i>Catatan</button>
           <button onclick="mobileGo('settings')"><i class="fa fa-cog"></i>Pengaturan</button>
@@ -1542,6 +1561,10 @@
     function mobileGo(page) { toggleMobileMore(false); nav(page); }
 
     function nav(page) {
+      if (page === 'business-map' && !isOwnerSession()) {
+        if (typeof showToast === 'function') showToast('Business Map hanya tersedia untuk Owner.', true);
+        return false;
+      }
       const target = document.getElementById('page-' + page);
       if (!target) {
         console.error('CSK navigation target not found:', page);
@@ -1560,6 +1583,7 @@
       target.setAttribute('aria-hidden', 'false');
 
       try {
+        if (page === 'business-map' && typeof window.renderBusinessMap === 'function') window.renderBusinessMap(window.__CSKBusinessMapData || db);
         if (page === 'documents') (window.renderDocuments || renderDocuments)();
         if (page === 'hpp') renderHpp();
         if (page === 'services') renderServices();
@@ -1683,6 +1707,15 @@
       renderMarketing();
       renderMemory();
       renderAnalysis();
+      if (typeof window.renderBusinessMap === 'function') {
+        if (isOwnerSession()) {
+          window.renderBusinessMap(db);
+        } else {
+          window.__CSKBusinessMapData = {};
+          const businessMapContent = document.getElementById('bm-content');
+          if (businessMapContent) businessMapContent.textContent = 'Business Map hanya tersedia untuk Owner.';
+        }
+      }
       (window.renderDocuments || renderDocuments)();
       applyRoleUI();
       renderMarketingCharts(db.marketingSpend, db.finance);
@@ -1695,36 +1728,32 @@
       const totalLeads = db.leads.length;
       const activeLeads = db.leads.filter(l => l.status !== 'won' && l.status !== 'lost').length;
       const wonLeads = db.leads.filter(l => l.status === 'won').length;
-      const winRate = totalLeads ? Math.round((wonLeads / totalLeads) * 100) : 0;
+      const resolvedLeads = db.leads.filter(l => l.status === 'won' || l.status === 'lost').length;
+      const winRate = resolvedLeads ? Math.round((wonLeads / resolvedLeads) * 100) : 0;
 
       const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
       const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
-      // Biaya campaign dicatat terpisah dari transaksi Finance. Sertakan agar
-      // laba dan margin dashboard konsisten dengan halaman Analisis.
-      const totalMktSpend = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const netProfit = totalIncome - totalExpense - totalMktSpend;
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
+      const netCashMovement = totalIncome - totalExpense;
 
       document.getElementById('stat-total-leads').innerText = totalLeads;
       document.getElementById('stat-active-leads').innerText = activeLeads;
       document.getElementById('stat-won-leads').innerText = wonLeads;
       document.getElementById('stat-win-rate').innerText = winRate + '%';
       document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
-      document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
-      document.getElementById('stat-margin-pct').innerText = marginPct + '%';
+      document.getElementById('stat-net-profit').innerText = formatRp(netCashMovement);
+      document.getElementById('stat-margin-pct').innerText = formatRp(totalExpense);
 
-      // Marketing summary
+      // Marketing summary: platform-reported data, separate from Finance.
       const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
       const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
       const totalMktLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
-      const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : 0;
-      const roas = totalSpent > 0 ? (totalIncome / totalSpent).toFixed(1) : '—';
+      const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : null;
 
       document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);
       document.getElementById('mkt-total-budget').innerText = formatRp(totalBudget);
       document.getElementById('mkt-spent').innerText = formatRp(totalSpent);
       document.getElementById('mkt-total-leads').innerText = totalMktLeads;
-      document.getElementById('mkt-cpl').innerText = 'Rp ' + cpl.toLocaleString('id-ID');
+      document.getElementById('mkt-cpl').innerText = cpl === null ? 'Belum tersedia' : formatRp(cpl);
 
       // Active projects on dashboard
       const activeProj = db.projects.filter(p => p.status !== 'done').slice(0, 4);
@@ -2243,14 +2272,54 @@
     // ============== MARKETING SPEND (Pilar 5) ==============
 
     function renderMarketing() {
-      const totalBudget=db.marketingSpend.reduce((a,b)=>a+Number(b.budget||0),0),totalSpent=db.marketingSpend.reduce((a,b)=>a+Number(b.spent||0),0),totalLeads=db.marketingSpend.reduce((a,b)=>a+Number(b.leadsGenerated||0),0),cpl=totalLeads?Math.round(totalSpent/totalLeads):0;
-      document.getElementById('mk-total-budget').innerText=formatRp(totalBudget);document.getElementById('mk-spent').innerText=formatRp(totalSpent);document.getElementById('mk-leads').innerText=totalLeads;document.getElementById('mk-cpl').innerText=formatRp(cpl);
-      const platforms={};db.marketingSpend.forEach(m=>{const p=m.platform||'Lainnya';if(!platforms[p])platforms[p]={spent:0,budget:0,leads:0};platforms[p].spent+=Number(m.spent)||0;platforms[p].budget+=Number(m.budget)||0;platforms[p].leads+=Number(m.leadsGenerated)||0;});
-      const roasEl=document.getElementById('mk-roas-table'),entries=Object.entries(platforms);
-      if(!entries.length)roasEl.innerHTML='<div class="text-xs text-stone-400 text-center py-4">Belum ada data campaign.</div>';
-      else {const wonValue=db.leads.filter(l=>l.status==='won').reduce((s,l)=>s+Number(l.value||0),0),overall=totalSpent?(wonValue/totalSpent).toFixed(2)+'x':'—';let html='<div class="grid grid-cols-2 gap-2 mb-3"><div class="bg-stone-50 border border-stone-100 p-3 rounded-xl text-center"><div class="text-[10px] text-stone-500">Total ROAS</div><div class="font-bold text-stone-900 text-sm mt-1">'+overall+'</div></div><div class="bg-stone-50 border border-stone-100 p-3 rounded-xl text-center"><div class="text-[10px] text-stone-500">CPL Global</div><div class="font-bold text-stone-900 text-sm mt-1">'+formatRp(cpl)+'</div></div></div><div class="space-y-2">';entries.forEach(([platform,d])=>{html+='<article class="rounded-xl bg-stone-50 border border-stone-100 p-3 flex flex-col gap-2"><div class="font-semibold text-xs text-stone-800">'+escapeInvoiceHtml(platform)+'</div><div class="grid grid-cols-3 gap-2 text-[11px]"><div><div class="text-stone-400">Budget</div><b>'+formatRp(d.budget)+'</b></div><div><div class="text-stone-400">CPL</div><b>'+formatRp(d.leads?Math.round(d.spent/d.leads):0)+'</b></div><div><div class="text-stone-400">Leads</div><b>'+d.leads+'</b></div></div></article>';});roasEl.innerHTML=html+'</div>';}
-      const tableEl=document.getElementById('marketing-table');if(!db.marketingSpend.length){tableEl.innerHTML='<div class="p-6 text-center text-xs text-stone-400">Belum ada campaign iklan tercatat.</div>';return;}
-      tableEl.innerHTML=db.marketingSpend.slice().reverse().map(m=>{const id=escapeInvoiceHtml(m.id),remaining=Number(m.budget||0)-Number(m.spent||0);return '<article class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-stone-50/70"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><b class="text-sm text-stone-800 break-words">'+escapeInvoiceHtml(m.campaign||'Campaign')+'</b><span class="px-2 py-1 rounded-full bg-stone-100 text-stone-600 text-[10px]">'+escapeInvoiceHtml(m.platform||'-')+'</span></div><div class="text-[11px] text-stone-400 mt-1">'+escapeInvoiceHtml(m.date||'-')+' · Budget '+formatRp(m.budget)+'</div></div><div class="grid grid-cols-2 sm:flex sm:items-center gap-3 text-xs"><span class="text-stone-500">Terpakai <b class="text-stone-800">'+formatRp(m.spent)+'</b></span><span class="text-stone-500">Sisa <b class="'+(remaining<0?'text-red-600':'text-emerald-700')+'">'+formatRp(remaining)+'</b></span><span class="text-stone-500">Leads <b class="text-stone-800">'+Number(m.leadsGenerated||0)+'</b></span><button onclick="deleteMarketing(\''+id+'\')" class="min-h-9 rounded-lg border border-red-100 bg-red-50 text-red-600 text-xs font-semibold">Hapus</button></div></article>';}).join('');
+      const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
+      const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
+      const totalLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
+      const cpl = totalLeads > 0 ? Math.round(totalSpent / totalLeads) : null;
+      document.getElementById('mk-total-budget').innerText = formatRp(totalBudget);
+      document.getElementById('mk-spent').innerText = formatRp(totalSpent);
+      document.getElementById('mk-leads').innerText = totalLeads;
+      document.getElementById('mk-cpl').innerText = cpl === null ? 'Belum tersedia' : formatRp(cpl);
+
+      const platforms = {};
+      db.marketingSpend.forEach(m => {
+        const platform = m.platform || 'Lainnya';
+        if (!platforms[platform]) platforms[platform] = { spent: 0, budget: 0, leads: 0 };
+        platforms[platform].spent += Number(m.spent) || 0;
+        platforms[platform].budget += Number(m.budget) || 0;
+        platforms[platform].leads += Number(m.leadsGenerated) || 0;
+      });
+      const summary = document.getElementById('mk-roas-table');
+      const entries = Object.entries(platforms);
+      if (!entries.length) {
+        summary.innerHTML = '<div class="text-xs text-stone-400 text-center py-4">Belum ada data campaign.</div>';
+      } else {
+        let content = '<div class="space-y-2">';
+        entries.forEach(([platform, values]) => {
+          const platformCpl = values.leads > 0 ? formatRp(values.spent / values.leads) : 'Belum tersedia';
+          content += '<article class="rounded-xl bg-stone-50 border border-stone-100 p-3 flex flex-col gap-2">' +
+            '<div class="font-semibold text-xs text-stone-800">' + escapeInvoiceHtml(platform) + '</div>' +
+            '<div class="grid grid-cols-3 gap-2 text-[11px]">' +
+              '<div><div class="text-stone-400">Budget</div><b>' + formatRp(values.budget) + '</b></div>' +
+              '<div><div class="text-stone-400">Spend</div><b>' + formatRp(values.spent) + '</b></div>' +
+              '<div><div class="text-stone-400">CPL tercatat</div><b>' + escapeInvoiceHtml(platformCpl) + '</b></div>' +
+            '</div><div class="text-[11px] text-stone-500">Leads dilaporkan: ' + values.leads + '</div></article>';
+        });
+        summary.innerHTML = content + '</div>';
+      }
+
+      const tableEl = document.getElementById('marketing-table');
+      if (!db.marketingSpend.length) {
+        tableEl.innerHTML = '<div class="p-6 text-center text-xs text-stone-400">Belum ada campaign iklan tercatat.</div>';
+        return;
+      }
+      tableEl.innerHTML = db.marketingSpend.slice().reverse().map(m => {
+        const id = escapeInvoiceHtml(m.id);
+        const remaining = Number(m.budget || 0) - Number(m.spent || 0);
+        return '<article class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-stone-50/70">' +
+          '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><b class="text-sm text-stone-800 break-words">' + escapeInvoiceHtml(m.campaign||'Campaign') + '</b><span class="px-2 py-1 rounded-full bg-stone-100 text-stone-600 text-[10px]">' + escapeInvoiceHtml(m.platform || '-') + '</span></div><div class="text-[11px] text-stone-400 mt-1">' + escapeInvoiceHtml(m.date || '-') + ' · Budget ' + formatRp(m.budget) + '</div></div>' +
+          '<div class="grid grid-cols-2 sm:flex sm:items-center gap-3 text-xs"><span class="text-stone-500">Terpakai <b class="text-stone-800">' + formatRp(m.spent) + '</b></span><span class="text-stone-500">Sisa <b class="' + (remaining < 0 ? 'text-red-600' : 'text-emerald-700') + '">' + formatRp(remaining) + '</b></span><span class="text-stone-500">Leads <b class="text-stone-800">' + Number(m.leadsGenerated || 0) + '</b></span><button onclick="deleteMarketing(\'' + id + '\')" class="min-h-9 rounded-lg border border-red-100 bg-red-50 text-red-600 text-xs font-semibold">Hapus</button></div></article>';
+      }).join('');
     }
 
 
@@ -2265,29 +2334,17 @@
     // ============== ANALYSIS ==============
 
     function renderAnalysis() {
-      const wonLeads = db.leads.filter(l => l.status === 'won');
-      const totalWonVal = wonLeads.reduce((a, b) => a + Number(b.value || 0), 0);
-      const avgDeal = wonLeads.length ? Math.round(totalWonVal / wonLeads.length) : 0;
+      const wonLeads = db.leads.filter(lead => lead.status === 'won');
+      const totalWonValue = wonLeads.reduce((total, lead) => total + Number(lead.value || 0), 0);
+      const averageWonValue = wonLeads.length ? Math.round(totalWonValue / wonLeads.length) : 0;
+      const marketingSpend = db.marketingSpend.reduce((total, row) => total + Number(row.spent || 0), 0);
 
-      const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const adSpend = db.finance.filter(f => f.type === 'expense' && f.category && f.category.includes('Iklan')).reduce((a, b) => a + Number(b.amount || 0), 0);
-      const totalMktSpend = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const adRatio = totalIncome ? Math.round(((adSpend + totalMktSpend) / totalIncome) * 100) : 0;
-
-      const netProfit = totalIncome - (db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0) + totalMktSpend);
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
-      const healthLabel = marginPct >= 50 ? 'Sangat Sehat' : marginPct >= 30 ? 'Cukup Sehat' : 'Perlu Perhatian';
-      const healthColor = marginPct >= 50 ? 'text-emerald-600' : marginPct >= 30 ? 'text-amber-600' : 'text-red-600';
-
-      const totalSpentAds = totalMktSpend + adSpend;
-      const roas = totalSpentAds > 0 ? (totalIncome / totalSpentAds).toFixed(2) + 'x' : '—';
-
-      document.getElementById('ana-avg-deal').innerText = formatRp(avgDeal);
-      document.getElementById('ana-adspend-ratio').innerText = adRatio + '%';
-      const healthEl = document.getElementById('ana-health');
-      healthEl.innerText = healthLabel;
-      healthEl.className = 'text-2xl font-bold mt-2 ' + healthColor;
-      document.getElementById('ana-roas').innerText = roas;
+      document.getElementById('ana-avg-deal').innerText = formatRp(averageWonValue);
+      document.getElementById('ana-adspend-ratio').innerText = formatRp(marketingSpend);
+      const profitability = document.getElementById('ana-health');
+      profitability.innerText = 'Belum tersedia';
+      profitability.className = 'text-2xl font-bold mt-2 text-slate-600';
+      document.getElementById('ana-roas').innerText = 'Belum tersedia';
     }
 
     // ============== SUBMIT HANDLERS ==============
@@ -2857,159 +2914,73 @@
       reader.readAsText(file);
     }
 
-    // ============== CHART VISUALISASI ROAS & CPL ==============
-    let chartRoasInstance = null;
+    // ============== CHART CPL TERCATAT ==============
     let chartCplInstance = null;
     let chartWorkloadInstance = null;
 
-    /**
-     * renderMarketingCharts(marketingData, financeData)
-     * Mengelompokkan data kampanye per bulan, menghitung ROAS & CPL bulanan,
-     * lalu merender dua grafik: garis ROAS (amber) dan batang CPL (blue).
-     * Memakai Chart.js v4 dengan pola destroy-before-render agar tidak tumpang tindih.
-     */
-    function renderMarketingCharts(marketingData, financeData) {
-      const chartIds = ['chartRoas', 'chartCpl'];
-      chartIds.forEach(id => {
-        const canvas = document.getElementById(id);
-        const empty = document.getElementById(id + 'Empty');
-        if (canvas) canvas.style.display = 'block';
-        if (empty) empty.style.display = 'none';
-        if (canvas && typeof Chart !== 'undefined') {
-          const existing = Chart.getChart(canvas);
-          if (existing) existing.destroy();
-        }
-      });
-      if (!marketingData || marketingData.length === 0 || typeof Chart === 'undefined') {
-        chartIds.forEach(id => {
-          const canvas = document.getElementById(id);
-          const empty = document.getElementById(id + 'Empty');
-          if (canvas) canvas.style.display = 'none';
-          if (empty) {
-            empty.textContent = typeof Chart === 'undefined'
-              ? 'Grafik belum dapat dimuat. Periksa koneksi internet lalu muat ulang.'
-              : (id === 'chartRoas'
-                ? 'Belum ada data kampanye untuk menampilkan ROAS.'
-                : 'Belum ada data kampanye untuk menampilkan CPL.');
-            empty.style.display = 'flex';
-          }
-        });
+    // CPL hanya memakai spend dan leadsGenerated yang dilaporkan platform.
+    // ROAS tidak ditampilkan sampai relasi campaign ke pembayaran tervalidasi.
+    function renderMarketingCharts(marketingData) {
+      const canvas = document.getElementById('chartCpl');
+      const empty = document.getElementById('chartCplEmpty');
+      if (!canvas) return;
+      if (chartCplInstance) { chartCplInstance.destroy(); chartCplInstance = null; }
+      if (typeof Chart === 'undefined') {
+        canvas.style.display = 'none';
+        if (empty) { empty.textContent = 'Grafik belum dapat dimuat. Periksa koneksi internet lalu muat ulang.'; empty.style.display = 'flex'; }
         return;
       }
+      if (!marketingData || marketingData.length === 0) {
+        canvas.style.display = 'none';
+        if (empty) { empty.textContent = 'Belum ada data kampanye untuk menampilkan CPL.'; empty.style.display = 'flex'; }
+        return;
+      }
+      canvas.style.display = 'block';
+      if (empty) empty.style.display = 'none';
 
-      // Kelompokkan per bulan (format YYYY-MM)
       const monthlyMap = {};
       marketingData.forEach(m => {
-        const monthKey = m.date ? m.date.substring(0, 7) : 'unknown';
-        if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { spent: 0, leads: 0, budget: 0 };
+        const monthKey = m.date ? String(m.date).substring(0, 7) : 'unknown';
+        if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { spent: 0, leads: 0 };
         monthlyMap[monthKey].spent += Number(m.spent) || 0;
         monthlyMap[monthKey].leads += Number(m.leadsGenerated) || 0;
-        monthlyMap[monthKey].budget += Number(m.budget) || 0;
       });
       const sortedMonths = Object.keys(monthlyMap).sort();
-      const labels = sortedMonths.map(m => {
-        const [y, mon] = m.split('-');
-        return ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'][parseInt(mon)-1] + ' ' + y;
+      const labels = sortedMonths.map(month => {
+        const [year, monthNumber] = month.split('-');
+        return ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'][parseInt(monthNumber, 10) - 1] + ' ' + year;
       });
-      const spentByMonth = sortedMonths.map(m => monthlyMap[m].spent);
-      const leadsByMonth = sortedMonths.map(m => monthlyMap[m].leads);
-
-      // Hitung ROAS & CPL per bulan
-      const totalIncome = (financeData || []).filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-      // ROAS global per bulan = total income / cumulative spent (running total)
-      const roasByMonth = [];
-      let cumSpent = 0;
-      for (let i = 0; i < sortedMonths.length; i++) {
-        cumSpent += spentByMonth[i];
-        roasByMonth.push(cumSpent > 0 ? (totalIncome / cumSpent).toFixed(2) : '—');
-      }
-      // CPL per bulan
-      const cplByMonth = leadsByMonth.map((l, i) => l > 0 ? Math.round(spentByMonth[i] / l) : 0);
-
-      // === DESTROY instances lama sebelum render baru ===
-      const roasCanvas = document.getElementById('chartRoas');
-      const cplCanvas = document.getElementById('chartCpl');
-
-      if (chartRoasInstance) { chartRoasInstance.destroy(); chartRoasInstance = null; }
-      if (chartCplInstance) { chartCplInstance.destroy(); chartCplInstance = null; }
-
-      const gridColor = 'rgba(148, 163, 184, 0.2)';
-      const tickColor = '#64748B';
-
-      // Chart ROAS — garis (line)
-      if (roasCanvas) {
-        const ctxRoas = roasCanvas.getContext('2d');
-        chartRoasInstance = new Chart(ctxRoas, {
-          type: 'line',
-          data: {
-            labels: labels,
-            datasets: [{
-              label: 'ROAS',
-              data: roasByMonth.map(v => typeof v === 'number' ? v : parseFloat(v) || 0),
-              borderColor: '#D97706',
-              backgroundColor: 'rgba(217, 119, 6, 0.1)',
-              borderWidth: 2.5,
-              fill: true,
-              tension: 0.35,
-              pointBackgroundColor: '#D97706',
-              pointRadius: 4,
-              pointHoverRadius: 6
-            }]
+      const cplValues = sortedMonths.map(month => {
+        const row = monthlyMap[month];
+        return row.leads > 0 ? Math.round(row.spent / row.leads) : null;
+      });
+      chartCplInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'CPL tercatat (Rp)',
+            data: cplValues,
+            backgroundColor: 'rgba(59, 130, 246, 0.75)',
+            borderColor: '#3B82F6',
+            borderWidth: 1,
+            borderRadius: 6,
+            barPercentage: 0.6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ctx.parsed.y == null ? 'CPL belum tersedia' : 'CPL: ' + formatRp(ctx.parsed.y) } }
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: ctx => 'ROAS: ' + ctx.parsed.y + 'x'
-                }
-              }
-            },
-            scales: {
-              x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
-              y: { ticks: { color: tickColor, callback: v => v + 'x' }, grid: { color: gridColor }, beginAtZero: true }
-            }
+          scales: {
+            x: { ticks: { color: '#64748B', font: { size: 11 } }, grid: { display: false } },
+            y: { ticks: { color: '#64748B', callback: value => 'Rp ' + (value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value) }, grid: { color: 'rgba(148, 163, 184, 0.2)' }, beginAtZero: true }
           }
-        });
-      }
-
-      // Chart CPL — batang (bar)
-      if (cplCanvas) {
-        const ctxCpl = cplCanvas.getContext('2d');
-        chartCplInstance = new Chart(ctxCpl, {
-          type: 'bar',
-          data: {
-            labels: labels,
-            datasets: [{
-              label: 'CPL (Rp)',
-              data: cplByMonth,
-              backgroundColor: 'rgba(59, 130, 246, 0.75)',
-              borderColor: '#3B82F6',
-              borderWidth: 1,
-              borderRadius: 6,
-              barPercentage: 0.6
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: ctx => 'CPL: ' + formatRp(ctx.parsed.y)
-                }
-              }
-            },
-            scales: {
-              x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false } },
-              y: { ticks: { color: tickColor, callback: v => 'Rp ' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v) }, grid: { color: gridColor }, beginAtZero: true }
-            }
-          }
-        });
-      }
+        }
+      });
     }
 
     // ============== CHART VISUALISASI BEBAN KERJA TIM (WORKLOAD) ==============
@@ -3122,5 +3093,6 @@
   </script>
   <script src="./commercial-documents.js"></script>
   <script src="./crm-upgrade.js"></script>
+  <script src="./business-map.js"></script>
 </body>
 </html>

@@ -32,7 +32,11 @@ jobs:
           node --check backend-auth.test.cjs
           node --check crm-upgrade.js
           node --check crm-upgrade.test.cjs
+          node --check business-map.js
+          node --check business-map.test.cjs
           node --check deal-conversion.test.cjs
+      - name: Business Map metric invariants
+        run: node business-map.test.cjs
       - name: Mapping and RBAC integration tests
         run: node mapping.test.js
       - name: Commercial Document Center tests

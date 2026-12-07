@@ -160,8 +160,11 @@ assert.ok(html.includes('escapeInvoiceHtml(m.content||m.note||\'\')'), 'strategy
 assert.ok(html.includes('escapeInvoiceHtml(p.title || \'Tanpa nama proyek\')'), 'dashboard project titles are escaped');
 assert.ok(html.includes('escapeInvoiceHtml(p.client || \'-\')'), 'dashboard client names are escaped');
 
-assert.ok(html.includes('const netProfit = totalIncome - totalExpense - totalMktSpend;'), 'dashboard net profit includes separately tracked marketing spend');
-assert.ok(html.includes('const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;'), 'dashboard margin uses corrected net profit');
+assert.ok(html.includes('const netCashMovement = totalIncome - totalExpense;'), 'dashboard cash movement uses Finance cash records only');
+assert.ok(html.includes('const winRate = resolvedLeads ? Math.round((wonLeads / resolvedLeads) * 100) : 0;'), 'dashboard win rate uses resolved lead outcomes');
+assert.ok(html.includes("const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : null;"), 'zero marketing lead denominator remains undefined');
+assert.ok(html.includes("cpl === null ? 'Belum tersedia'"), 'zero-denominator CPL is displayed as unavailable');
+assert.ok(!html.includes('const roas = totalSpent > 0'), 'dashboard does not infer ROAS from unattributed cash income');
 
 const waStart = html.indexOf('function copyInvoiceWA()');
 const waEnd = html.indexOf('function submitFinance(e)', waStart);
