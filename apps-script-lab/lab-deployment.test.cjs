@@ -128,6 +128,15 @@ assert.ok(
   'Index template apiUrl must be assigned before evaluate()');
 assert.ok(index.includes('<meta name="csk-gas-api-url" content="<?= apiUrl ?>">'),
   'Index.html must consume the injected apiUrl');
+const pinnedAssetCommit = '0caebd190ffb1dadae753145e3920697f161ead1';
+for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 'persona-leads.js', 'operations-core.js']) {
+  assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
+    'private LAB must load the pinned, versioned ' + asset + ' asset');
+}
+assert.match(index, /#csk-auth-gate\\s*\\{[\\s\\S]*?display:\\s*flex/);
+assert.match(index, /#csk-auth-gate\\.hidden\\s*\\{\\s*display:\\s*none/);
+assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\\bhidden\\b/,
+  'private login gate must be visible before application JavaScript initializes');
 
 const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
 const doGetCalls = [];
