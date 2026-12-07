@@ -28,8 +28,8 @@ const opening = {
   movement: 'opening',
   qty: 12,
   unit: material.unit,
-  date: '2026-12-08',
-  createdAt: '2026-12-08T08:00:00.000Z'
+  date: '2026-12-07',
+  createdAt: '2026-12-07T08:00:00.000Z'
 };
 const reservation = {
   id: 'QA-LAB-RSV-0001',
