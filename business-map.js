@@ -27,7 +27,7 @@
       return fields.year + '-' + fields.month + '-' + fields.day;
     }
     const text = String(value || '').trim();
-    const match = text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ]) /);
+    const match = text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ])/);
     const dateText = match ? match[1] : (/^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null);
     if (!dateText) return null;
     const parts = dateText.split('-').map(Number);
