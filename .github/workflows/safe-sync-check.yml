@@ -154,6 +154,10 @@ jobs:
           node --check --input-type=commonjs < security/guard-erp-lab.js
           node --check sync-safe-erp.js
           node apps-script-lab/erp-backend-parity.test.cjs
+          node --check lab-erp-assets/inventory.js
+          node --check lab-erp-assets/inventory-engine.js
+          node --check lab-erp-assets/inventory-ui.test.cjs
+          node lab-erp-assets/inventory-ui.test.cjs
           node sync-safe-erp.test.cjs
           node apps-script-lab/lab-deployment.test.cjs
           node apps-script-lab/tinyfish-service.test.cjs
