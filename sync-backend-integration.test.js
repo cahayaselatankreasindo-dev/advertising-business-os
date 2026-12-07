@@ -78,7 +78,7 @@ function createBackend() {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
         getId: () => '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg',
-        getName: () => 'CSK LAB - DATA DUMMY - TERISOLASI',
+        getName: () => 'TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI',
         getSheetByName: key => tables[key] || null,
         insertSheet: key => tables[key] = sheet([]),
         getSheets: () => Object.values(tables),
