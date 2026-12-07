@@ -97,6 +97,21 @@ test('comparison period uses the immediately preceding equal-length date window'
   assert.equal(result.comparison.marketingSpend, 0);
 });
 
+test('comparison uses equal-length prior dates and avoids percentage from a zero baseline', function () {
+  const result = businessMap.calculateMetrics({
+    leads: [{ date: '2026-12-01', status: 'new', value: 0 }],
+    projects: [],
+    finance: [{ date: '2026-12-01', type: 'income', amount: 100 }],
+    marketingSpend: []
+  }, { startDate: '2026-12-01', endDate: '2026-12-08', today: '2026-12-08' });
+  assert.equal(result.comparison.startDate, '2026-11-23');
+  assert.equal(result.comparison.endDate, '2026-11-30');
+  assert.equal(result.comparison.leadCount, 0);
+  assert.equal(result.comparison.cashReceived, 0);
+  assert.equal(result.leadCount, 1);
+  assert.equal(result.cashReceived, 100);
+});
+
 test('calculations do not mutate input records', function () {
   const frozen = Object.freeze({
     leads: Object.freeze(sample.leads.map(row => Object.freeze({ ...row }))),
