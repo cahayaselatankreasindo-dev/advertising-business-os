@@ -857,10 +857,17 @@ function erpCostSheetSnapshotFromRow_(row) {
   });
 }
 
-function erpValidateCommercialDocumentsBeforeMerge_(ss, sheetName, incomingRows) {
+function erpValidateCommercialDocumentsBeforeMerge_(ss, sheetName, incomingRows, incomingCostSheets) {
   if (!Array.isArray(incomingRows)) throw new Error("INVALID_COMMERCIAL_DOCUMENTS");
   var currentRows = erpReadSheetData_(ss, sheetName);
   var currentCostSheets = erpReadSheetData_(ss, "Cost_Sheets");
+  (incomingCostSheets || []).forEach(function(sheet) {
+    if (!sheet || !sheet.id) return;
+    var copy = Object.assign({}, sheet);
+    if (Array.isArray(sheet.items)) copy.itemsJson = JSON.stringify(sheet.items);
+    var index = currentCostSheets.findIndex(function(existing) { return String(existing.id) === String(copy.id); });
+    if (index >= 0) currentCostSheets[index] = copy; else currentCostSheets.push(copy);
+  });
   var currentById = {};
   currentRows.forEach(function(row) { currentById[String(row.id || "")] = row; });
   incomingRows.forEach(function(row) {
@@ -932,12 +939,14 @@ function erpValidateCommercialDocumentsBeforeMerge_(ss, sheetName, incomingRows)
   return true;
 }
 
-function erpMergeCommercialQuotationsSafely_(ss, incomingQuotations) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function erpMergeCommercialQuotationsSafely_(ss, incomingQuotations, syncPrevalidated) {
+  var lock = null;
+  if (!syncPrevalidated) { lock = LockService.getScriptLock(); lock.waitLock(30000); }
   try {
-    erpValidateCommercialDocumentsBeforeMerge_(ss, "Commercial_Quotations", incomingQuotations);
-    erpAssertUniqueCommercialDocumentNumbers_(ss, "Commercial_Quotations", incomingQuotations);
+    if (!syncPrevalidated) {
+      erpValidateCommercialDocumentsBeforeMerge_(ss, "Commercial_Quotations", incomingQuotations);
+      erpAssertUniqueCommercialDocumentNumbers_(ss, "Commercial_Quotations", incomingQuotations);
+    }
     var normalized = (incomingQuotations || []).map(function(item) {
       var copy = Object.assign({}, item);
       copy.linesJson = JSON.stringify(item.lines || []);
@@ -945,9 +954,7 @@ function erpMergeCommercialQuotationsSafely_(ss, incomingQuotations) {
       return copy;
     });
     return erpMergeSheet_(ss, "Commercial_Quotations", normalized);
-  } finally {
-    lock.releaseLock();
-  }
+  } finally { if (lock) lock.releaseLock(); }
 }
 
 
@@ -1004,16 +1011,14 @@ function erpValidateFinanceBeforeMerge_(ss, incomingFinance) {
   return true;
 }
 
-function erpMergeFinanceSafely_(ss, incomingFinance) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function erpMergeFinanceSafely_(ss, incomingFinance, syncPrevalidated) {
+  var lock = null;
+  if (!syncPrevalidated) { lock = LockService.getScriptLock(); lock.waitLock(30000); }
   try {
     var incoming = Array.isArray(incomingFinance) ? incomingFinance : [];
-    erpValidateFinanceBeforeMerge_(ss, incoming);
+    if (!syncPrevalidated) erpValidateFinanceBeforeMerge_(ss, incoming);
     return erpMergeSheet_(ss, "Finance", incoming);
-  } finally {
-    lock.releaseLock();
-  }
+  } finally { if (lock) lock.releaseLock(); }
 }
 
 function erpAssertUniqueInvoiceQuotationSources_(ss, incomingInvoices) {
@@ -1049,35 +1054,62 @@ function erpAssertUniqueInvoiceQuotationSources_(ss, incomingInvoices) {
   return true;
 }
 
-function erpMergeInvoicesSafely_(ss, incomingInvoices) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function erpMergeInvoicesSafely_(ss, incomingInvoices, syncPrevalidated) {
+  var lock = null;
+  if (!syncPrevalidated) { lock = LockService.getScriptLock(); lock.waitLock(30000); }
   try {
-    erpValidateCommercialDocumentsBeforeMerge_(ss, "Invoices", incomingInvoices);
-    erpAssertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices);
-    erpAssertUniqueInvoiceQuotationSources_(ss, incomingInvoices);
-    erpAssertPaidInvoiceChangesAllowed_(ss, incomingInvoices);
+    if (!syncPrevalidated) {
+      erpValidateCommercialDocumentsBeforeMerge_(ss, "Invoices", incomingInvoices);
+      erpAssertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices);
+      erpAssertUniqueInvoiceQuotationSources_(ss, incomingInvoices);
+      erpAssertPaidInvoiceChangesAllowed_(ss, incomingInvoices);
+    }
     var normalized = (incomingInvoices || []).map(function(item) {
       var copy = Object.assign({}, item);
       copy.linesJson = JSON.stringify(item.lines || []);
       return copy;
     });
     return erpMergeSheet_(ss, "Invoices", normalized);
-  } finally {
-    lock.releaseLock();
-  }
+  } finally { if (lock) lock.releaseLock(); }
 }
 // Validasi server-side Sales Order: quotation approved, satu SO per quotation,
 // transisi status terkendali, dan pelepasan produksi berdasarkan pembayaran DP terverifikasi.
-function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders) {
+function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects, incomingCostSheets, incomingQuotations, incomingInvoices) {
   if (!Array.isArray(incomingOrders)) throw new Error("INVALID_SALES_ORDERS");
   erpEnsureSheet_(ss, "Sales_Orders", ERP_FIELD_MAP.Sales_Orders.headers);
   var existingOrders = erpReadSheetData_(ss, "Sales_Orders");
   var costSheets = erpReadSheetData_(ss, "Cost_Sheets");
+  (incomingCostSheets || []).forEach(function(sheet) {
+    if (!sheet || !sheet.id) return;
+    var copy = Object.assign({}, sheet);
+    if (Array.isArray(sheet.items)) copy.itemsJson = JSON.stringify(sheet.items);
+    var index = costSheets.findIndex(function(existing) { return String(existing.id) === String(copy.id); });
+    if (index >= 0) costSheets[index] = copy; else costSheets.push(copy);
+  });
   var quotations = erpReadSheetData_(ss, "Commercial_Quotations");
+  (incomingQuotations || []).forEach(function(row) {
+    if (!row || !row.id) return;
+    var copy = Object.assign({}, row);
+    if (Array.isArray(row.lines)) copy.linesJson = JSON.stringify(row.lines);
+    if (row.sourceCostSheetSnapshot) copy.sourceCostSheetSnapshotJson = JSON.stringify(row.sourceCostSheetSnapshot);
+    var index = quotations.findIndex(function(existing) { return String(existing.id) === String(copy.id); });
+    if (index >= 0) quotations[index] = copy; else quotations.push(copy);
+  });
   var invoices = erpReadSheetData_(ss, "Invoices");
+  (incomingInvoices || []).forEach(function(row) {
+    if (!row || !row.id) return;
+    var copy = Object.assign({}, row);
+    if (Array.isArray(row.lines)) copy.linesJson = JSON.stringify(row.lines);
+    var index = invoices.findIndex(function(existing) { return String(existing.id) === String(copy.id); });
+    if (index >= 0) invoices[index] = copy; else invoices.push(copy);
+  });
   var payments = erpReadSheetData_(ss, "Invoice_Payments");
   var projects = erpReadSheetData_(ss, "Projects");
+  (incomingProjects || []).forEach(function(project) {
+    if (!project || !project.id) return;
+    var index = projects.findIndex(function(existing) { return String(existing.id) === String(project.id); });
+    if (index >= 0) projects[index] = project; else projects.push(project);
+  });
   var seenIds = {};
   var seenQuotes = {};
   var seenNumbers = {};
@@ -1475,7 +1507,7 @@ function erpReleaseSalesOrderReservation_(ss, salesOrderId, reason, identity) {
 // and the full dated ledger before any new row is merged.
 var ERP_INVENTORY_TRANSACTION_ID_PATTERN_ = /^(?:QA-LAB-|TEST-)ITX-[A-Za-z0-9_-]{8,100}$/;
 
-function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, incomingPurchaseOrders, incomingSalesOrders, incomingMaterials) {
+function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, incomingPurchaseOrders, incomingSalesOrders, incomingMaterials, incomingProjects) {
   if (!Array.isArray(incomingTransactions)) throw new Error("INVALID_INVENTORY_TRANSACTIONS");
   erpEnsureSheet_(ss, "Inventory_Transactions", ERP_FIELD_MAP.Inventory_Transactions.headers);
   erpEnsureAllHeaders_(ss, "Inventory_Transactions");
@@ -1492,6 +1524,11 @@ function erpValidateInventoryTransactionsBeforeMerge_(ss, incomingTransactions, 
     else materials.push(incomingMaterial);
   });
   var projects = erpReadSheetData_(ss, "Projects");
+  (incomingProjects || []).forEach(function(project) {
+    if (!project || !project.id) return;
+    var index = projects.findIndex(function(existing) { return String(existing.id) === String(project.id); });
+    if (index >= 0) projects[index] = project; else projects.push(project);
+  });
   var purchaseOrders = erpReadSheetData_(ss, "Purchase_Orders");
   var salesOrders = erpReadSheetData_(ss, "Sales_Orders");
   var salesOrderById = {};
@@ -1761,14 +1798,14 @@ function erpDoPost_(e) {
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
-          if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || []);
-          if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders);
+          if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
+          if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
           if (payload.quotations) {
-            erpValidateCommercialDocumentsBeforeMerge_(ss, "Commercial_Quotations", payload.quotations);
+            erpValidateCommercialDocumentsBeforeMerge_(ss, "Commercial_Quotations", payload.quotations, payload.costSheets || []);
             erpAssertUniqueCommercialDocumentNumbers_(ss, "Commercial_Quotations", payload.quotations);
           }
           if (payload.invoices) {
-            erpValidateCommercialDocumentsBeforeMerge_(ss, "Invoices", payload.invoices);
+            erpValidateCommercialDocumentsBeforeMerge_(ss, "Invoices", payload.invoices, payload.costSheets || []);
             erpAssertUniqueCommercialDocumentNumbers_(ss, "Invoices", payload.invoices);
             erpAssertUniqueInvoiceQuotationSources_(ss, payload.invoices);
             erpAssertPaidInvoiceChangesAllowed_(ss, payload.invoices);
@@ -1778,7 +1815,7 @@ function erpDoPost_(e) {
           if (payload.leads)          mergeSummary.Leads           = erpMergeSheet_(ss, "Leads", payload.leads);
           if (payload.clients)        mergeSummary.Clients         = erpMergeSheet_(ss, "Clients", payload.clients);
           if (payload.projects)       mergeSummary.Projects        = erpMergeSheet_(ss, "Projects", payload.projects);
-          if (payload.finance)        mergeSummary.Finance         = erpMergeFinanceSafely_(ss, payload.finance);
+          if (payload.finance)        mergeSummary.Finance         = erpMergeFinanceSafely_(ss, payload.finance, true);
           if (payload.memory)         mergeSummary.Memory          = erpMergeSheet_(ss, "Memory", payload.memory);
           if (payload.marketingSpend) mergeSummary.Marketing_Spend = erpMergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
           if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
@@ -1800,8 +1837,8 @@ function erpDoPost_(e) {
               : 0;
           }
           if (payload.quotationSnapshots) mergeSummary.Quotations = erpMergeSheet_(ss, "Quotations", payload.quotationSnapshots.map(function(x){ var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y; }));
-          if (payload.quotations) mergeSummary.Commercial_Quotations = erpMergeCommercialQuotationsSafely_(ss, payload.quotations);
-          if (payload.invoices) mergeSummary.Invoices = erpMergeInvoicesSafely_(ss, payload.invoices);
+          if (payload.quotations) mergeSummary.Commercial_Quotations = erpMergeCommercialQuotationsSafely_(ss, payload.quotations, true);
+          if (payload.invoices) mergeSummary.Invoices = erpMergeInvoicesSafely_(ss, payload.invoices, true);
 
           return erpJsonResponse_({ status: "success", message: "Data di-merge; data lama yang tidak dikirim tetap dipertahankan.", summary: mergeSummary });
         } finally {
