@@ -6,20 +6,34 @@
   "use strict";
   const LEAD_STATUSES = ["new", "contacted", "nego", "won", "lost"];
   const PROJECT_STATUSES = ["plan", "ongoing", "review", "done"];
+  const ACTIVE_LEAD_STATUSES = new Set(["new", "contacted", "nego"]);
   function normalizeText(value) {
     return String(value == null ? "" : value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   }
-  function toISODate(value) {
-    if (value instanceof Date && !Number.isNaN(value.getTime())) {
-      return value.getFullYear() + "-" + String(value.getMonth()+1).padStart(2,"0") + "-" + String(value.getDate()).padStart(2,"0");
-    }
-    const raw=String(value == null ? "" : value).trim();
-    const match=raw.match(/^(\d{4}-\d{2}-\d{2})/);
-    if(!match)return "";
-    const parts=match[1].split("-").map(Number), check=new Date(parts[0],parts[1]-1,parts[2]);
-    return check.getFullYear()===parts[0]&&check.getMonth()===parts[1]-1&&check.getDate()===parts[2]?match[1]:"";
+  function jakartaDateISO(date) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(date);
+    const fields = Object.create(null);
+    parts.forEach(part => { fields[part.type] = part.value; });
+    return fields.year + "-" + fields.month + "-" + fields.day;
   }
-  function todayISO(now){return toISODate(now instanceof Date?now:new Date());}
+  function toISODate(value) {
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime()) ? "" : jakartaDateISO(value);
+    }
+    const raw = String(value == null ? "" : value).trim();
+    const match = raw.match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ])/);
+    if (!match) return "";
+    const dateText = match[1];
+    const parts = dateText.split("-").map(Number);
+    const check = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    if (check.getUTCFullYear() !== parts[0] || check.getUTCMonth() !== parts[1] - 1 || check.getUTCDate() !== parts[2]) return "";
+    if (raw === dateText) return dateText;
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? "" : jakartaDateISO(parsed);
+  }
+  function todayISO(now) { return toISODate(now instanceof Date ? now : new Date()); }
   function getLeadFollowUpState(lead,today){
     const date=toISODate(lead&&lead.nextFollowUp);if(!date)return "unscheduled";
     const current=toISODate(today)||todayISO();return date<current?"overdue":date===current?"today":"scheduled";
@@ -39,7 +53,10 @@
     return (Array.isArray(leads)?leads:[]).filter(lead=>{
       if(opts.status&&opts.status!=="all"&&normalizeText(lead.status)!==normalizeText(opts.status))return false;
       if(!leadMatchesQuery(lead,opts.query))return false;
-      if(opts.followUp&&opts.followUp!=="all"&&getLeadFollowUpState(lead,today)!==opts.followUp)return false;
+      if(opts.followUp&&opts.followUp!=="all"){
+        if(!lead||!ACTIVE_LEAD_STATUSES.has(normalizeText(lead.status)))return false;
+        if(getLeadFollowUpState(lead,today)!==opts.followUp)return false;
+      }
       return true;
     });
   }
@@ -62,7 +79,7 @@
     return {completed:completed,total:total,percent:Math.round(completed/total*100)};
   }
   function summarizeCRM(leads,projects,today){
-    const active=(Array.isArray(leads)?leads:[]).filter(lead=>!["won","lost"].includes(normalizeText(lead.status)));
+    const active=(Array.isArray(leads)?leads:[]).filter(lead=>lead&&ACTIVE_LEAD_STATUSES.has(normalizeText(lead.status)));
     const overdueLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="overdue").sort((a,b)=>toISODate(a.nextFollowUp).localeCompare(toISODate(b.nextFollowUp)));
     const dueTodayLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="today");
     const unscheduledLeads=active.filter(lead=>getLeadFollowUpState(lead,today)==="unscheduled");
