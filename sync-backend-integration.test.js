@@ -13,6 +13,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createEngine } = require('./sync-safe.js');
 
+const labSelfTestSource = fs.readFileSync(path.join(__dirname, 'apps-script', 'LabSelfTest.gs'), 'utf8');
+const labSheetIdMatch = labSelfTestSource.match(/var CSK_LAB_SHEET_ID = ["']([^"']+)["'];/);
+assert.ok(labSheetIdMatch, 'LAB spreadsheet ID must be declared in LabSelfTest.gs');
+const labSheetId = labSheetIdMatch[1];
+
 function sheet(headers) {
   const rows = [headers.slice()];
   let dataRangeReadCount = 0;
@@ -77,7 +82,7 @@ function createBackend() {
   const backend = {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
-        getId: () => '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y',
+        getId: () => labSheetId,
         getName: () => 'TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI',
         getSheetByName: key => tables[key] || null,
         insertSheet: key => tables[key] = sheet([]),
@@ -414,7 +419,7 @@ test('LAB gateway guard allows only authorized synthetic data', () => {
   const secret = 'LAB-TEST-SECURE-TOKEN-ONLY-DO-NOT-REUSE';
   ctx.PropertiesService.getScriptProperties().setProperty('API_TOKEN', secret);
   assert.equal(ctx.cskLabGuardRead_().getId(),
-    '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y');
+    labSheetId);
   const guardSmoke = ctx.cskLabRunGuardNegativeTests();
   assert.equal(guardSmoke.status,'LAB_GUARD_PASS');
   assert.equal(guardSmoke.blockedUnsafeRequests,18);
