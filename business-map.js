@@ -219,6 +219,7 @@
   function renderBusinessMap(data) {
     const page = root.document && root.document.getElementById('page-business-map');
     if (!page) return null;
+    root.__CSKBusinessMapData = data || {};
     const inputStart = root.document.getElementById('bm-start');
     const inputEnd = root.document.getElementById('bm-end');
     const defaults = defaultPeriod();
