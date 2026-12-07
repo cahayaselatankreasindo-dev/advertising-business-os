@@ -60,6 +60,19 @@ const claspBackend = fs.readFileSync('apps-script/Code.gs', 'utf8').trimEnd();
 assert.equal(canonicalBackend, claspBackend, 'backend: canonical source and Apps Script upload copy stay identical');
 assert.match(canonicalBackend, /function onOpen\(e\)[\s\S]*?createMenu\("CSK Security"\)[\s\S]*?addToUi\(\)/, 'backend: spreadsheet menu exposes PIN setup and rotation');
 
+assert.match(canonicalBackend, /function importWebsiteLeadsToCRM\(\)/, 'website import: Owner import function exists');
+assert.match(canonicalBackend, /CSK_WEBSITE_INTAKE_SPREADSHEET_ID/, 'website import: source spreadsheet ID is saved once');
+assert.match(canonicalBackend, /function cskRequireWebsiteOwner_\(\)/, 'website import: Owner-only execution guard exists');
+assert.match(canonicalBackend, /\.addItem\("Import Lead Website",\s*"importWebsiteLeadsToCRM"\)/, 'website import: Google Sheets menu exposes the import action');
+const websiteImporter = canonicalBackend.match(/function importWebsiteLeadsToCRM\(\)[\s\S]*?\n\}/);
+assert.ok(websiteImporter, 'website import: importer implementation exists');
+assert.doesNotMatch(websiteImporter[0], /deleteRow|clearContent|overwriteSheet|autoTriggerPillars/, 'website import: does not delete or alter other CRM data');
+assert.match(websiteImporter[0], /existingIds\[id\] \|\| seenIds\[id\]/, 'website import: source IDs are deduplicated');
+assert.match(websiteImporter[0], /mergeSheet\(crmSpreadsheet,\s*"Leads",\s*newLeads\)/, 'website import: writes only to Leads');
+assert.match(canonicalBackend, /function cskWebsiteFindColumn_\(/, 'website import: header-based mapping helper exists');
+assert.match(canonicalBackend, /cskWebsiteExtractLine_\(message,\s*"Email"\)/, 'website import: email can be recovered from form message');
+
+
 const guard = fs.readFileSync('security/guard.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const appScript = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
