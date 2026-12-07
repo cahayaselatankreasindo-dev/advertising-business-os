@@ -578,11 +578,11 @@ function forbiddenResponse_(message) {
 // ============== GET — DISABLED (AUTHENTICATED READS USE POST) ==============
 
 function doGet(e) {
+  var isAppView = !!(e && e.parameter && e.parameter.view === "app");
   try {
     // The Web App manifest is restricted to MYSELF / USER_DEPLOYING.
-    // Serve the inert setup form without backend guards; its submit handler
-    // independently verifies the exact dummy spreadsheet and effective Owner.
-    // This keeps first-run setup available before API tokens or guard files are ready.
+    // The setup form is inert until its server-side submit handler validates Owner,
+    // the exact dummy spreadsheet, and the one-time setup constraints.
     if (e && e.parameter && e.parameter.view === "pin-setup") {
       var setupOutput = HtmlService.createHtmlOutputFromFile("PinSetup");
       return setupOutput
@@ -590,21 +590,47 @@ function doGet(e) {
         .setTitle("CSK LAB — PIN Setup");
     }
 
-    // All other GET routes remain behind the full LAB guard, including API-token checks.
-    cskLabRequireDummySheet_();
-    cskLabGuardRead_();
     if (e && e.parameter && e.parameter.view === "app") {
+      // This GET serves only the static login shell, never business data.
+      // Do not block its first paint on spreadsheet scans or API-token checks.
+      // Login and every private API operation independently enforce the LAB guard.
       var apiUrl = ScriptApp.getService().getUrl();
       if (!apiUrl) throw new Error("URL Web App belum tersedia. Deploy LAB privat terlebih dahulu.");
       var template = HtmlService.createTemplateFromFile("Index");
       template.apiUrl = apiUrl;
       return template.evaluate().setTitle("CSK Business OS — Private LAB");
     }
+
+    // Non-UI GET routes remain behind the full LAB guard.
+    cskLabGuardRead_();
     return jsonResponse_({ status: "error", code: "POST_REQUIRED", protocolVersion: CSK_API_PROTOCOL_VERSION,
       message: "GET tidak menyediakan data. Buka UI privat dengan view=app; API data tetap melalui bridge POST." });
   } catch (err) {
+    if (isAppView) return cskLabStartupErrorOutput_(err);
     return jsonResponse_({ status: "error", code: "LAB_GUARD_ERROR", protocolVersion: CSK_API_PROTOCOL_VERSION, message: err.toString() });
   }
+}
+
+// A failed startup must be readable in the browser instead of looking like a blank page.
+function cskLabStartupErrorOutput_(error) {
+  var message = String(error && error.message ? error.message : error || "Kesalahan tidak diketahui.").slice(0, 240);
+  var escapedMessage = message.replace(/[&<>"']/g, function (character) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+  });
+  var html = '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>CSK Business OS — LAB startup error</title>' +
+    '<style>body{margin:0;padding:24px;background:#101827;color:#f8fafc;font:16px system-ui,sans-serif}' +
+    'main{max-width:680px;margin:8vh auto;padding:28px;background:#1e293b;border:1px solid #475569;border-radius:18px}' +
+    'h1{font-size:23px;margin:8px 0 12px}p{color:#cbd5e1;line-height:1.6}' +
+    'pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#0f172a;border-radius:10px;color:#fbbf24}' +
+    '</style></head><body><main><strong>CSK BUSINESS OS · PRIVATE LAB</strong>' +
+    '<h1>Aplikasi belum dapat dimuat</h1>' +
+    '<p>Server gagal menyiapkan halaman login. Belum ada data bisnis yang dibuka.</p>' +
+    '<pre>' + escapedMessage + '</pre>' +
+    '<p>Periksa Apps Script → Executions untuk detail teknis, lalu muat ulang halaman setelah masalah diperbaiki.</p>' +
+    '</main></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle("CSK Business OS — LAB startup error");
 }
 
 function cskPrivateInclude_(filename) {
