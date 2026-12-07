@@ -295,6 +295,149 @@ assert.ok(
   'Safe Sync must lock before snapshot validation and keep all linked ERP merges under the same lock'
 );
 
+
+/*
+ * Whole-batch preflight regression: invalid late-area payloads must reject before
+ * any Leads/Finance/other collection writes. A valid multi-area request must
+ * complete every domain validation before the first merge mutation.
+ */
+let preflightFailure = '';
+let writesBeforeFailure = [];
+const spyOwner = { email: 'owner@example.test', role: 'owner' };
+context.erpCskRequireSession_ = () => spyOwner;
+context.erpCskAssertPayloadAllowed_ = () => true;
+context.cskLabRequireDummySpreadsheet_ = () => ({ getId: () => 'LAB_TEST_ONLY' });
+context.cskLabRequireDummySheet_ = () => ({});
+context.erpAssertSyncSchemaReady_ = () => true;
+context.erpValidateExpectedRecords_ = () => ({ ok: true });
+context.erpJsonResponse_ = value => ({ getContent: () => JSON.stringify(value) });
+context.erpMergeSheet_ = (_ss, sheetName, rows) => {
+  writesBeforeFailure.push(sheetName);
+  return { total: Array.isArray(rows) ? rows.length : 0 };
+};
+context.erpMergeFinanceSafely_ = (_ss, rows) => {
+  writesBeforeFailure.push('Finance');
+  return { total: rows.length };
+};
+context.erpMergeCommercialQuotationsSafely_ = (_ss, rows) => {
+  writesBeforeFailure.push('Commercial_Quotations');
+  return { total: rows.length };
+};
+context.erpMergeInvoicesSafely_ = (_ss, rows) => {
+  writesBeforeFailure.push('Invoices');
+  return { total: rows.length };
+};
+context.erpValidateFinanceBeforeMerge_ = () => {
+  if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
+};
+context.erpValidateMaterialsBeforeMerge_ = () => {
+  if (preflightFailure === 'materials') throw new Error('PREFLIGHT_MATERIALS');
+};
+context.erpValidatePurchaseOrderReceiptStatuses_ = () => {
+  if (preflightFailure === 'purchaseOrders') throw new Error('PREFLIGHT_PURCHASE_ORDERS');
+};
+context.erpValidateInventoryTransactionsBeforeMerge_ = () => {
+  if (preflightFailure === 'inventoryTransactions') throw new Error('PREFLIGHT_INVENTORY');
+};
+context.erpValidateSalesOrdersBeforeMerge_ = () => {
+  if (preflightFailure === 'salesOrders') throw new Error('PREFLIGHT_SALES_ORDERS');
+};
+context.erpValidateCommercialDocumentsBeforeMerge_ = (_ss, sheetName) => {
+  const area = sheetName === 'Invoices' ? 'invoices' : 'quotations';
+  if (preflightFailure === area) throw new Error('PREFLIGHT_' + area.toUpperCase());
+};
+context.erpAssertUniqueCommercialDocumentNumbers_ = () => {};
+context.erpAssertUniqueInvoiceQuotationSources_ = () => {};
+context.erpAssertPaidInvoiceChangesAllowed_ = () => {};
+context.erpReconcileConsumedReservations_ = () => 0;
+context.erpReleaseTerminalSalesOrderReservations_ = () => 0;
+context.LockService = {
+  getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+};
+
+function runPreflightFailure(area, row) {
+  writesBeforeFailure = [];
+  preflightFailure = area;
+  const payload = {
+    action: 'sync_all', sessionId: 'session-test', expectedRecords: {},
+    leads: [{ id: 'QA-LAB-LEAD-PREFLIGHT' }],
+    [area]: [row]
+  };
+  return JSON.parse(context.erpDoPost_({
+    postData: { contents: JSON.stringify(payload) }
+  }).getContent());
+}
+for (const [area, row] of [
+  ['finance', { id: 'QA-LAB-FIN-PREFLIGHT' }],
+  ['materials', { id: 'QA-LAB-MAT-PREFLIGHT' }],
+  ['purchaseOrders', { id: 'QA-LAB-PO-PREFLIGHT' }],
+  ['inventoryTransactions', { id: 'QA-LAB-ITX-PREFLIGHT' }],
+  ['salesOrders', { id: 'SO-QA-LAB-PREFLIGHT-01' }],
+  ['quotations', { id: 'QA-LAB-QUO-PREFLIGHT' }],
+  ['invoices', { id: 'QA-LAB-INV-PREFLIGHT' }]
+]) {
+  const rejected = runPreflightFailure(area, row);
+  assert.equal(rejected.status, 'error', area + ' validator must reject invalid payload');
+  assert.match(rejected.code, /PREFLIGHT_/);
+  assert.deepEqual(writesBeforeFailure, [], area + ' validation must happen before any sync write');
+}
+
+const eventOrder = [];
+preflightFailure = '';
+context.erpValidateFinanceBeforeMerge_ = () => eventOrder.push('validate:finance');
+context.erpValidateMaterialsBeforeMerge_ = () => eventOrder.push('validate:materials');
+context.erpValidatePurchaseOrderReceiptStatuses_ = () => eventOrder.push('validate:purchaseOrders');
+context.erpValidateInventoryTransactionsBeforeMerge_ = () => eventOrder.push('validate:inventoryTransactions');
+context.erpValidateSalesOrdersBeforeMerge_ = () => eventOrder.push('validate:salesOrders');
+context.erpValidateCommercialDocumentsBeforeMerge_ = (_ss, sheetName) => eventOrder.push('validate:' + (sheetName === 'Invoices' ? 'invoices' : 'quotations'));
+context.erpAssertUniqueCommercialDocumentNumbers_ = (_ss, sheetName) => eventOrder.push('validate:unique:' + sheetName);
+context.erpAssertUniqueInvoiceQuotationSources_ = () => eventOrder.push('validate:invoiceSources');
+context.erpAssertPaidInvoiceChangesAllowed_ = () => eventOrder.push('validate:paidInvoices');
+context.erpMergeSheet_ = (_ss, sheetName, rows) => {
+  eventOrder.push('write:' + sheetName);
+  return { total: Array.isArray(rows) ? rows.length : 0 };
+};
+context.erpMergeFinanceSafely_ = (_ss, rows) => {
+  eventOrder.push('write:Finance');
+  return { total: rows.length };
+};
+context.erpMergeCommercialQuotationsSafely_ = (_ss, rows) => {
+  eventOrder.push('write:Commercial_Quotations');
+  return { total: rows.length };
+};
+context.erpMergeInvoicesSafely_ = (_ss, rows) => {
+  eventOrder.push('write:Invoices');
+  return { total: rows.length };
+};
+const fullSyncPayload = {
+  action: 'sync_all', sessionId: 'session-test', expectedRecords: {},
+  leads: [{ id: 'QA-LAB-LEAD-COMMIT' }],
+  clients: [{ id: 'QA-LAB-CLIENT-COMMIT' }],
+  projects: [{ id: 'QA-LAB-PROJECT-COMMIT' }],
+  finance: [{ id: 'QA-LAB-FIN-COMMIT' }],
+  memory: [{ id: 'QA-LAB-MEM-COMMIT' }],
+  marketingSpend: [{ id: 'QA-LAB-MKT-COMMIT' }],
+  materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
+  costSheets: [{ id: 'QA-LAB-COST-COMMIT' }],
+  services: [{ id: 'QA-LAB-SVC-COMMIT' }],
+  purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
+  salesOrders: [{ id: 'SO-QA-LAB-COMMIT-01' }],
+  inventoryTransactions: [{ id: 'QA-LAB-ITX-COMMIT' }],
+  quotationSnapshots: [{ id: 'QA-LAB-QS-COMMIT' }],
+  quotations: [{ id: 'QA-LAB-QUO-COMMIT' }],
+  invoices: [{ id: 'QA-LAB-INV-COMMIT' }]
+};
+const fullSyncResult = JSON.parse(context.erpDoPost_({
+  postData: { contents: JSON.stringify(fullSyncPayload) }
+}).getContent());
+assert.equal(fullSyncResult.status, 'success');
+const firstWrite = eventOrder.findIndex(item => item.startsWith('write:'));
+assert.ok(firstWrite > 0);
+assert.ok(
+  eventOrder.slice(0, firstWrite).every(item => item.startsWith('validate:')),
+  'all finance, materials, PO, inventory, sales order and commercial validators must pass before writes begin'
+);
+
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
   pin: '8251', sessionId: 'session-test'
