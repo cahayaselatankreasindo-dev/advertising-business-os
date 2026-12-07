@@ -306,56 +306,48 @@ assert.ok(
 let preflightFailure = '';
 let writesBeforeFailure = [];
 const spyOwner = { email: 'owner@example.test', role: 'owner' };
-context.erpCskRequireSession_ = () => spyOwner;
-context.erpCskAssertPayloadAllowed_ = () => true;
-context.cskLabRequireDummySpreadsheet_ = () => ({ getId: () => 'LAB_TEST_ONLY' });
-context.cskLabRequireDummySheet_ = () => ({});
-context.erpAssertSyncSchemaReady_ = () => true;
-context.erpValidateExpectedRecords_ = () => ({ ok: true });
-context.erpJsonResponse_ = value => ({ getContent: () => JSON.stringify(value) });
-context.erpMergeSheet_ = (_ss, sheetName, rows) => {
+function setBackendGlobal(name, value) {
+  context.__backendTestValue = value;
+  vm.runInContext(name + " = __backendTestValue; delete __backendTestValue;", context);
+}
+setBackendGlobal('erpCskRequireSession_', () => spyOwner);
+setBackendGlobal('erpCskAssertPayloadAllowed_', () => true);
+setBackendGlobal('cskLabRequireDummySpreadsheet_', () => ({ getId: () => 'LAB_TEST_ONLY' }));
+setBackendGlobal('cskLabRequireDummySheet_', () => ({}));
+setBackendGlobal('erpAssertSyncSchemaReady_', () => true);
+setBackendGlobal('erpValidateExpectedRecords_', () => ({ ok: true }));
+setBackendGlobal('erpJsonResponse_', value => ({ getContent: () => JSON.stringify(value) }));
+setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
   writesBeforeFailure.push(sheetName);
   return { total: Array.isArray(rows) ? rows.length : 0 };
-};
-context.erpMergeFinanceSafely_ = (_ss, rows) => {
-  writesBeforeFailure.push('Finance');
-  return { total: rows.length };
-};
-context.erpMergeCommercialQuotationsSafely_ = (_ss, rows) => {
-  writesBeforeFailure.push('Commercial_Quotations');
-  return { total: rows.length };
-};
-context.erpMergeInvoicesSafely_ = (_ss, rows) => {
-  writesBeforeFailure.push('Invoices');
-  return { total: rows.length };
-};
-context.erpValidateFinanceBeforeMerge_ = () => {
+});
+setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
-};
-context.erpValidateMaterialsBeforeMerge_ = () => {
+});
+setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => {
   if (preflightFailure === 'materials') throw new Error('PREFLIGHT_MATERIALS');
-};
-context.erpValidatePurchaseOrderReceiptStatuses_ = () => {
+});
+setBackendGlobal('erpValidatePurchaseOrderReceiptStatuses_', () => {
   if (preflightFailure === 'purchaseOrders') throw new Error('PREFLIGHT_PURCHASE_ORDERS');
-};
-context.erpValidateInventoryTransactionsBeforeMerge_ = () => {
+});
+setBackendGlobal('erpValidateInventoryTransactionsBeforeMerge_', () => {
   if (preflightFailure === 'inventoryTransactions') throw new Error('PREFLIGHT_INVENTORY');
-};
-context.erpValidateSalesOrdersBeforeMerge_ = () => {
+});
+setBackendGlobal('erpValidateSalesOrdersBeforeMerge_', () => {
   if (preflightFailure === 'salesOrders') throw new Error('PREFLIGHT_SALES_ORDERS');
-};
-context.erpValidateCommercialDocumentsBeforeMerge_ = (_ss, sheetName) => {
+});
+setBackendGlobal('erpValidateCommercialDocumentsBeforeMerge_', (_ss, sheetName) => {
   const area = sheetName === 'Invoices' ? 'invoices' : 'quotations';
   if (preflightFailure === area) throw new Error('PREFLIGHT_' + area.toUpperCase());
-};
-context.erpAssertUniqueCommercialDocumentNumbers_ = () => {};
-context.erpAssertUniqueInvoiceQuotationSources_ = () => {};
-context.erpAssertPaidInvoiceChangesAllowed_ = () => {};
-context.erpReconcileConsumedReservations_ = () => 0;
-context.erpReleaseTerminalSalesOrderReservations_ = () => 0;
-context.LockService = {
+});
+setBackendGlobal('erpAssertUniqueCommercialDocumentNumbers_', () => {});
+setBackendGlobal('erpAssertUniqueInvoiceQuotationSources_', () => {});
+setBackendGlobal('erpAssertPaidInvoiceChangesAllowed_', () => {});
+setBackendGlobal('erpReconcileConsumedReservations_', () => 0);
+setBackendGlobal('erpReleaseTerminalSalesOrderReservations_', () => 0);
+setBackendGlobal('LockService', {
   getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
-};
+});
 
 function runPreflightFailure(area, row) {
   writesBeforeFailure = [];
@@ -386,31 +378,31 @@ for (const [area, row] of [
 
 const eventOrder = [];
 preflightFailure = '';
-context.erpValidateFinanceBeforeMerge_ = () => eventOrder.push('validate:finance');
-context.erpValidateMaterialsBeforeMerge_ = () => eventOrder.push('validate:materials');
-context.erpValidatePurchaseOrderReceiptStatuses_ = () => eventOrder.push('validate:purchaseOrders');
-context.erpValidateInventoryTransactionsBeforeMerge_ = () => eventOrder.push('validate:inventoryTransactions');
-context.erpValidateSalesOrdersBeforeMerge_ = () => eventOrder.push('validate:salesOrders');
-context.erpValidateCommercialDocumentsBeforeMerge_ = (_ss, sheetName) => eventOrder.push('validate:' + (sheetName === 'Invoices' ? 'invoices' : 'quotations'));
-context.erpAssertUniqueCommercialDocumentNumbers_ = (_ss, sheetName) => eventOrder.push('validate:unique:' + sheetName);
-context.erpAssertUniqueInvoiceQuotationSources_ = () => eventOrder.push('validate:invoiceSources');
-context.erpAssertPaidInvoiceChangesAllowed_ = () => eventOrder.push('validate:paidInvoices');
-context.erpMergeSheet_ = (_ss, sheetName, rows) => {
+setBackendGlobal('erpValidateFinanceBeforeMerge_', () => eventOrder.push('validate:finance'));
+setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => eventOrder.push('validate:materials'));
+setBackendGlobal('erpValidatePurchaseOrderReceiptStatuses_', () => eventOrder.push('validate:purchaseOrders'));
+setBackendGlobal('erpValidateInventoryTransactionsBeforeMerge_', () => eventOrder.push('validate:inventoryTransactions'));
+setBackendGlobal('erpValidateSalesOrdersBeforeMerge_', () => eventOrder.push('validate:salesOrders'));
+setBackendGlobal('erpValidateCommercialDocumentsBeforeMerge_', (_ss, sheetName) =>
+  eventOrder.push('validate:' + (sheetName === 'Invoices' ? 'invoices' : 'quotations'))
+);
+setBackendGlobal('erpAssertUniqueCommercialDocumentNumbers_', (_ss, sheetName) =>
+  eventOrder.push('validate:unique:' + sheetName)
+);
+setBackendGlobal('erpAssertUniqueInvoiceQuotationSources_', () => eventOrder.push('validate:invoiceSources'));
+setBackendGlobal('erpAssertPaidInvoiceChangesAllowed_', () => eventOrder.push('validate:paidInvoices'));
+setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
   eventOrder.push('write:' + sheetName);
   return { total: Array.isArray(rows) ? rows.length : 0 };
-};
-context.erpMergeFinanceSafely_ = (_ss, rows) => {
-  eventOrder.push('write:Finance');
-  return { total: rows.length };
-};
-context.erpMergeCommercialQuotationsSafely_ = (_ss, rows) => {
-  eventOrder.push('write:Commercial_Quotations');
-  return { total: rows.length };
-};
-context.erpMergeInvoicesSafely_ = (_ss, rows) => {
-  eventOrder.push('write:Invoices');
-  return { total: rows.length };
-};
+});
+let syncLockCount = 0;
+setBackendGlobal('LockService', {
+  getScriptLock: () => {
+    syncLockCount++;
+    return { waitLock() {}, releaseLock() {} };
+  }
+});
+
 const fullSyncPayload = {
   action: 'sync_all', sessionId: 'session-test', expectedRecords: {},
   leads: [{ id: 'QA-LAB-LEAD-COMMIT' }],
@@ -439,15 +431,19 @@ assert.ok(
   eventOrder.slice(0, firstWrite).every(item => item.startsWith('validate:')),
   'all finance, materials, PO, inventory, sales order and commercial validators must pass before writes begin'
 );
+assert.equal(
+  syncLockCount, 1,
+  'Safe Sync acquires the ScriptLock once; prevalidated merge helpers must not reacquire it'
+);
 
 
 /*
  * A newly-created material and its opening stock may legitimately appear in one
  * Safe Sync batch; validation must use the in-memory incoming material snapshot.
  */
-context.erpEnsureSheet_ = () => {};
-context.erpEnsureAllHeaders_ = () => {};
-context.erpReadSheetData_ = () => [];
+setBackendGlobal('erpEnsureSheet_', () => {});
+setBackendGlobal('erpEnsureAllHeaders_', () => {});
+setBackendGlobal('erpReadSheetData_', () => []);
 const sameBatchMaterial = {
   id: 'QA-LAB-MAT-OPENING-001', sku: 'OPENING-001',
   name: 'Synthetic opening stock material', unit: 'sheet', status: 'active'
