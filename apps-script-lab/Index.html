@@ -37,6 +37,18 @@
       color: #1E293B;
       -webkit-tap-highlight-color: transparent;
     }
+    /* Keep the private login visible even if Tailwind or later JS fails. */
+    #csk-auth-gate {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(2, 6, 23, 0.96);
+    }
+    #csk-auth-gate.hidden { display: none; }
     .font-csk {
       font-family: 'Montserrat', sans-serif;
     }
@@ -313,6 +325,25 @@
     @media(max-width:900px){.ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-toolbar{align-items:stretch}.ops-toolbar #ops-tabs{width:100%}}
     @media(max-width:640px){.ops-hero{padding:20px;flex-direction:column}.ops-card{padding:17px}.ops-form{grid-template-columns:1fr}.ops-record{flex-direction:column;align-items:flex-start}.ops-record-actions{justify-content:flex-start}.ops-tools{width:100%}.ops-tools button{flex:1}.pillar-mobile-nav{overflow-x:auto;justify-content:flex-start;gap:6px}.pillar-mobile-nav .mob-btn{flex:0 0 56px}}
   </style>
+  <script>
+    (function () {
+      function showStartupError(message) {
+        var status = document.getElementById('csk-auth-status');
+        if (status) status.textContent = 'Aplikasi belum siap dimuat: ' + String(message || 'kesalahan JavaScript').slice(0, 180);
+      }
+      window.addEventListener('error', function (event) {
+        if (event && event.target && event.target.tagName === 'SCRIPT' && event.target.src) {
+          showStartupError('modul gagal dimuat: ' + event.target.src.split('/').pop());
+        } else if (event && event.message) {
+          showStartupError(event.message);
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        showStartupError(reason && reason.message ? reason.message : 'proses aplikasi gagal');
+      });
+    })();
+  </script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden">
   <div role="status" style="position:sticky;top:0;z-index:9999;background:#7c2d12;color:#fff;padding:9px 14px;text-align:center;font:600 12px system-ui;letter-spacing:.02em">PRIVATE LAB — DATABASE DUMMY / TEST ONLY. Jangan masukkan data klien atau transaksi produksi.</div>
@@ -1531,7 +1562,7 @@
   </div>
 
   <!-- CSK LAB authentication gate: no business data is initialized before login. -->
-  <div id="csk-auth-gate" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/95 p-4" role="dialog" aria-modal="true" aria-labelledby="csk-auth-title">
+  <div id="csk-auth-gate" class="fixed inset-0 z-[100] items-center justify-center bg-slate-950/95 p-4" role="dialog" aria-modal="true" aria-labelledby="csk-auth-title">
     <form id="csk-auth-form" class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-2xl">
       <div class="mb-5">
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-orange-400">Cahaya Selatan Kreasindo</p>
@@ -1555,13 +1586,13 @@
     <span id="toast-msg">Pesan</span>
   </div>
 
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/sync-safe.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/hpp-calculator.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/sync-safe.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/hpp-calculator.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/hpp-ui.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/email-marketing.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/email-marketing.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/email-marketing-ui.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/persona-leads.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/operations-core.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/persona-leads.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/operations-core.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/operations-ui.js"></script>
   <script>
     window.CSK_PRIVATE_APPS_SCRIPT = true;
