@@ -77,7 +77,7 @@ function createBackend() {
   const backend = {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
-        getId: () => '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y',
+        getId: () => '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg',
         getName: () => 'TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI',
         getSheetByName: key => tables[key] || null,
         insertSheet: key => tables[key] = sheet([]),
@@ -414,7 +414,7 @@ test('LAB gateway guard allows only authorized synthetic data', () => {
   const secret = 'LAB-TEST-SECURE-TOKEN-ONLY-DO-NOT-REUSE';
   ctx.PropertiesService.getScriptProperties().setProperty('API_TOKEN', secret);
   assert.equal(ctx.cskLabGuardRead_().getId(),
-    '19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y');
+    '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg');
   const guardSmoke = ctx.cskLabRunGuardNegativeTests();
   assert.equal(guardSmoke.status,'LAB_GUARD_PASS');
   assert.equal(guardSmoke.blockedUnsafeRequests,18);
