@@ -138,14 +138,22 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
 }
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
-assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?position:\s*fixed/,
-  'LAB warning must stay as a compact fixed strip instead of consuming a flex layout column');
+assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?height:\s*24px/,
+  'LAB warning must have a fixed compact height');
 assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?z-index:\s*110/,
-  'LAB warning must remain visible above the private login overlay');
+  'LAB warning must remain visible above the page');
 assert.match(index, /body\s*\{[\s\S]*?padding-top:\s*24px/,
   'app content must reserve space for the fixed LAB warning after login');
-assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?padding:\s*2\.75rem 1rem 1rem/,
-  'login overlay must reserve space below the warning strip');
+assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?top:\s*24px/,
+  'login overlay must begin below the warning strip');
+assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?flex-direction:\s*column/,
+  'login overlay must use a vertical scrolling layout');
+assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?overflow-y:\s*auto/,
+  'login overlay must scroll on short viewports');
+assert.match(index, /#csk-auth-form\s*\{[\s\S]*?margin-block:\s*auto/,
+  'login card must center when there is room and align to top when content is taller');
+assert.match(index, /#csk-auth-form\s*\{[\s\S]*?flex:\s*0 0 auto/,
+  'login card must not shrink and overlap its controls');
 assert.ok(index.includes('id="csk-lab-warning"'), 'LAB warning element must use the compact warning style');
 assert.doesNotMatch(index, /position:sticky;top:0;z-index:9999/,
   'legacy oversized sticky warning must not return');

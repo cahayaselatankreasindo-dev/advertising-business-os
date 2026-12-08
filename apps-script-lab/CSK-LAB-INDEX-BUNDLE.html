@@ -45,23 +45,41 @@
       left: 0;
       right: 0;
       z-index: 110;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
       min-height: 24px;
-      padding: 5px 10px;
+      padding: 0 10px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
       text-align: center;
-      font: 600 9px/1.35 system-ui, sans-serif;
+      font: 600 9px/1.2 system-ui, sans-serif;
       letter-spacing: .02em;
     }
     /* Keep the private login visible even if Tailwind or later JS fails. */
     #csk-auth-gate {
       display: flex;
       position: fixed;
-      inset: 0;
+      top: 24px;
+      right: 0;
+      bottom: 0;
+      left: 0;
       z-index: 100;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 2.75rem 1rem 1rem;
+      justify-content: flex-start;
+      padding: 16px;
+      overflow-x: hidden;
       overflow-y: auto;
+      overscroll-behavior: contain;
       background: rgba(2, 6, 23, 0.96);
+    }
+    #csk-auth-form {
+      flex: 0 0 auto;
+      width: min(100%, 28rem);
+      margin-block: auto;
     }
     #csk-auth-gate.hidden { display: none; }
     .font-csk {
