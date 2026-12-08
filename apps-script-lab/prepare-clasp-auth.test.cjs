@@ -73,3 +73,9 @@ test('rejects a Google OAuth client download instead of a clasp session file', (
     /bukan file sesi clasp/,
   );
 });
+test('clearly identifies a project .clasp.json mistakenly stored as credentials', () => {
+  assert.throws(
+    () => normalizeCredentialStore({ rootDir: '.', scriptId: 'lab-script-id' }),
+    /berisi konfigurasi proyek \.clasp\.json.*bukan kredensial login.*\.clasprc\.json/,
+  );
+});
