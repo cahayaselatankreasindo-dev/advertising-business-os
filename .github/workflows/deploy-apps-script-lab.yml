@@ -52,14 +52,14 @@ jobs:
         if: ${{ inputs.action != 'preflight' }}
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_USER_KEY: ${{ vars.CLASP_USER_KEY }}
         run: |
           if [ -z "$CLASPRC_JSON" ]; then
             echo "Missing repository/environment secret CLASPRC_JSON. Configure the clasp OAuth credential JSON first."
             exit 1
           fi
-          mkdir -p "$HOME"
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          chmod 600 "$HOME/.clasprc.json"
+          node prepare-clasp-auth.cjs
+          echo "clasp_config_auth=$HOME/.clasprc.json" >> "$GITHUB_ENV"
 
       - name: Preflight and tests
         working-directory: apps-script-lab
