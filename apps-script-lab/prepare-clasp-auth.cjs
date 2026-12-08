@@ -85,8 +85,12 @@ function normalizeCredentialStore(input, preferredUserKey = 'Cahayaselatankreasi
     return { store, note: 'format clasp global lama' };
   }
 
+  if (typeof store.scriptId === 'string' && typeof store.rootDir === 'string') {
+    throw new Error('Secret CLASPRC_JSON berisi konfigurasi proyek .clasp.json (rootDir/scriptId), bukan kredensial login. Ganti isi secret dengan seluruh isi file .clasprc.json dari akun Google yang berwenang. Jangan gunakan .clasp.json.');
+  }
+
   const keys = Object.keys(store).sort().join(', ') || '(kosong)';
-  throw new Error(`JSON berhasil dibaca, tetapi strukturnya bukan file sesi clasp yang dikenali. Field teratas: ${keys}. Gunakan file .clasprc.json hasil clasp login.`);
+  throw new Error(`JSON berhasil dibaca, tetapi strukturnya bukan file sesi clasp yang dikenali. Field teratas: ${keys}. Gunakan seluruh isi file .clasprc.json hasil clasp login, bukan .clasp.json.`);
 }
 
 function prepare() {
