@@ -58,7 +58,7 @@ jobs:
             echo "Missing repository/environment secret CLASPRC_JSON. Configure the clasp OAuth credential JSON first."
             exit 1
           fi
-          node prepare-clasp-auth.cjs
+          node apps-script-lab/prepare-clasp-auth.cjs
           echo "clasp_config_auth=$HOME/.clasprc.json" >> "$GITHUB_ENV"
 
       - name: Preflight and tests
