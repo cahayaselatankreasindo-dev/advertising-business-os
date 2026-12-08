@@ -383,7 +383,7 @@
   <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
 
   <!-- SIDEBAR (DESKTOP) -->
-  <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex-shrink-0">
+  <aside class="hidden md:flex h-full min-h-0 flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex-shrink-0">
     <div class="p-5 border-b border-slate-800 flex items-center justify-between">
       <div>
         <div class="font-heading font-bold text-lg text-white tracking-wide">BUSINESS OS</div>
@@ -393,16 +393,16 @@
     </div>
 
     <!-- Role Dropdown -->
-    <div class="px-4 py-3 border-b border-slate-800">
-      <label for="role-select" class="text-[11px] text-slate-300 font-semibold uppercase tracking-wider block mb-1">Mode tampilan</label>
-      <p class="mb-2 text-[11px] leading-snug text-slate-400">Mode lokal menyediakan fitur offline; pembatasan cloud hanya berlaku setelah token server diverifikasi. Jangan gunakan perangkat bersama untuk data sensitif.</p>
+    <div class="flex-none px-4 py-2.5 border-b border-slate-800">
+      <label for="role-select" class="text-[10px] text-slate-300 font-semibold uppercase tracking-wider block mb-1">Mode tampilan</label>
+      <p class="mb-2 text-[10px] leading-tight text-slate-400">Peran mengikuti akun Owner/Tim yang berhasil login.</p>
       <select id="role-select" onchange="onRoleChange(this.value)" class="w-full text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1.5 focus:outline-none focus:border-amber-500">
         <option value="owner">Owner</option>
         <option value="team">Tim Kreatif / Admin</option>
       </select>
     </div>
 
-    <nav aria-label="Navigasi utama" class="flex-1 p-3 space-y-1 overflow-y-auto">
+    <nav aria-label="Navigasi utama" class="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto overscroll-contain">
       <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition active">
         <i class="fa fa-tachometer w-5 text-amber-500"></i> Dasbor
       </button>
@@ -447,7 +447,7 @@
       </button>
     </nav>
 
-    <div class="p-3 border-t border-slate-800 text-xs text-slate-500">
+    <div class="flex-none p-3 border-t border-slate-800 text-xs text-slate-500">
       <div class="flex items-center justify-between mb-1">
         <span>Status Cloud:</span>
         <span id="cloud-status-text" class="text-slate-400">Lokal Offline</span>
@@ -460,7 +460,7 @@
   </aside>
 
   <!-- MAIN WRAPPER -->
-  <div class="flex-1 flex flex-col h-full overflow-hidden">
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">
 
     <!-- Top Mobile Header -->
     <header class="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between border-b border-slate-800 flex-shrink-0">
@@ -511,7 +511,7 @@
       </div>
     </section>
     <!-- Scrollable Content -->
-    <main id="main-content" tabindex="-1" aria-label="Konten Business OS" class="flex-1 overflow-y-auto p-4 md:p-8 pb-28 md:pb-8">
+    <main id="main-content" tabindex="-1" aria-label="Konten Business OS" class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 md:p-8 pb-28 md:pb-8">
 
       <!-- 1. DASHBOARD -->
       <section id="page-dashboard" class="page-content space-y-6">
