@@ -35,6 +35,8 @@ assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\.gs$/m, 'manual backend bundle m
 assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
 assert.match(claspIgnore, /^inventory\.js$/m, 'browser Inventory UI mirror must not be uploaded as Apps Script server-side JS');
 assert.ok(!claspIgnore.split(/\r?\n/).includes('PinSetup.html'), 'mobile PIN setup page must be included in the Clasp deployment');
+assert.ok(claspIgnore.split(/\r?\n/).includes('**/*.test.js'), 'JavaScript test files must not be uploaded by Clasp');
+assert.ok(claspIgnore.split(/\r?\n/).includes('**/*.cjs'), 'CommonJS test and tooling files must not be uploaded by Clasp');
 
 for (const [name, source] of [
   ['Code.gs', code],
@@ -129,6 +131,15 @@ assert.ok(
   'Index template apiUrl must be assigned before evaluate()');
 assert.ok(index.includes('<meta name="csk-gas-api-url" content="<?= apiUrl ?>">'),
   'Index.html must consume the injected apiUrl');
+const pinnedAssetCommit = '0caebd190ffb1dadae753145e3920697f161ead1';
+for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 'persona-leads.js', 'operations-core.js']) {
+  assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
+    'private LAB must load the pinned, versioned ' + asset + ' asset');
+}
+assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
+assert.match(index, /#csk-auth-gate\.hidden\s*\{\s*display:\s*none/);
+assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\bhidden\b/,
+  'private login gate must be visible before application JavaScript initializes');
 
 const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
 const doGetCalls = [];
@@ -144,6 +155,12 @@ const doGetSandbox = {
       doGetCalls.push({ kind: 'html', name });
       return makeHtmlOutput('html', name);
     },
+    createHtmlOutput(content) {
+      doGetCalls.push({ kind: 'error-html', content });
+      const output = makeHtmlOutput('error-html', content);
+      output.content = content;
+      return output;
+    },
     createTemplateFromFile(name) {
       doGetCalls.push({ kind: 'template', name });
       return {
@@ -157,7 +174,11 @@ const doGetSandbox = {
   },
   ScriptApp: { getService: () => ({ getUrl: () => deployedLabUrl }) },
   cskLabRequireDummySheet_: () => { guardCalls.dummy += 1; return { id: 'LAB-TEST' }; },
-  cskLabGuardRead_: () => { guardCalls.read += 1; return { ok: true }; }
+  cskLabGuardRead_: () => {
+    guardCalls.read += 1;
+    doGetSandbox.cskLabRequireDummySheet_();
+    return { ok: true };
+  }
 };
 vm.runInNewContext(code, doGetSandbox, { filename: 'apps-script-lab/Code.gs' });
 const pinSetupOutput = doGetSandbox.doGet({ parameter: { view: 'pin-setup' } });
@@ -177,9 +198,25 @@ const evaluatedIndex = doGetCalls.find(call => call.kind === 'evaluate' && call.
 assert.ok(evaluatedIndex, 'app route must evaluate the Index template');
 assert.equal(evaluatedIndex.apiUrl, deployedLabUrl,
   'Index template must receive the deployed Web App URL before evaluation');
-assert.equal(guardCalls.dummy, 1, 'only the app route must validate the dummy spreadsheet');
-assert.equal(guardCalls.read, 1, 'app route must retain the full LAB API-token guard');
+assert.equal(guardCalls.dummy, 0, 'the app login shell must not scan the spreadsheet before login');
+assert.equal(guardCalls.read, 0, 'the app login shell must not require API-token checks before login');
+
+const savedGetService = doGetSandbox.ScriptApp.getService;
+doGetSandbox.ScriptApp.getService = () => ({ getUrl: () => '' });
+const appErrorOutput = doGetSandbox.doGet({ parameter: { view: 'app' } });
+assert.equal(appErrorOutput.kind, 'error-html', 'app startup failures must render a readable HTML diagnostic');
+assert.equal(appErrorOutput.title, 'CSK Business OS — LAB startup error');
+assert.match(appErrorOutput.content, /URL Web App belum tersedia/);
+const escapedStartupError = doGetSandbox.cskLabStartupErrorOutput_(new Error('<script>alert(1)</script>'));
+assert.match(escapedStartupError.content, /&lt;script&gt;/, 'startup diagnostics must HTML-escape server messages');
+assert.doesNotMatch(escapedStartupError.content, /<script>alert/);
+doGetSandbox.ScriptApp.getService = savedGetService;
 assert.doesNotMatch(getEntry, /cskLabEnsurePrivateToken_/, 'GET path must not mutate Script Properties');
+const appShellRoute = getEntry.slice(
+  getEntry.indexOf('if (e && e.parameter && e.parameter.view === "app")'),
+  getEntry.indexOf('// Non-UI GET routes remain behind the full LAB guard')
+);
+assert.doesNotMatch(appShellRoute, /cskLabRequireDummySheet_|cskLabGuardRead_/, 'app GET must only serve the inert login shell');
 assert.match(self, /typeof readSheetData_ === "function"/);
 assert.match(self, /typeof isAuthorized_ !== "function"/);
 assert.match(self, /typeof findRowById_ !== "function"/);

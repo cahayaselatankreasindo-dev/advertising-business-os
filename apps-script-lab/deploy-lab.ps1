@@ -35,7 +35,7 @@ try {
     & node -e "new Function(require('node:fs').readFileSync(process.argv[1], 'utf8'))" $Source
     if ($LASTEXITCODE -ne 0) { throw "Pemeriksaan sintaks gagal: $Source" }
   }
-  $Tests = @("lab-session-auth.test.cjs", "lab-apps-script-bridge.test.cjs", "lab-api-session-routing.test.cjs", "lab-backend-role-isolation.test.cjs", "lab-role-storage.test.cjs", "lab-deployment.test.cjs", "tinyfish-service.test.cjs")
+  $Tests = @("prepare-clasp-auth.test.cjs", "lab-session-auth.test.cjs", "lab-apps-script-bridge.test.cjs", "lab-api-session-routing.test.cjs", "lab-backend-role-isolation.test.cjs", "lab-role-storage.test.cjs", "lab-deployment.test.cjs", "tinyfish-service.test.cjs")
   foreach ($Test in $Tests) {
     & node $Test
     if ($LASTEXITCODE -ne 0) { throw "Pengujian gagal: $Test" }

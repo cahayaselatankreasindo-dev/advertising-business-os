@@ -138,6 +138,8 @@ jobs:
           node apps-script/lab-bundle.test.cjs
       - name: Validate private owner-only Apps Script LAB and TinyFish adapter
         run: |
+          node --check apps-script-lab/prepare-clasp-auth.cjs
+          node apps-script-lab/prepare-clasp-auth.test.cjs
           node --check --input-type=commonjs < apps-script-lab/Code.gs
           node --check --input-type=commonjs < apps-script-lab/ErpBackend.gs
           node --check --input-type=commonjs < apps-script-lab/LabSessionAuth.gs

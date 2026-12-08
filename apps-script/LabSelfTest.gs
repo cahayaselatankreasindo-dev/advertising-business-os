@@ -1,4 +1,9 @@
 /**
+ * SOURCE-ONLY LAB bundle input. Do not run Clasp from this directory:
+ * apps-script/.clasp.json is the protected Production target.
+ * Build the isolated LAB bundle with apps-script/build-lab-bundle.cjs,
+ * then deploy only from apps-script-lab/ after explicit approval.
+ *
  * CSK BUSINESS OS — LAB ONLY integration smoke test.
  * Paste this file only into the container-bound Apps Script project for
  * "TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI".

@@ -57,6 +57,27 @@ The script validates the exact LAB Script ID and private manifest before calling
 
 After the Owner has reviewed and approved the LAB push/deployment, open the private deployment URL with `?view=pin-setup` for first-time PIN setup, then run the read-only `cskLabReadinessCheck()` from the LAB Apps Script editor. Then complete the manual Owner/Team login, role separation, session-expiry, logout, and iPhone Safari checks in the acceptance checklist. The deeper request-guard and handler regression suites run in CI with synthetic adapters; they are not exposed as browser-callable functions.
 
+### GitHub Actions clasp credentials
+
+The GitHub Actions environment `csk-appscript-lab` uses an environment secret named `CLASPRC_JSON`. Its value must be the complete contents of the owner's **`.clasprc.json`** session file produced by `clasp login`.
+
+Do not use the project's **`.clasp.json`** file for this secret. These files serve different purposes:
+
+- `.clasp.json` contains project targeting information such as `scriptId` and `rootDir`; it is safe project configuration and is already committed in this folder.
+- `.clasprc.json` contains the local clasp OAuth session credentials; it must stay private and must only be stored in the GitHub environment secret.
+
+The workflow validates the secret structure before running any Clasp command. If it detects `rootDir` and `scriptId`, it stops with an explicit message that the project config was supplied instead of the OAuth session. It does not print credential values. The helper unit tests cover modern and legacy clasp credential formats and this exact file-confusion case.
+
+For a one-command correction from the Owner's Windows PowerShell machine, after pulling this branch run:
+
+```powershell
+.\\set-lab-clasp-secret.ps1
+```
+
+The script validates the local `$HOME\\.clasprc.json` without displaying tokens, updates the `CLASPRC_JSON` environment secret through GitHub CLI, then dispatches the LAB-only deploy workflow. To use a different file path, pass `-CredentialPath 'C:\\path\\to\\.clasprc.json'`. It requires Node.js 22+, GitHub CLI (`gh`) authenticated to the repository, and permission to manage Actions environment secrets. The local credential file is sent directly to GitHub CLI over standard input and is never put in a command-line argument, repository file, or chat.
+
+To correct the environment, edit **Settings → Environments → csk-appscript-lab → Environment secrets → CLASPRC_JSON** and replace its value with the full contents of `.clasprc.json`. Never paste the contents into a repository file, issue, pull request, or chat. After saving, rerun the workflow on branch `lab/session-auth-bridge-20261129` with action `deploy`. The workflow targets only the isolated LAB Script ID and updates the previously approved deployment ID; it does not create a new URL or deploy Production.
+
 ## Access
 
 After deploying from the owner's Google account, open the deployment URL with `?view=app`. Access remains `Only myself`. Use the Owner Google account to open the LAB shell; the Team role can be tested with Team email/PIN inside that Owner session. A separate Team Google account cannot open the web app until an access-policy change is explicitly reviewed and approved. See [ACCEPTANCE-CHECKLIST.md](./ACCEPTANCE-CHECKLIST.md) for the manual Owner/Team and iPhone Safari acceptance checklist; do not run the deployment flow until the LAB Script Properties precheck has been reviewed.
