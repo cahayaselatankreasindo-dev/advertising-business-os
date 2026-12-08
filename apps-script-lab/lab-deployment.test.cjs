@@ -138,17 +138,18 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
 }
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
-assert.match(index, /#csk-lab-warning\\s*\\{[\\s\\S]*?position:\\s*fixed/,
+assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?position:\s*fixed/,
   'LAB warning must stay as a compact fixed strip instead of consuming a flex layout column');
-assert.match(index, /#csk-lab-warning\\s*\\{[\\s\\S]*?z-index:\\s*110/,
+assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?z-index:\s*110/,
   'LAB warning must remain visible above the private login overlay');
-assert.match(index, /body\\s*\\{[\\s\\S]*?padding-top:\\s*24px/,
+assert.match(index, /body\s*\{[\s\S]*?padding-top:\s*24px/,
   'app content must reserve space for the fixed LAB warning after login');
-assert.match(index, /#csk-auth-gate\\s*\\{[\\s\\S]*?padding:\\s*2\\.75rem 1rem 1rem/,
+assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?padding:\s*2\.75rem 1rem 1rem/,
   'login overlay must reserve space below the warning strip');
 assert.ok(index.includes('id="csk-lab-warning"'), 'LAB warning element must use the compact warning style');
 assert.doesNotMatch(index, /position:sticky;top:0;z-index:9999/,
-  'legacy oversized sticky warning must not return');assert.match(index, /#csk-auth-gate\.hidden\s*\{\s*display:\s*none/);
+  'legacy oversized sticky warning must not return');
+assert.match(index, /#csk-auth-gate\.hidden\s*\{\s*display:\s*none/);
 assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\bhidden\b/,
   'private login gate must be visible before application JavaScript initializes');
 
