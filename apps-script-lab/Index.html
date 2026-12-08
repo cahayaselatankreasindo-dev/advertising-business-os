@@ -36,6 +36,20 @@
       background-color: var(--paper);
       color: #1E293B;
       -webkit-tap-highlight-color: transparent;
+      padding-top: 24px;
+    }
+    /* Keep the LAB warning visible without taking over the login surface or app layout. */
+    #csk-lab-warning {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 110;
+      min-height: 24px;
+      padding: 5px 10px;
+      text-align: center;
+      font: 600 9px/1.35 system-ui, sans-serif;
+      letter-spacing: .02em;
     }
     /* Keep the private login visible even if Tailwind or later JS fails. */
     #csk-auth-gate {
@@ -45,7 +59,8 @@
       z-index: 100;
       align-items: center;
       justify-content: center;
-      padding: 1rem;
+      padding: 2.75rem 1rem 1rem;
+      overflow-y: auto;
       background: rgba(2, 6, 23, 0.96);
     }
     #csk-auth-gate.hidden { display: none; }
@@ -346,7 +361,7 @@
   </script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden">
-  <div role="status" style="position:sticky;top:0;z-index:9999;background:#7c2d12;color:#fff;padding:9px 14px;text-align:center;font:600 12px system-ui;letter-spacing:.02em">PRIVATE LAB — DATABASE DUMMY / TEST ONLY. Jangan masukkan data klien atau transaksi produksi.</div>
+  <div id="csk-lab-warning" role="status" style="background:#7c2d12;color:#fff">PRIVATE LAB · DATA DUMMY · JANGAN MASUKKAN DATA PRODUKSI</div>
   <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
 
   <!-- SIDEBAR (DESKTOP) -->
