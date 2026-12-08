@@ -162,6 +162,23 @@ assert.match(index, /#csk-auth-gate\.hidden\s*\{\s*display:\s*none/);
 assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\bhidden\b/,
   'private login gate must be visible before application JavaScript initializes');
 
+assert.match(index, /<aside class="hidden md:flex h-full min-h-0 flex-col/,
+  'desktop sidebar must be constrained to the app height');
+assert.match(index, /Mode tampilan<\/label>\s*<p class="mb-2 text-\[10px\] leading-tight text-slate-400">Peran mengikuti akun Owner\/Tim yang berhasil login\.<\/p>/,
+  'post-login role panel must use compact, accurate helper copy');
+assert.doesNotMatch(index, /Mode lokal menyediakan fitur offline; pembatasan cloud hanya berlaku/,
+  'private authenticated app must not show outdated local-mode guidance');
+assert.match(index, /<nav aria-label="Navigasi utama" class="flex-1 min-h-0[^"]*overflow-y-auto/,
+  'sidebar navigation must scroll within the remaining sidebar height');
+assert.match(index, /<div class="flex-none p-3 border-t border-slate-800/,
+  'sidebar footer must keep its own space instead of overlapping navigation');
+assert.match(index, /<div class="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">/,
+  'main app wrapper must allow its children to shrink without horizontal or vertical overflow');
+assert.match(index, /<main id="main-content"[^>]*class="flex-1 min-w-0 min-h-0 overflow-y-auto/,
+  'main content must remain the independently scrollable workspace');
+assert.ok(indexBundle.includes('Peran mengikuti akun Owner/Tim yang berhasil login.'),
+  'manual single-file bundle must include the compact app shell role panel');
+
 assert.doesNotMatch(erpIndex, /id="csk-erp-logout"[^>]*class="[^"]*fixed/,
   'ERP logout must not float over the authenticated workspace');
 assert.match(erpIndex, /id="csk-erp-logout-desktop"[^>]*class="[^"]*csk-erp-logout-button/,
