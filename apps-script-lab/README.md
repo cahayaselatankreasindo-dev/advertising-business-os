@@ -68,6 +68,14 @@ Do not use the project's **`.clasp.json`** file for this secret. These files ser
 
 The workflow validates the secret structure before running any Clasp command. If it detects `rootDir` and `scriptId`, it stops with an explicit message that the project config was supplied instead of the OAuth session. It does not print credential values. The helper unit tests cover modern and legacy clasp credential formats and this exact file-confusion case.
 
+For a one-command correction from the Owner's Windows PowerShell machine, after pulling this branch run:
+
+```powershell
+.\\set-lab-clasp-secret.ps1
+```
+
+The script validates the local `$HOME\\.clasprc.json` without displaying tokens, updates the `CLASPRC_JSON` environment secret through GitHub CLI, then dispatches the LAB-only deploy workflow. To use a different file path, pass `-CredentialPath 'C:\\path\\to\\.clasprc.json'`. It requires Node.js 22+, GitHub CLI (`gh`) authenticated to the repository, and permission to manage Actions environment secrets. The local credential file is sent directly to GitHub CLI over standard input and is never put in a command-line argument, repository file, or chat.
+
 To correct the environment, edit **Settings → Environments → csk-appscript-lab → Environment secrets → CLASPRC_JSON** and replace its value with the full contents of `.clasprc.json`. Never paste the contents into a repository file, issue, pull request, or chat. After saving, rerun the workflow on branch `lab/session-auth-bridge-20261129` with action `deploy`. The workflow targets only the isolated LAB Script ID and updates the previously approved deployment ID; it does not create a new URL or deploy Production.
 
 ## Access
