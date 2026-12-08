@@ -34,8 +34,8 @@ assert.notEqual(clasp.scriptId, PRODUCTION_SCRIPT_ID);
 assert.match(claspIgnore, /^CSK-LAB-CODE-BUNDLE\.gs$/m, 'manual backend bundle must not be uploaded beside individual source files');
 assert.match(claspIgnore, /^CSK-LAB-INDEX-BUNDLE\.html$/m, 'manual HTML bundle must not be uploaded beside Index.html');
 assert.ok(!claspIgnore.split(/\r?\n/).includes('PinSetup.html'), 'mobile PIN setup page must be included in the Clasp deployment');
-assert.match(claspIgnore, /^\\*\\*\\/\\*.test\\.js$/m, 'JavaScript test files must not be uploaded by Clasp');
-assert.match(claspIgnore, /^\\*\\*\\/\\*.cjs$/m, 'CommonJS test and tooling files must not be uploaded by Clasp');
+assert.ok(claspIgnore.split(/\r?\n/).includes('**/*.test.js'), 'JavaScript test files must not be uploaded by Clasp');
+assert.ok(claspIgnore.split(/\r?\n/).includes('**/*.cjs'), 'CommonJS test and tooling files must not be uploaded by Clasp');
 
 for (const [name, source] of [
   ['Code.gs', code],
