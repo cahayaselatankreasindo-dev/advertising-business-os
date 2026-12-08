@@ -17,6 +17,7 @@ const self = read('LabSelfTest.gs');
 const session = read('LabSessionAuth.gs');
 const tinyfish = read('TinyFishService.gs');
 const index = read('Index.html');
+const erpIndex = read('ErpIndex.html');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
@@ -160,6 +161,23 @@ assert.doesNotMatch(index, /position:sticky;top:0;z-index:9999/,
 assert.match(index, /#csk-auth-gate\.hidden\s*\{\s*display:\s*none/);
 assert.doesNotMatch(index, /id="csk-auth-gate" class="[^"]*\bhidden\b/,
   'private login gate must be visible before application JavaScript initializes');
+
+assert.doesNotMatch(erpIndex, /id="csk-erp-logout"[^>]*class="[^"]*fixed/,
+  'ERP logout must not float over the authenticated workspace');
+assert.match(erpIndex, /id="csk-erp-logout-desktop"[^>]*class="[^"]*csk-erp-logout-button/,
+  'desktop logout must live in the sidebar footer');
+assert.match(erpIndex, /id="csk-erp-logout-mobile"[^>]*class="[^"]*csk-erp-logout-button/,
+  'mobile logout must live in the More navigation drawer');
+assert.match(erpIndex, /querySelectorAll\('\.csk-erp-logout-button'\)[\s\S]*?classList\.remove\('hidden'\)/,
+  'successful ERP login must reveal the navigation logout controls');
+assert.ok(
+  erpIndex.indexOf('id="csk-erp-logout-desktop"') > erpIndex.indexOf('<!-- SIDEBAR (DESKTOP) -->') &&
+  erpIndex.indexOf('id="csk-erp-logout-desktop"') < erpIndex.indexOf('<!-- MAIN WRAPPER -->'),
+  'desktop logout must remain inside the sidebar, not the content canvas');
+assert.ok(
+  erpIndex.indexOf('id="csk-erp-logout-mobile"') > erpIndex.indexOf('<div id="csk-mobile-more"') &&
+  erpIndex.indexOf('id="csk-erp-logout-mobile"') < erpIndex.indexOf('<!-- MODALS -->'),
+  'mobile logout must remain inside the More drawer, not float above the page');
 
 const deployedLabUrl = 'https://script.google.com/macros/s/CSK-LAB-TEST/exec';
 const doGetCalls = [];
