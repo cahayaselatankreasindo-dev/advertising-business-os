@@ -10,7 +10,7 @@ function parseCredentialJson(raw) {
     throw new Error('CLASPRC_JSON kosong atau bukan teks JSON.');
   }
 
-  let value = raw.replace(/^\\uFEFF/, '').trim();
+  let value = raw.replace(/^\uFEFF/, '').trim();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     let parsed;
     try {
@@ -96,7 +96,7 @@ function prepare() {
   const { store, note } = normalizeCredentialStore(parsed, preferredUserKey);
   const authPath = path.join(os.homedir(), '.clasprc.json');
 
-  fs.writeFileSync(authPath, `${JSON.stringify(store, null, 2)}\\n`, { mode: 0o600 });
+  fs.writeFileSync(authPath, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
   fs.chmodSync(authPath, 0o600);
   console.log(`Credential file prepared safely (${note}); values are not printed.`);
   console.log(`clasp auth file: ${authPath}`);
