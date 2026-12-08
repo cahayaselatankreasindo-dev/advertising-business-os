@@ -44,6 +44,7 @@ node --check --input-type=commonjs < LabSelfTest.gs
 node --check --input-type=commonjs < LabHandlerVerification.gs
 node --check --input-type=commonjs < TinyFishService.gs
 node --check --input-type=commonjs < AppsScriptBridge.html
+node prepare-clasp-auth.test.cjs
 node lab-session-auth.test.cjs
 node lab-apps-script-bridge.test.cjs
 node lab-api-session-routing.test.cjs
