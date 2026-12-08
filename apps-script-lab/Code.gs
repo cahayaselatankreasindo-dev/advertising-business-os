@@ -616,6 +616,27 @@ function cskLabServeErpShell_() {
   }
 }
 
+function cskLabStartupErrorOutput_(error) {
+  var message = String(error && error.message ? error.message : error || "Kesalahan tidak diketahui.").slice(0, 240);
+  var escapedMessage = message.replace(/[&<>"']/g, function (character) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+  });
+  var html = '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>CSK Business OS — LAB startup error</title>' +
+    '<style>body{margin:0;padding:24px;background:#101827;color:#f8fafc;font:16px system-ui,sans-serif}' +
+    'main{max-width:680px;margin:8vh auto;padding:28px;background:#1e293b;border:1px solid #475569;border-radius:18px}' +
+    'h1{font-size:23px;margin:8px 0 12px}p{color:#cbd5e1;line-height:1.6}' +
+    'pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#0f172a;border-radius:10px;color:#fbbf24}' +
+    '</style></head><body><main><strong>CSK BUSINESS OS · PRIVATE LAB</strong>' +
+    '<h1>Aplikasi belum dapat dimuat</h1>' +
+    '<p>Server gagal menyiapkan halaman login. Belum ada data bisnis yang dibuka.</p>' +
+    '<pre>' + escapedMessage + '</pre>' +
+    '<p>Periksa Apps Script → Executions untuk detail teknis, lalu muat ulang halaman setelah masalah diperbaiki.</p>' +
+    '</main></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle("CSK Business OS — LAB startup error");
+}
+
 function cskPrivateInclude_(filename) {
   if (filename !== "AppsScriptBridge") throw new Error("Template include tidak diizinkan.");
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
