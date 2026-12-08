@@ -93,7 +93,29 @@ function normalizeCredentialStore(input, preferredUserKey = 'Cahayaselatankreasi
   throw new Error(`JSON berhasil dibaca, tetapi strukturnya bukan file sesi clasp yang dikenali. Field teratas: ${keys}. Gunakan seluruh isi file .clasprc.json hasil clasp login, bukan .clasp.json.`);
 }
 
+function validateCredentialFile(filePath, preferredUserKey = 'Cahayaselatankreasindo@gmail.com') {
+  if (typeof filePath !== 'string' || !filePath.trim()) {
+    throw new Error('Path file kredensial wajib diisi.');
+  }
+  let raw;
+  try {
+    raw = fs.readFileSync(path.resolve(filePath), 'utf8');
+  } catch (error) {
+    throw new Error(`Tidak bisa membaca file kredensial: ${error.message}`);
+  }
+  const parsed = parseCredentialJson(raw);
+  const { note } = normalizeCredentialStore(parsed, preferredUserKey);
+  return note;
+}
+
 function prepare() {
+  const args = process.argv.slice(2);
+  if (args[0] === '--validate-file') {
+    const note = validateCredentialFile(args[1]);
+    console.log(`Credential file valid (${note}); credential values are not printed.`);
+    return;
+  }
+
   const raw = process.env.CLASPRC_JSON;
   const parsed = parseCredentialJson(raw);
   const preferredUserKey = process.env.CLASP_USER_KEY || 'Cahayaselatankreasindo@gmail.com';
@@ -115,4 +137,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseCredentialJson, normalizeCredentialStore };
+module.exports = { parseCredentialJson, normalizeCredentialStore, validateCredentialFile };
