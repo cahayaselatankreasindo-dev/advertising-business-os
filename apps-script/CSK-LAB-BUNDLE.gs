@@ -1352,8 +1352,9 @@ var CSK_LAB_TABLES = [
 
 function cskLabRequireDummySheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
-    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
+  if (!ss || String(ss.getId()) !== String(CSK_LAB_SHEET_ID)) {
+    var actualId = ss && typeof ss.getId === "function" ? String(ss.getId()) : "(tidak tersedia)";
+    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar. actual=" + actualId + "; expected=" + String(CSK_LAB_SHEET_ID));
   }
   var title = ss.getName();
   if (title.indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {

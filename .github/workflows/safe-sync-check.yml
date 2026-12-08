@@ -31,6 +31,14 @@ on:
       - 'preview/CSK-Email-Marketing-Offline.html'
       - 'sync-safe.js'
       - 'sync-safe.test.js'
+      - 'sync-safe-erp.js'
+      - 'sync-safe-erp.test.cjs'
+      - 'lab-erp-assets/'
+      - 'security/guard-erp-lab.js'
+      - 'apps-script-lab/erp-backend-parity.test.cjs'
+      - 'apps-script-lab/ErpIndex.html'
+      - 'apps-script-lab/ErpBackend.gs'
+      - 'sync-safe-erp.test.cjs'
       - 'security-token-safety.test.cjs'
       - 'sync-backend-integration.test.js'
       - 'google_apps_script.js'
@@ -69,6 +77,9 @@ jobs:
           node --check sync-safe.js
           node --check sync-safe.test.js
           node sync-safe.test.js
+          node --check sync-safe-erp.js
+          node --check sync-safe-erp.test.cjs
+          node sync-safe-erp.test.cjs
           node security-token-safety.test.cjs
           node sync-backend-integration.test.js
           node ui-render-safety.test.cjs
@@ -130,6 +141,7 @@ jobs:
           node --check apps-script-lab/prepare-clasp-auth.cjs
           node apps-script-lab/prepare-clasp-auth.test.cjs
           node --check --input-type=commonjs < apps-script-lab/Code.gs
+          node --check --input-type=commonjs < apps-script-lab/ErpBackend.gs
           node --check --input-type=commonjs < apps-script-lab/LabSessionAuth.gs
           node apps-script-lab/lab-session-auth.test.cjs
           node apps-script-lab/lab-api-session-routing.test.cjs
@@ -141,6 +153,14 @@ jobs:
           node --check --input-type=commonjs < apps-script-lab/LabHandlerVerification.gs
           node --check --input-type=commonjs < apps-script-lab/TinyFishService.gs
           node --check --input-type=commonjs < apps-script-lab/AppsScriptBridge.html
+          node --check --input-type=commonjs < security/guard-erp-lab.js
+          node --check sync-safe-erp.js
+          node apps-script-lab/erp-backend-parity.test.cjs
+          node --check lab-erp-assets/inventory.js
+          node --check lab-erp-assets/inventory-engine.js
+          node --check lab-erp-assets/inventory-ui.test.cjs
+          node lab-erp-assets/inventory-ui.test.cjs
+          node sync-safe-erp.test.cjs
           node apps-script-lab/lab-deployment.test.cjs
           node apps-script-lab/tinyfish-service.test.cjs
           bash -n apps-script-lab/deploy-lab.sh

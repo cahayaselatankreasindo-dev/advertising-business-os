@@ -26,6 +26,8 @@ const fs = require('node:fs');
 const clasp = JSON.parse(fs.readFileSync('.clasp.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('appsscript.json', 'utf8'));
 const code = fs.readFileSync('Code.gs', 'utf8');
+const erp = fs.readFileSync('ErpBackend.gs', 'utf8');
+const erpIndex = fs.readFileSync('ErpIndex.html', 'utf8');
 const guard = fs.readFileSync('LabRequestGuard.gs', 'utf8');
 const self = fs.readFileSync('LabSelfTest.gs', 'utf8');
 const expected = '1IushkEIqi-CsKxsdx83sxs08_G5wk8rbOQ9A_eM0UF1wOKszDfYJqzB4';
@@ -34,10 +36,12 @@ const sheet = '1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg';
 if (clasp.scriptId !== expected || clasp.scriptId === production) throw new Error('STOP: target bukan Script ID LAB.');
 if (manifest.webapp?.access !== 'MYSELF' || manifest.webapp?.executeAs !== 'USER_DEPLOYING') throw new Error('STOP: manifest wajib private MYSELF / USER_DEPLOYING.');
 if (!self.includes(sheet) || !guard.includes('cskLabRequireDummySheet_') || !code.includes('cskLabGuardPost_(payload)')) throw new Error('STOP: guard atau spreadsheet LAB tidak cocok.');
+if (!erp.includes('cskLabErpApiRequest_') || !erp.includes('ERP_SYNC_PAYLOAD_AREAS_') || !erpIndex.includes('CSK_ERP_MODE') || !erpIndex.includes('sync-safe-erp.js')) throw new Error('STOP: ERP LAB shell/backend belum lengkap.');
 console.log('Preflight PASS — Script ID LAB, spreadsheet dummy, dan manifest privat terverifikasi.');
 NODE
 
 node --check --input-type=commonjs < Code.gs
+node --check --input-type=commonjs < ErpBackend.gs
 node --check --input-type=commonjs < LabSessionAuth.gs
 node --check --input-type=commonjs < LabRequestGuard.gs
 node --check --input-type=commonjs < LabSelfTest.gs
