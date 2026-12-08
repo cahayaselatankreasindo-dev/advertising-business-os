@@ -2,7 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCredentialJson, normalizeCredentialStore } = require('./prepare-clasp-auth.cjs');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { parseCredentialJson, normalizeCredentialStore, validateCredentialFile } = require('./prepare-clasp-auth.cjs');
 
 const credential = {
   type: 'authorized_user',
@@ -78,4 +81,26 @@ test('clearly identifies a project .clasp.json mistakenly stored as credentials'
     () => normalizeCredentialStore({ rootDir: '.', scriptId: 'lab-script-id' }),
     /berisi konfigurasi proyek \.clasp\.json.*bukan kredensial login.*\.clasprc\.json/,
   );
+});
+
+test('validates a local .clasprc.json file without exposing credential values', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csk-clasp-auth-'));
+  const file = path.join(dir, '.clasprc.json');
+  try {
+    fs.writeFileSync(file, JSON.stringify({ tokens: { default: credential } }));
+    assert.match(validateCredentialFile(file), /tokens.default/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('local file validation rejects a project .clasp.json', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csk-clasp-project-'));
+  const file = path.join(dir, '.clasp.json');
+  try {
+    fs.writeFileSync(file, JSON.stringify({ rootDir: '.', scriptId: 'lab-id' }));
+    assert.throws(() => validateCredentialFile(file), /berisi konfigurasi proyek \.clasp\.json/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
