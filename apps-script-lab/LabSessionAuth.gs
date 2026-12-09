@@ -236,7 +236,7 @@ function cskLabIdentityForEmail_(props, email) {
   email = String(email || "").trim().toLowerCase();
   var ownerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
   var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
-    .split(/[;,\\n]/).map(function (value) { return value.trim().toLowerCase(); }).filter(Boolean);
+    .split(/[;,\n]/).map(function (value) { return value.trim().toLowerCase(); }).filter(Boolean);
   if (email && email === ownerEmail) return { email: email, role: "owner", prefix: "CSK_OWNER" };
   if (teamEmails.indexOf(email) >= 0) return { email: email, role: "team", prefix: "CSK_TEAM" };
   return null;
@@ -284,7 +284,7 @@ function cskLabLogin_(email, pin, sessionId, resumeTicket) {
   cskLabRequireDummySheet_();
   email = String(email || "").trim().toLowerCase();
   pin = String(pin || "");
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/.test(email) ||
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
       !/^(?:[0-9]{4}|[0-9]{8,12})$/.test(pin)) throw new Error("LOGIN_INVALID");
   if (!/^[A-Za-z0-9_-]{40,100}$/.test(String(sessionId || ""))) throw new Error("LOGIN_INVALID");
 
