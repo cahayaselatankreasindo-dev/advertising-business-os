@@ -15,6 +15,7 @@ const calls = {
   login: [],
   sessions: [],
   logout: [],
+  resume: [],
   posts: []
 };
 
@@ -33,9 +34,13 @@ const context = {
     calls.readGuard += 1;
     return { id: 'TEST_ONLY' };
   },
-  cskLabLogin_(email, pin, sessionId) {
-    calls.login.push({ email, pin, sessionId });
+  cskLabLogin_(email, pin, sessionId, resumeTicket) {
+    calls.login.push({ email, pin, sessionId, resumeTicket });
     return { status: 'success', identity: { email, role: 'owner' } };
+  },
+  cskLabResumeSession_(resumeTicket, sessionId, nextResumeTicket) {
+    calls.resume.push({ resumeTicket, sessionId, nextResumeTicket });
+    return { status: 'success', identity: { email: 'team@example.test', role: 'team' } };
   },
   cskLabRequireSession_(sessionId) {
     calls.sessions.push(sessionId);
@@ -44,8 +49,8 @@ const context = {
     if (sessionId === 'owner-session') return { email: 'owner@example.test', role: 'owner' };
     throw new Error('SESSION_INVALID');
   },
-  cskLabLogout_(sessionId) {
-    calls.logout.push(sessionId);
+  cskLabLogout_(sessionId, resumeTicket) {
+    calls.logout.push({ sessionId, resumeTicket });
     return { status: 'success', message: 'Sesi ditutup.' };
   },
   getApiTokens_() {
@@ -74,15 +79,36 @@ let result = invoke({
   action: 'login',
   email: 'owner@example.test',
   pin: '1234',
-  sessionId: 'a'.repeat(64)
+  sessionId: 'a'.repeat(64),
+  resumeTicket: 'b'.repeat(64)
 });
 assert.equal(result.status, 'success');
 assert.deepEqual(calls.login[0], {
   email: 'owner@example.test',
   pin: '1234',
-  sessionId: 'a'.repeat(64)
+  sessionId: 'a'.repeat(64),
+  resumeTicket: 'b'.repeat(64)
 });
 assert.equal(calls.posts.length, 0, 'login must not call the data API');
+
+// Resume consumes a prior opaque ticket and issues a new access session.
+result = invoke({
+  action: 'resume',
+  resumeTicket: 'b'.repeat(64),
+  sessionId: 'c'.repeat(64),
+  nextResumeTicket: 'd'.repeat(64),
+  role: 'owner',
+  email: 'owner@example.test',
+  pin: '9999'
+});
+assert.equal(result.status, 'success');
+assert.equal(result.identity.role, 'team');
+assert.deepEqual(calls.resume[0], {
+  resumeTicket: 'b'.repeat(64),
+  sessionId: 'c'.repeat(64),
+  nextResumeTicket: 'd'.repeat(64)
+});
+assert.equal(calls.posts.length, 0, 'resume must not call the data API');
 
 // A Team session must select the Team server credential, regardless of forged
 // browser role, email, PIN, or bearer token fields.
@@ -125,10 +151,12 @@ assert.equal(result.status, 'error');
 assert.equal(result.code, 'SESSION_EXPIRED');
 assert.equal(calls.posts.length, postsBeforeExpired);
 
-// Logout requires a valid session and revokes that exact session.
-result = invoke({ action: 'logout', sessionId: 'team-session' });
+// Logout revokes the durable ticket even when CacheService has lost access state.
+const sessionsBeforeLogout = calls.sessions.length;
+result = invoke({ action: 'logout', sessionId: 'expired-session', resumeTicket: 'e'.repeat(64) });
 assert.equal(result.status, 'success');
-assert.deepEqual(calls.logout, ['team-session']);
+assert.deepEqual(calls.logout, [{ sessionId: 'expired-session', resumeTicket: 'e'.repeat(64) }]);
+assert.equal(calls.sessions.length, sessionsBeforeLogout, 'logout must not require a live CacheService access session');
 
 const postsBeforeUnknown = calls.posts.length;
 result = invoke({ action: 'unknown', sessionId: 'owner-session' });
