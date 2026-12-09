@@ -659,11 +659,13 @@ function cskLabApiRequest(payload) {
 
     var action = String(payload.action || "").toLowerCase();
     if (action === "login") {
-      return cskLabLogin_(payload.email, payload.pin, payload.sessionId);
+      return cskLabLogin_(payload.email, payload.pin, payload.sessionId, payload.resumeTicket);
+    }
+    if (action === "resume") {
+      return cskLabResumeSession_(payload.resumeTicket, payload.sessionId, payload.nextResumeTicket);
     }
     if (action === "logout") {
-      cskLabRequireSession_(payload.sessionId);
-      return cskLabLogout_(payload.sessionId);
+      return cskLabLogout_(payload.sessionId, payload.resumeTicket);
     }
     if (["read", "sync_all", "delete"].indexOf(action) === -1) {
       throw new Error("ACTION_NOT_ALLOWED");
