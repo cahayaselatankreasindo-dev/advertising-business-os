@@ -4162,6 +4162,25 @@
       cskModulesInitialized = false;
     }
 
+    function cskActivatePrivateSession(result) {
+      if (!result || !result.identity || !result.identity.email || !result.identity.role) {
+        throw new Error('Identitas sesi LAB tidak lengkap.');
+      }
+      serverRole = result.identity.role;
+      serverEmail = String(result.identity.email || '').trim().toLowerCase();
+      cskStorage = cskScopedStorage(window.localStorage);
+      db = createEmptyDb();
+      db.role = serverRole;
+      const pin = document.getElementById('csk-auth-pin');
+      if (pin) pin.value = '';
+      const gate = document.getElementById('csk-auth-gate');
+      gate.classList.add('hidden');
+      gate.classList.remove('flex');
+      const status = document.getElementById('csk-auth-status');
+      if (status) status.textContent = '';
+      cskInitializeBusinessOS();
+    }
+
     async function cskHandlePrivateLogin(event) {
       if (event) event.preventDefault();
       const form = document.getElementById('csk-auth-form');
@@ -4176,15 +4195,7 @@
       try {
         const result = await window.CSKAppsScriptTransport.login(email.value, pin.value);
         loginAccepted = true;
-        serverRole = result.identity.role;
-        serverEmail = String(result.identity.email || '').trim().toLowerCase();
-        cskStorage = cskScopedStorage(window.localStorage);
-        db = createEmptyDb();
-        db.role = serverRole;
-        pin.value = '';
-        document.getElementById('csk-auth-gate').classList.add('hidden');
-        document.getElementById('csk-auth-gate').classList.remove('flex');
-        cskInitializeBusinessOS();
+        cskActivatePrivateSession(result);
       } catch (error) {
         if (loginAccepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
         cskResetPrivateModules();
@@ -4220,6 +4231,30 @@
         authForm.addEventListener('submit', cskHandlePrivateLogin);
         const logoutButton = document.getElementById('csk-logout-button');
         if (logoutButton) logoutButton.hidden = false;
+
+        const submit = document.getElementById('csk-auth-submit');
+        const status = document.getElementById('csk-auth-status');
+        if (submit) submit.disabled = true;
+        if (status) status.textContent = 'Memeriksa sesi tersimpan…';
+        window.CSKAppsScriptTransport.restore().then(result => {
+          if (result && result.status === 'success' && result.identity) {
+            cskActivatePrivateSession(result);
+            return;
+          }
+          if (status) {
+            status.textContent = result && result.status === 'error'
+              ? 'Sesi sebelumnya berakhir. Silakan login kembali.'
+              : '';
+          }
+        }).catch(error => {
+          if (status) status.textContent = 'Sesi belum bisa diperiksa. Periksa koneksi lalu login kembali. ' + (error.message || '');
+        }).finally(() => {
+          if (submit) submit.disabled = false;
+          if (!window.CSKAppsScriptTransport.hasSession()) {
+            const pin = document.getElementById('csk-auth-pin');
+            if (pin) pin.focus();
+          }
+        });
       } else {
         cskInitializeBusinessOS();
       }
