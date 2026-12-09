@@ -78,9 +78,18 @@ Use synthetic test records only. The browser storage namespace is role-and-email
 
 ## 8. Session, logout, and PIN compatibility
 
-- [ ] Confirm a successful server request refreshes the 30-minute inactivity window.
+- [ ] Confirm a successful server request refreshes the 30-minute inactivity window and durable resume-ticket idle expiry.
+- [ ] Log in as Owner, then use Ctrl+Shift+R in the same tab. Confirm the app restores the Owner session automatically without asking for the PIN again.
+- [ ] Repeat the hard-refresh test as Team and confirm the restored identity remains Team; no Owner-only modules or records appear.
+- [ ] Refresh twice in succession and confirm the resume ticket rotates each time; an already-consumed ticket cannot be replayed.
+- [ ] Confirm closing the browser tab ends that tab's resume capability; opening a fresh tab requires a new PIN login.
+- [ ] Confirm a 30-minute idle timeout clears the sessionStorage ticket and requires a fresh PIN rather than silently restoring an idle session.
+- [ ] Confirm the absolute resume limit is 12 hours from the original PIN login and is not extended by repeated refreshes.
+- [ ] Confirm a changed PIN hash invalidates outstanding resume tickets for that account.
 - [ ] Confirm an expired or revoked session clears the client session ID and returns the user to the login gate.
-- [ ] Confirm logout revokes the server session and a subsequent request is rejected.
+- [ ] Confirm logout revokes the server session and durable resume ticket, including when CacheService has evicted the access session; a subsequent resume attempt must fail.
+- [ ] Confirm no PIN, raw resume ticket, or internal API token appears in localStorage or in the browser-visible response payloads.
+- [ ] Record the sessionStorage XSS limitation: the opaque ticket is accessible to same-origin JavaScript and is not an HttpOnly cookie.
 - [ ] Confirm existing 4-digit legacy PINs and 8–12 digit PINs remain accepted according to the configured account; do not change their hashes.
 - [ ] If testing the five-failure lockout, use only a designated LAB test account and allow the 15-minute lockout to expire. Avoid locking out the Owner account.
 - [ ] Do not change a real PIN hash merely to simulate revocation; revocation behavior is covered by automated tests.
