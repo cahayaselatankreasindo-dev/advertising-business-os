@@ -166,9 +166,9 @@ assert.equal(properties.has(rotatedKey), false, 'logout must revoke the durable 
 assert.throws(() => context.cskLabRequireSession_(resumedSession), /SESSION_EXPIRED/);
 
 // Team resume restores Team identity; no browser-supplied role is involved.
-const teamResumeTicket = 'm'.repeat(64);
+const teamResumeTicket = 'e'.repeat(64);
 const teamResumeSession = 'n'.repeat(64);
-const teamRotatedTicket = 'p'.repeat(64);
+const teamRotatedTicket = 'f'.repeat(64);
 result = context.cskLabLogin_('team@example.test', teamPin, teamResumeSession, teamResumeTicket);
 assert.equal(result.identity.role, 'team');
 result = context.cskLabResumeSession_(teamResumeTicket, 'q'.repeat(64), teamRotatedTicket);
@@ -176,7 +176,7 @@ assert.equal(result.identity.role, 'team');
 assert.equal(result.identity.email, 'team@example.test');
 
 // Logout can revoke the durable ticket even if CacheService has evicted access state.
-const orphanTicket = 's'.repeat(64);
+const orphanTicket = '6'.repeat(64);
 const orphanSession = 'u'.repeat(64);
 context.cskLabLogin_('owner@example.test', ownerPin, orphanSession, orphanTicket);
 sessions.delete(context.cskLabSessionKey_(orphanSession));
@@ -184,7 +184,7 @@ assert.equal(context.cskLabLogout_('', orphanTicket).status, 'success');
 assert.equal(properties.has(context.cskLabResumeKey_(orphanTicket)), false);
 
 // Changing the PIN hash invalidates a resume ticket without changing the saved PIN setup.
-const revokedTicket = 'v'.repeat(64);
+const revokedTicket = '7'.repeat(64);
 context.cskLabLogin_('owner@example.test', ownerPin, 'w'.repeat(64), revokedTicket);
 properties.set('CSK_OWNER_PIN_HASH', 'changed-credential-hash');
 assert.throws(
