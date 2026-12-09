@@ -222,26 +222,80 @@ function cskLabSessionKey_(sessionId) {
   return "CSK_LAB_SESSION_" + cskLabHex_(digest);
 }
 
-function cskLabLogin_(email, pin, sessionId) {
+function cskLabResumeKey_(resumeTicket) {
+  if (!/^[a-f0-9]{64}$/i.test(String(resumeTicket || ""))) {
+    throw new Error("RESUME_INVALID");
+  }
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, String(resumeTicket), Utilities.Charset.UTF_8
+  );
+  return "CSK_LAB_RESUME_" + cskLabHex_(digest);
+}
+
+function cskLabIdentityForEmail_(props, email) {
+  email = String(email || "").trim().toLowerCase();
+  var ownerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
+  var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
+    .split(/[;,\\n]/).map(function (value) { return value.trim().toLowerCase(); }).filter(Boolean);
+  if (email && email === ownerEmail) return { email: email, role: "owner", prefix: "CSK_OWNER" };
+  if (teamEmails.indexOf(email) >= 0) return { email: email, role: "team", prefix: "CSK_TEAM" };
+  return null;
+}
+
+function cskLabReadResumeRecord_(props, key) {
+  var raw = props.getProperty(key);
+  if (!raw) return null;
+  try {
+    var record = JSON.parse(raw);
+    return record && typeof record === "object" && !Array.isArray(record) ? record : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Remove expired records and cap the durable ticket registry. Raw tickets are never stored. */
+function cskLabPruneResumeTickets_(props, now) {
+  var all = props.getProperties();
+  var records = [];
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf("CSK_LAB_RESUME_") !== 0) return;
+    var record = cskLabReadResumeRecord_(props, key);
+    var expiresAt = Number(record && record.expiresAt || 0);
+    var absoluteExpiresAt = Number(record && record.absoluteExpiresAt || 0);
+    if (!record || expiresAt <= now || absoluteExpiresAt <= now) {
+      props.deleteProperty(key);
+      return;
+    }
+    records.push({ key: key, lastActivityAt: Number(record.lastActivityAt || record.createdAt || 0) });
+  });
+  records.sort(function (a, b) { return a.lastActivityAt - b.lastActivityAt; });
+  while (records.length > CSK_LAB_RESUME_MAX_RECORDS_) {
+    props.deleteProperty(records.shift().key);
+  }
+}
+
+function cskLabSaveResumeRecord_(props, key, record, now) {
+  cskLabPruneResumeTickets_(props, now);
+  props.setProperty(key, JSON.stringify(record));
+  cskLabPruneResumeTickets_(props, now);
+}
+
+function cskLabLogin_(email, pin, sessionId, resumeTicket) {
   cskLabRequireDummySheet_();
   email = String(email || "").trim().toLowerCase();
   pin = String(pin || "");
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/.test(email) ||
       !/^(?:[0-9]{4}|[0-9]{8,12})$/.test(pin)) throw new Error("LOGIN_INVALID");
   if (!/^[A-Za-z0-9_-]{40,100}$/.test(String(sessionId || ""))) throw new Error("LOGIN_INVALID");
 
   var props = PropertiesService.getScriptProperties();
-  var ownerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
-  var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
-    .split(/[;,\n]/).map(function (value) { return value.trim().toLowerCase(); }).filter(Boolean);
-  var role = email && email === ownerEmail ? "owner" : (teamEmails.indexOf(email) >= 0 ? "team" : "");
-  var prefix = role === "owner" ? "CSK_OWNER" : "CSK_TEAM";
+  var identity = cskLabIdentityForEmail_(props, email);
+  var role = identity ? identity.role : "";
+  var prefix = identity ? identity.prefix : "";
   var salt = role ? String(props.getProperty(prefix + "_PIN_SALT") || "") : "";
   var expected = role ? String(props.getProperty(prefix + "_PIN_HASH") || "") : "";
 
   if (!role) {
-    // Keep unknown-account timing closer to a real PIN verification without
-    // revealing whether an email is present in the Owner/Team allowlist.
     cskLabHashPin_(pin, "unknown-account-salt");
     throw new Error("LOGIN_INVALID");
   }
@@ -253,21 +307,151 @@ function cskLabLogin_(email, pin, sessionId) {
     throw new Error("LOGIN_INVALID");
   }
 
+  var now = Date.now();
+  var resumeKey = "";
+  if (resumeTicket) {
+    resumeKey = cskLabResumeKey_(resumeTicket);
+    if (props.getProperty(resumeKey)) throw new Error("RESUME_INVALID");
+    var absoluteExpiresAt = now + CSK_LAB_RESUME_ABSOLUTE_SECONDS_ * 1000;
+    cskLabSaveResumeRecord_(props, resumeKey, {
+      email: email,
+      role: role,
+      credentialHash: expected,
+      createdAt: now,
+      lastActivityAt: now,
+      expiresAt: Math.min(now + CSK_LAB_SESSION_TTL_SECONDS_ * 1000, absoluteExpiresAt),
+      absoluteExpiresAt: absoluteExpiresAt
+    }, now);
+  }
+
   cskLabClearLoginFailures_(email);
   var session = {
     email: email,
     role: role,
     credentialHash: expected,
+    resumeKey: resumeKey,
     issuedAt: new Date().toISOString()
   };
-  CacheService.getScriptCache().put(
-    cskLabSessionKey_(sessionId), JSON.stringify(session), CSK_LAB_SESSION_TTL_SECONDS_
-  );
+  try {
+    CacheService.getScriptCache().put(
+      cskLabSessionKey_(sessionId), JSON.stringify(session), CSK_LAB_SESSION_TTL_SECONDS_
+    );
+  } catch (err) {
+    if (resumeKey) props.deleteProperty(resumeKey);
+    throw err;
+  }
   return {
     status: "success",
     identity: { email: email, role: role },
-    expiresIn: CSK_LAB_SESSION_TTL_SECONDS_
+    expiresIn: CSK_LAB_SESSION_TTL_SECONDS_,
+    resumeExpiresIn: resumeKey ? CSK_LAB_RESUME_ABSOLUTE_SECONDS_ : 0
   };
+}
+
+/**
+ * Rotate a one-time resume ticket and issue a fresh short-lived access session.
+ * The old ticket is consumed under a script lock to prevent parallel replay.
+ */
+function cskLabResumeSession_(resumeTicket, sessionId, nextResumeTicket) {
+  cskLabRequireDummySheet_();
+  var oldKey = cskLabResumeKey_(resumeTicket);
+  var nextKey = cskLabResumeKey_(nextResumeTicket);
+  var sessionKey = cskLabSessionKey_(sessionId);
+  if (oldKey === nextKey) throw new Error("RESUME_INVALID");
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var now = Date.now();
+    var record = cskLabReadResumeRecord_(props, oldKey);
+    if (!record) throw new Error("RESUME_INVALID");
+    if (Number(record.expiresAt || 0) <= now ||
+        Number(record.absoluteExpiresAt || 0) <= now) {
+      props.deleteProperty(oldKey);
+      throw new Error("SESSION_EXPIRED");
+    }
+
+    var identity = cskLabIdentityForEmail_(props, record.email);
+    if (!identity || identity.role !== record.role) {
+      props.deleteProperty(oldKey);
+      throw new Error("AUTH_EMAIL_NOT_ALLOWED");
+    }
+    var currentHash = String(props.getProperty(identity.prefix + "_PIN_HASH") || "");
+    if (!currentHash || !cskLabConstantTimeEquals_(currentHash, record.credentialHash)) {
+      props.deleteProperty(oldKey);
+      throw new Error("SESSION_REVOKED");
+    }
+    if (props.getProperty(nextKey)) throw new Error("RESUME_INVALID");
+
+    var nextRecord = {
+      email: identity.email,
+      role: identity.role,
+      credentialHash: currentHash,
+      createdAt: Number(record.createdAt || now),
+      lastActivityAt: now,
+      expiresAt: Math.min(now + CSK_LAB_SESSION_TTL_SECONDS_ * 1000, Number(record.absoluteExpiresAt)),
+      absoluteExpiresAt: Number(record.absoluteExpiresAt)
+    };
+    var session = {
+      email: identity.email,
+      role: identity.role,
+      credentialHash: currentHash,
+      resumeKey: nextKey,
+      issuedAt: new Date(now).toISOString()
+    };
+
+    cskLabSaveResumeRecord_(props, nextKey, nextRecord, now);
+    try {
+      CacheService.getScriptCache().put(sessionKey, JSON.stringify(session), CSK_LAB_SESSION_TTL_SECONDS_);
+    } catch (err) {
+      props.deleteProperty(nextKey);
+      throw err;
+    }
+    props.deleteProperty(oldKey);
+    return {
+      status: "success",
+      identity: { email: identity.email, role: identity.role },
+      expiresIn: CSK_LAB_SESSION_TTL_SECONDS_,
+      resumeExpiresIn: Math.max(0, Math.floor((nextRecord.absoluteExpiresAt - now) / 1000))
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Slide the durable resume ticket only after a valid authenticated request. */
+function cskLabTouchResumeTicket_(resumeKey, session) {
+  if (!resumeKey) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var now = Date.now();
+    var record = cskLabReadResumeRecord_(props, resumeKey);
+    if (!record) throw new Error("SESSION_REVOKED");
+    if (Number(record.expiresAt || 0) <= now ||
+        Number(record.absoluteExpiresAt || 0) <= now) {
+      props.deleteProperty(resumeKey);
+      throw new Error("SESSION_EXPIRED");
+    }
+    var identity = cskLabIdentityForEmail_(props, session.email);
+    if (!identity || identity.role !== session.role ||
+        !cskLabConstantTimeEquals_(String(record.credentialHash || ""), String(session.credentialHash || ""))) {
+      props.deleteProperty(resumeKey);
+      throw new Error("SESSION_REVOKED");
+    }
+    var currentHash = String(props.getProperty(identity.prefix + "_PIN_HASH") || "");
+    if (!currentHash || !cskLabConstantTimeEquals_(currentHash, session.credentialHash)) {
+      props.deleteProperty(resumeKey);
+      throw new Error("SESSION_REVOKED");
+    }
+    record.lastActivityAt = now;
+    record.expiresAt = Math.min(now + CSK_LAB_SESSION_TTL_SECONDS_ * 1000, Number(record.absoluteExpiresAt));
+    props.setProperty(resumeKey, JSON.stringify(record));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function cskLabRequireSession_(sessionId) {
@@ -284,26 +468,47 @@ function cskLabRequireSession_(sessionId) {
   }
 
   var props = PropertiesService.getScriptProperties();
-  var ownerEmail = String(props.getProperty("CSK_OWNER_EMAIL") || "").trim().toLowerCase();
-  var teamEmails = String(props.getProperty("CSK_TEAM_EMAILS") || "")
-    .split(/[;,\n]/).map(function (value) { return value.trim().toLowerCase(); }).filter(Boolean);
-  var prefix = session.email === ownerEmail ? "CSK_OWNER" :
-    (teamEmails.indexOf(session.email) >= 0 ? "CSK_TEAM" : "");
-  if (!prefix) {
+  var identity = cskLabIdentityForEmail_(props, session.email);
+  if (!identity) {
     cache.remove(key);
     throw new Error("AUTH_EMAIL_NOT_ALLOWED");
   }
-  var currentHash = String(props.getProperty(prefix + "_PIN_HASH") || "");
-  if (!currentHash || !cskLabConstantTimeEquals_(currentHash, session.credentialHash)) {
+  var currentHash = String(props.getProperty(identity.prefix + "_PIN_HASH") || "");
+  if (!currentHash || !cskLabConstantTimeEquals_(currentHash, session.credentialHash) ||
+      (session.role && session.role !== identity.role)) {
     cache.remove(key);
     throw new Error("SESSION_REVOKED");
   }
-  var identity = { email: session.email, role: prefix === "CSK_OWNER" ? "owner" : "team" };
+  if (session.resumeKey) cskLabTouchResumeTicket_(session.resumeKey, session);
   cache.put(key, JSON.stringify(session), CSK_LAB_SESSION_TTL_SECONDS_);
-  return identity;
+  return { email: identity.email, role: identity.role };
 }
 
-function cskLabLogout_(sessionId) {
-  CacheService.getScriptCache().remove(cskLabSessionKey_(sessionId));
-  return { status: "success", message: "Sesi ditutup." };
+/** Revoke the access session and its durable ticket, even if CacheService evicted the session. */
+function cskLabLogout_(sessionId, resumeTicket) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var cache = CacheService.getScriptCache();
+    var props = PropertiesService.getScriptProperties();
+    var session = null;
+    if (sessionId) {
+      var sessionKey = cskLabSessionKey_(sessionId);
+      var raw = cache.get(sessionKey);
+      if (raw) {
+        try { session = JSON.parse(raw); } catch (_) { session = null; }
+      }
+      cache.remove(sessionKey);
+    }
+    if (session && session.resumeKey) props.deleteProperty(String(session.resumeKey));
+    if (resumeTicket) {
+      props.deleteProperty(cskLabResumeKey_(resumeTicket));
+    }
+    return { status: "success", message: "Sesi ditutup." };
+  } finally {
+    lock.releaseLock();
+  }
 }
+
+var CSK_LAB_RESUME_MAX_RECORDS_ = 200;
+var CSK_LAB_RESUME_ABSOLUTE_SECONDS_ = 43200;
