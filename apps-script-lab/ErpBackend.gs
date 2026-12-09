@@ -2531,12 +2531,15 @@ function cskLabErpApiRequest_(payload) {
     var action = String(payload.action || "").toLowerCase();
     if (action === "login") {
       cskLabOpenDummySpreadsheet_();
-      return cskLabLogin_(payload.email, payload.pin, payload.sessionId);
+      return cskLabLogin_(payload.email, payload.pin, payload.sessionId, payload.resumeTicket);
+    }
+    if (action === "resume") {
+      cskLabOpenDummySpreadsheet_();
+      return cskLabResumeSession_(payload.resumeTicket, payload.sessionId, payload.nextResumeTicket);
     }
     if (action === "logout") {
       cskLabOpenDummySpreadsheet_();
-      cskLabRequireSession_(payload.sessionId);
-      return cskLabLogout_(payload.sessionId);
+      return cskLabLogout_(payload.sessionId, payload.resumeTicket);
     }
     var identity = cskLabRequireSession_(payload.sessionId);
     if (action === "read") {
