@@ -2,7 +2,9 @@
   'use strict';
 
   var activeSessionId = '';
+  var activeResumeTicket = '';
   var sessionExpiryTimer = null;
+  var RESUME_STORAGE_KEY = 'csk_lab_resume_ticket_v1';
 
   function makeSessionId() {
     if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
@@ -13,6 +15,31 @@
     return Array.prototype.map.call(bytes, function (value) {
       return ('0' + value.toString(16)).slice(-2);
     }).join('');
+  }
+
+  function readResumeTicket() {
+    try {
+      return root.sessionStorage ? String(root.sessionStorage.getItem(RESUME_STORAGE_KEY) || '') : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function writeResumeTicket(ticket) {
+    try {
+      if (!root.sessionStorage) return false;
+      root.sessionStorage.setItem(RESUME_STORAGE_KEY, String(ticket || ''));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearResumeTicket() {
+    activeResumeTicket = '';
+    try {
+      if (root.sessionStorage) root.sessionStorage.removeItem(RESUME_STORAGE_KEY);
+    } catch (_) {}
   }
 
   function callPrivateApi(payload) {
@@ -34,27 +61,78 @@
 
   async function login(email, pin) {
     var candidateSessionId = makeSessionId();
+    var candidateResumeTicket = makeSessionId();
     var result = await callPrivateApi({
       action: 'login',
       email: String(email || '').trim(),
       pin: String(pin || ''),
-      sessionId: candidateSessionId
+      sessionId: candidateSessionId,
+      resumeTicket: candidateResumeTicket
     });
     if (!result || result.status !== 'success' || !result.identity) {
       throw new Error(result && result.message ? result.message : 'Login CSK LAB gagal.');
     }
     activeSessionId = candidateSessionId;
+    activeResumeTicket = candidateResumeTicket;
+    writeResumeTicket(candidateResumeTicket);
+    armSessionExpiry();
+    return result;
+  }
+
+  /**
+   * Restore after a same-tab refresh. The server consumes the old ticket and
+   * returns a new access session while rotating the ticket exactly once.
+   */
+  async function restore() {
+    var previousTicket = readResumeTicket();
+    if (!previousTicket) return null;
+
+    var candidateSessionId = makeSessionId();
+    var nextResumeTicket = makeSessionId();
+    var result;
+    try {
+      result = await callPrivateApi({
+        action: 'resume',
+        resumeTicket: previousTicket,
+        sessionId: candidateSessionId,
+        nextResumeTicket: nextResumeTicket
+      });
+    } catch (error) {
+      // Network/bridge errors are not proof that the stored ticket is invalid.
+      // Preserve it so a retry after connectivity returns remains possible.
+      throw error;
+    }
+
+    if (!result || result.status !== 'success' || !result.identity) {
+      var code = result && result.code ? String(result.code) : '';
+      if (['RESUME_INVALID', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) !== -1) {
+        clearResumeTicket();
+      }
+      return result || { status: 'error', code: 'RESUME_INVALID', message: 'Sesi tersimpan tidak dapat dipulihkan.' };
+    }
+
+    activeSessionId = candidateSessionId;
+    activeResumeTicket = nextResumeTicket;
+    writeResumeTicket(nextResumeTicket);
     armSessionExpiry();
     return result;
   }
 
   async function logout() {
     var sessionId = activeSessionId;
-    if (!sessionId) return { status: 'success' };
+    var resumeTicket = activeResumeTicket || readResumeTicket();
     try {
-      return await callPrivateApi({ action: 'logout', sessionId: sessionId });
+      if (sessionId || resumeTicket) {
+        return await callPrivateApi({
+          action: 'logout',
+          sessionId: sessionId,
+          resumeTicket: resumeTicket
+        });
+      }
+      return { status: 'success' };
     } finally {
       activeSessionId = '';
+      clearResumeTicket();
       clearSessionExpiry();
     }
   }
@@ -68,6 +146,10 @@
     clearSessionExpiry();
     if (!activeSessionId) return;
     sessionExpiryTimer = setTimeout(function () {
+      // Idle expiry must require a fresh PIN; do not silently resume an idle tab.
+      activeSessionId = '';
+      clearResumeTicket();
+      clearSessionExpiry();
       notifyAuthFailure({ status: 'error', code: 'SESSION_EXPIRED' });
     }, 30 * 60 * 1000);
   }
@@ -77,6 +159,7 @@
     if (['AUTH_REQUIRED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) === -1) return result;
     activeSessionId = '';
     clearSessionExpiry();
+    if (code === 'SESSION_REVOKED' || code === 'AUTH_EMAIL_NOT_ALLOWED') clearResumeTicket();
     if (typeof root.CSKHandleSessionExpired === 'function') root.CSKHandleSessionExpired(code);
     return result;
   }
@@ -140,9 +223,11 @@
 
   root.CSKAppsScriptTransport = {
     login: login,
+    restore: restore,
     logout: logout,
     createTransport: createTransport,
     callTinyFish: callTinyFish,
-    hasSession: function () { return !!activeSessionId; }
+    hasSession: function () { return !!activeSessionId; },
+    hasResumeTicket: function () { return !!(activeResumeTicket || readResumeTicket()); }
   };
 })(window);
