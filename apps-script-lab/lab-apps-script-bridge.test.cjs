@@ -7,18 +7,20 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'AppsScriptBridge.html'), 'utf8');
 const responses = [
-  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
-  { status: 'error', code: 'SESSION_EXPIRED', message: 'Sesi berakhir. Silakan login kembali.' },
-  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
-  { status: 'error', code: 'SESSION_REVOKED', message: 'Sesi berakhir. Silakan login kembali.' },
-  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
-  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } },
-  { status: 'success' }
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } }, // login
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } }, // first restore
+  { status: 'error', code: 'SESSION_EXPIRED', message: 'Sesi berakhir. Silakan login kembali.' }, // access cache expired
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } }, // restore after cache eviction
+  { status: 'success' }, // TinyFish
+  { status: 'success', identity: { email: 'owner@example.test', role: 'owner' } }, // second login
+  { status: 'success' } // logout
 ];
 const requests = [];
 const expiredCodes = [];
 const timers = new Map();
+const stored = new Map();
 let timerSequence = 0;
+let cryptoSequence = 0;
 function fakeSetTimeout(callback, delay) {
   const id = ++timerSequence;
   timers.set(id, { callback, delay });
@@ -27,6 +29,11 @@ function fakeSetTimeout(callback, delay) {
 function fakeClearTimeout(id) {
   timers.delete(id);
 }
+const sessionStorage = {
+  getItem(key) { return stored.has(key) ? stored.get(key) : null; },
+  setItem(key, value) { stored.set(key, String(value)); },
+  removeItem(key) { stored.delete(key); }
+};
 const run = {
   success: null,
   failure: null,
@@ -44,7 +51,14 @@ const run = {
   }
 };
 const root = {
-  crypto: { getRandomValues(bytes) { bytes.fill(7); return bytes; } },
+  crypto: {
+    getRandomValues(bytes) {
+      cryptoSequence += 1;
+      bytes.fill(cryptoSequence);
+      return bytes;
+    }
+  },
+  sessionStorage,
   google: { script: { run } },
   CSKHandleSessionExpired(code) { expiredCodes.push(code); }
 };
@@ -62,44 +76,68 @@ vm.runInContext(source, context);
   assert.equal(login.identity.role, 'owner');
   assert.equal(transport.hasSession(), true);
   assert.match(requests[0].payload.sessionId, /^[a-f0-9]{64}$/);
+  assert.match(requests[0].payload.resumeTicket, /^[a-f0-9]{64}$/);
+  assert.notEqual(requests[0].payload.sessionId, requests[0].payload.resumeTicket);
   assert.equal(timers.size, 1, 'login must arm the client inactivity timeout');
   assert.equal(Array.from(timers.values())[0].delay, 30 * 60 * 1000);
+  const ticketAfterLogin = stored.get('csk_lab_resume_ticket_v1');
+  assert.equal(ticketAfterLogin, requests[0].payload.resumeTicket, 'resume ticket must live in sessionStorage');
+
+  const firstRestore = await transport.restore();
+  assert.equal(firstRestore.identity.role, 'owner');
+  assert.equal(requests[1].payload.action, 'resume');
+  assert.equal(requests[1].payload.resumeTicket, ticketAfterLogin);
+  assert.match(requests[1].payload.nextResumeTicket, /^[a-f0-9]{64}$/);
+  assert.equal(transport.hasSession(), true);
+  const ticketAfterFirstRestore = stored.get('csk_lab_resume_ticket_v1');
+  assert.notEqual(ticketAfterFirstRestore, ticketAfterLogin, 'successful restore must rotate the browser ticket');
+  assert.equal(ticketAfterFirstRestore, requests[1].payload.nextResumeTicket);
 
   const privateFetch = transport.createTransport();
   await assert.rejects(
     privateFetch('/ignored', { body: JSON.stringify({ action: 'read', role: 'team' }) }),
     /Sesi berakhir/
   );
-  assert.equal(transport.hasSession(), false, 'expired API session must be cleared');
+  assert.equal(transport.hasSession(), false, 'expired access cache must be cleared');
+  assert.equal(transport.hasResumeTicket(), true, 'unexpected access-cache expiry must preserve the resume ticket');
   assert.equal(timers.size, 0, 'server expiry must clear the client timer');
   assert.deepEqual(expiredCodes, ['SESSION_EXPIRED']);
-  assert.equal(requests[1].payload.role, undefined, 'client-supplied role must be stripped');
+  assert.equal(requests[2].payload.role, undefined, 'client-supplied role must be stripped');
 
-  await transport.login('owner@example.test', '1234');
+  const recovered = await transport.restore();
+  assert.equal(recovered.identity.role, 'owner');
+  assert.equal(requests[3].payload.resumeTicket, ticketAfterFirstRestore);
+  const ticketAfterRecovery = stored.get('csk_lab_resume_ticket_v1');
+  assert.notEqual(ticketAfterRecovery, ticketAfterFirstRestore, 'recovery must rotate the previous ticket again');
+
   const tinyFishResult = await transport.callTinyFish({ action: 'status' });
-  assert.equal(tinyFishResult.code, 'SESSION_REVOKED');
-  assert.equal(transport.hasSession(), false, 'revoked TinyFish session must be cleared');
-  assert.equal(timers.size, 0, 'revocation must clear the client timer');
-  assert.deepEqual(expiredCodes, ['SESSION_EXPIRED', 'SESSION_REVOKED']);
-  assert.equal(requests[3].method, 'tinyfish');
+  assert.equal(tinyFishResult.status, 'success');
+  assert.equal(requests[4].method, 'tinyfish');
+  assert.equal(requests[4].payload.sessionId.length, 64);
 
-  await transport.login('owner@example.test', '1234');
   const idleTimer = Array.from(timers.values())[0];
-  assert.ok(idleTimer, 'successful login must arm an inactivity timer');
+  assert.ok(idleTimer, 'successful server activity must arm an inactivity timer');
   idleTimer.callback();
   assert.equal(transport.hasSession(), false, '30-minute client inactivity must expire the session');
+  assert.equal(transport.hasResumeTicket(), false, 'idle expiry must clear the tab-scoped resume ticket');
+  assert.equal(stored.has('csk_lab_resume_ticket_v1'), false);
   assert.equal(timers.size, 0);
-  assert.deepEqual(expiredCodes, ['SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_EXPIRED']);
+  assert.deepEqual(expiredCodes, ['SESSION_EXPIRED', 'SESSION_EXPIRED']);
 
   await transport.login('owner@example.test', '1234');
-  assert.equal(timers.size, 1);
+  assert.equal(transport.hasSession(), true);
+  assert.equal(transport.hasResumeTicket(), true);
   const logoutResult = await transport.logout();
   assert.equal(logoutResult.status, 'success');
-  assert.equal(transport.hasSession(), false, 'logout must clear the session');
+  assert.equal(transport.hasSession(), false, 'logout must clear the access session');
+  assert.equal(transport.hasResumeTicket(), false, 'logout must clear the resume ticket');
   assert.equal(timers.size, 0, 'logout must clear the client inactivity timer');
   assert.equal(requests.at(-1).payload.action, 'logout');
+  assert.ok(requests.at(-1).payload.resumeTicket, 'logout must send the durable ticket for server-side revocation');
 
-  console.log('CSK Apps Script bridge session expiry, inactivity, logout, and revocation tests passed.');
+  assert.doesNotMatch(source, /localStorage/, 'authentication material must never use localStorage');
+  assert.match(source, /sessionStorage/);
+  console.log('CSK Apps Script bridge login, refresh restore, rotation, idle expiry, and logout tests passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
