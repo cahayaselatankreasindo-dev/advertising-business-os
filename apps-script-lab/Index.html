@@ -36,7 +36,52 @@
       background-color: var(--paper);
       color: #1E293B;
       -webkit-tap-highlight-color: transparent;
+      padding-top: 24px;
     }
+    /* Keep the LAB warning visible without taking over the login surface or app layout. */
+    #csk-lab-warning {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 110;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      min-height: 24px;
+      padding: 0 10px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      text-align: center;
+      font: 600 9px/1.2 system-ui, sans-serif;
+      letter-spacing: .02em;
+    }
+    /* Keep the private login visible even if Tailwind or later JS fails. */
+    #csk-auth-gate {
+      display: flex;
+      position: fixed;
+      top: 24px;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: rgba(2, 6, 23, 0.96);
+    }
+    #csk-auth-form {
+      flex: 0 0 auto;
+      width: min(100%, 28rem);
+      margin-block: auto;
+    }
+    #csk-auth-gate.hidden { display: none; }
     .font-csk {
       font-family: 'Montserrat', sans-serif;
     }
@@ -190,7 +235,7 @@
     @media(max-width:1250px){.hpp-item{grid-template-columns:repeat(3,minmax(0,1fr))}.hpp-item .hpp-wide{grid-column:span 2}.hpp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:640px){.hpp-head{padding:21px;flex-direction:column;gap:12px}.hpp-card,.hpp-summary{padding:16px}.hpp-form-grid{grid-template-columns:1fr}.hpp-item{grid-template-columns:repeat(2,minmax(0,1fr))}.hpp-item .hpp-wide{grid-column:span 1}.hpp-extra-item{grid-template-columns:1fr 1fr}.hpp-extra-item button{grid-column:1/-1}.hpp-section-head{align-items:flex-start;flex-direction:column}.hpp-kpis{gap:8px}.hpp-kpis>div{padding:12px}.hpp-actions button{flex:1}.hpp-history-row{align-items:flex-start;flex-direction:column}.hpp-kpis strong{font-size:18px}}
 
-    /* CSK Email Marketing workspace: Obsidian / Warm White / Amber */
+    /* CSK Email & Outreach workspace: Obsidian / Warm White / Amber */
     #page-email{font-family:Montserrat,system-ui,sans-serif;color:#0B0B0B}
     #page-email h1,#page-email h2,#page-email h3{font-family:Montserrat,system-ui,sans-serif}
     .em-hero{background:#0B0B0B;color:#fff;border-radius:19px;padding:26px 27px;display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
@@ -313,13 +358,32 @@
     @media(max-width:900px){.ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-toolbar{align-items:stretch}.ops-toolbar #ops-tabs{width:100%}}
     @media(max-width:640px){.ops-hero{padding:20px;flex-direction:column}.ops-card{padding:17px}.ops-form{grid-template-columns:1fr}.ops-record{flex-direction:column;align-items:flex-start}.ops-record-actions{justify-content:flex-start}.ops-tools{width:100%}.ops-tools button{flex:1}.pillar-mobile-nav{overflow-x:auto;justify-content:flex-start;gap:6px}.pillar-mobile-nav .mob-btn{flex:0 0 56px}}
   </style>
+  <script>
+    (function () {
+      function showStartupError(message) {
+        var status = document.getElementById('csk-auth-status');
+        if (status) status.textContent = 'Aplikasi belum siap dimuat: ' + String(message || 'kesalahan JavaScript').slice(0, 180);
+      }
+      window.addEventListener('error', function (event) {
+        if (event && event.target && event.target.tagName === 'SCRIPT' && event.target.src) {
+          showStartupError('modul gagal dimuat: ' + event.target.src.split('/').pop());
+        } else if (event && event.message) {
+          showStartupError(event.message);
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        showStartupError(reason && reason.message ? reason.message : 'proses aplikasi gagal');
+      });
+    })();
+  </script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden">
-  <div role="status" style="position:sticky;top:0;z-index:9999;background:#7c2d12;color:#fff;padding:9px 14px;text-align:center;font:600 12px system-ui;letter-spacing:.02em">PRIVATE LAB — DATABASE DUMMY / TEST ONLY. Jangan masukkan data klien atau transaksi produksi.</div>
+  <div id="csk-lab-warning" role="status" title="Jangan masukkan data klien atau transaksi produksi." style="background:#7c2d12;color:#fff">PRIVATE LAB — DATABASE DUMMY / TEST ONLY</div>
   <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
 
   <!-- SIDEBAR (DESKTOP) -->
-  <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex-shrink-0">
+  <aside class="hidden md:flex h-full min-h-0 flex-col w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex-shrink-0">
     <div class="p-5 border-b border-slate-800 flex items-center justify-between">
       <div>
         <div class="font-heading font-bold text-lg text-white tracking-wide">BUSINESS OS</div>
@@ -329,53 +393,53 @@
     </div>
 
     <!-- Role Dropdown -->
-    <div class="px-4 py-3 border-b border-slate-800">
-      <label for="role-select" class="text-[11px] text-slate-300 font-semibold uppercase tracking-wider block mb-1">Mode tampilan</label>
-      <p class="mb-2 text-[11px] leading-snug text-slate-400">Mode lokal menyediakan fitur offline; pembatasan cloud hanya berlaku setelah token server diverifikasi. Jangan gunakan perangkat bersama untuk data sensitif.</p>
+    <div class="flex-none px-4 py-2.5 border-b border-slate-800">
+      <label for="role-select" class="text-[10px] text-slate-300 font-semibold uppercase tracking-wider block mb-1">Mode tampilan</label>
+      <p class="mb-2 text-[10px] leading-tight text-slate-400">Peran mengikuti akun Owner/Tim yang berhasil login.</p>
       <select id="role-select" onchange="onRoleChange(this.value)" class="w-full text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1.5 focus:outline-none focus:border-amber-500">
         <option value="owner">Owner</option>
         <option value="team">Tim Kreatif / Admin</option>
       </select>
     </div>
 
-    <nav aria-label="Navigasi utama" class="flex-1 p-3 space-y-1 overflow-y-auto">
+    <nav aria-label="Navigasi utama" class="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto overscroll-contain">
       <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition active">
         <i class="fa fa-tachometer w-5 text-amber-500"></i> Dasbor
       </button>
       <button onclick="nav('leads')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-bullseye w-5 text-blue-400"></i> Pilar 1 · Leads CRM
+        <i class="fa fa-bullseye w-5 text-blue-400"></i> Leads & CRM
       </button>
       <button onclick="nav('personas')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-address-card-o w-5 text-amber-400"></i> Panduan 17 Persona B2B
+        <i class="fa fa-address-card-o w-5 text-amber-400"></i> Panduan Buyer B2B
       </button>
       <button onclick="nav('finance')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-finance">
-        <i class="fa fa-money w-5 text-teal-400"></i> Pilar 2 · Keuangan
+        <i class="fa fa-money w-5 text-teal-400"></i> Keuangan
       </button>
       <button onclick="nav('projects')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-briefcase w-5 text-emerald-400"></i> Pilar 3 · Produksi
+        <i class="fa fa-briefcase w-5 text-emerald-400"></i> Produksi & Proyek
       </button>
       <button onclick="nav('clients')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-users w-5 text-indigo-400"></i> Pilar 4 · Klien (PMF)
+        <i class="fa fa-users w-5 text-indigo-400"></i> Klien & Relasi
       </button>
       <button onclick="nav('marketing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-marketing">
-        <i class="fa fa-ad w-5 text-pink-400"></i> Pilar 5 · Marketing
+        <i class="fa fa-ad w-5 text-pink-400"></i> Marketing
       </button>
       <button onclick="nav('hpp')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-calculator w-5 text-amber-500"></i> Kalkulator HPP Lokal
+        <i class="fa fa-calculator w-5 text-amber-500"></i> Database Harga & Material
       </button>
       <button onclick="nav('costings')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-calculator w-5 text-amber-500"></i> Commercial Engine · HPP & Quotation
+        <i class="fa fa-calculator w-5 text-amber-500"></i> Kalkulator HPP & Penawaran
       </button>
       <button onclick="nav('ops')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-cubes w-5 text-amber-500"></i> Operasional Terpadu · 6 Sistem
+        <i class="fa fa-cubes w-5 text-amber-500"></i> Operasional
       </button>
       <button onclick="nav('email')" class="nav-btn pillar-marketing w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-envelope-o w-5 text-amber-500"></i> Email Marketing B2B
+        <i class="fa fa-envelope-o w-5 text-amber-500"></i> Email & Outreach
       </button>
       <button onclick="nav('webresearch')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-search w-5 text-cyan-400"></i> TinyFish · Riset Web
+        <i class="fa fa-search w-5 text-cyan-400"></i> Riset Pasar & Web
       </button>
-      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-finance">
         <i class="fa fa-bar-chart w-5 text-purple-400"></i> Analisis Bisnis
       </button>
       <button onclick="nav('settings')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-riset">
@@ -383,7 +447,7 @@
       </button>
     </nav>
 
-    <div class="p-3 border-t border-slate-800 text-xs text-slate-500">
+    <div class="flex-none p-3 border-t border-slate-800 text-xs text-slate-500">
       <div class="flex items-center justify-between mb-1">
         <span>Status Cloud:</span>
         <span id="cloud-status-text" class="text-slate-400">Lokal Offline</span>
@@ -391,11 +455,12 @@
       <button onclick="syncWithGoogle()" class="w-full mt-2 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded text-center font-semibold transition flex items-center justify-center gap-2">
         <i class="fa fa-refresh"></i> Sinkron Google
       </button>
+      <button id="csk-logout-button" onclick="cskLogout()" hidden class="w-full mt-2 py-2 px-2 border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded text-center font-semibold transition">Keluar dari akun</button>
     </div>
   </aside>
 
   <!-- MAIN WRAPPER -->
-  <div class="flex-1 flex flex-col h-full overflow-hidden">
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">
 
     <!-- Top Mobile Header -->
     <header class="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between border-b border-slate-800 flex-shrink-0">
@@ -446,7 +511,7 @@
       </div>
     </section>
     <!-- Scrollable Content -->
-    <main id="main-content" tabindex="-1" aria-label="Konten Business OS" class="flex-1 overflow-y-auto p-4 md:p-8 pb-28 md:pb-8">
+    <main id="main-content" tabindex="-1" aria-label="Konten Business OS" class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 md:p-8 pb-28 md:pb-8">
 
       <!-- 1. DASHBOARD -->
       <section id="page-dashboard" class="page-content space-y-6">
@@ -587,7 +652,7 @@
       <section id="page-leads" class="page-content hidden space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p1">Pilar 1</span>
+            
             <h1 class="text-2xl font-bold font-heading text-slate-900">Leads & Prospek CRM</h1>
             <p class="text-sm text-slate-500">Catat calon klien baru dari WA, Instagram Ads, TikTok, atau Referensi.</p>
           </div>
@@ -626,12 +691,12 @@
       <section id="page-clients" class="page-content hidden space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p4">Pilar 4</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Database Klien Tetap (PMF)</h1>
+            
+            <h1 class="text-2xl font-bold font-heading text-slate-900">Database Klien & Relasi Tetap (PMF)</h1>
             <p class="text-sm text-slate-500">Rating & review klien untuk mengukur Product-Market Fit dan LTV.</p>
           </div>
           <button onclick="openModal('modal-client')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
-            <i class="fa fa-plus"></i> Tambah Klien
+            <i class="fa fa-plus"></i> Tambah Klien & Relasi
           </button>
         </div>
         <div id="clients-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -641,7 +706,7 @@
       <section id="page-projects" class="page-content hidden space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p3">Pilar 3</span>
+            
             <h1 class="text-2xl font-bold font-heading text-slate-900">Proyek Produksi & Kampanye</h1>
             <p class="text-sm text-slate-500">Pantau progres SOP, revisi, dan tenggat waktu (deadline).</p>
           </div>
@@ -669,11 +734,11 @@
 
       <!-- 5. FINANCE (Pilar 2 — Jurnal Keuangan) -->
       <section id="page-costings" class="page-content hidden space-y-5 pillar-finance">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><span class="pillar-badge p2">Commercial Engine</span><h1 class="text-2xl font-bold font-heading text-slate-900">HPP & Quotation</h1><p class="text-sm text-slate-500">Kalkulasi biaya produksi hybrid dan penawaran B2B.</p></div><button onclick="resetCostingForm()" class="bg-amber-600 text-white text-sm font-semibold px-4 py-2 rounded-lg">+ Kalkulasi Baru</button></div>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Kalkulasi & Penawaran</span><h1 class="text-2xl font-bold font-heading text-slate-900">HPP & Quotation</h1><p class="text-sm text-slate-500">Kalkulasi biaya produksi hybrid dan penawaran B2B.</p></div><button onclick="resetCostingForm()" class="bg-amber-600 text-white text-sm font-semibold px-4 py-2 rounded-lg">+ Kalkulasi Baru</button></div>
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-3"><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">Draft</div><div id="cost-stat-draft" class="text-2xl font-bold">0</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">Dikirim</div><div id="cost-stat-sent" class="text-2xl font-bold">0</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">Disetujui</div><div id="cost-stat-approved" class="text-2xl font-bold text-emerald-600">0</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">PO/SPK</div><div id="cost-stat-po" class="text-2xl font-bold text-blue-700">0</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">Total HPP</div><div id="cost-stat-hpp" class="text-lg font-bold">Rp 0</div></div></div>
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
           <div class="xl:col-span-3 bg-white border rounded-xl p-4 space-y-4"><div class="flex justify-between"><h2 class="font-bold">Kalkulator biaya proyek</h2><span id="costing-id-label" class="text-xs text-slate-500">Baru</span></div><input type="hidden" id="costing-id">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-semibold">Klien<input id="costing-client" list="costing-client-options" class="mt-1 w-full border rounded-lg p-2 text-sm"><datalist id="costing-client-options"></datalist></label><label class="text-xs font-semibold">Pekerjaan<input id="costing-title" class="mt-1 w-full border rounded-lg p-2 text-sm" placeholder="Rak display, booth, signage"></label><label class="text-xs font-semibold">Model produksi<select id="costing-model" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="hybrid">Hybrid</option><option value="internal">Internal</option><option value="vendor">Vendor</option></select></label><label class="text-xs font-semibold">Lead terkait<select id="costing-lead" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="">Tidak ditautkan</option></select></label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-semibold">Klien & Relasi<input id="costing-client" list="costing-client-options" class="mt-1 w-full border rounded-lg p-2 text-sm"><datalist id="costing-client-options"></datalist></label><label class="text-xs font-semibold">Pekerjaan<input id="costing-title" class="mt-1 w-full border rounded-lg p-2 text-sm" placeholder="Rak display, booth, signage"></label><label class="text-xs font-semibold">Model produksi<select id="costing-model" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="hybrid">Hybrid</option><option value="internal">Internal</option><option value="vendor">Vendor</option></select></label><label class="text-xs font-semibold">Lead terkait<select id="costing-lead" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="">Tidak ditautkan</option></select></label>
               <label class="text-xs font-semibold">Masa berlaku (hari)<input id="cost-validity" type="number" min="1" max="90" value="14" class="mt-1 w-full border rounded-lg p-2 text-sm"></label>
               <label class="text-xs font-semibold">Estimasi pengerjaan (hari)<input id="cost-delivery" type="number" min="1" max="365" value="14" class="mt-1 w-full border rounded-lg p-2 text-sm"></label>
               <label class="text-xs font-semibold sm:col-span-2">Syarat pembayaran<input id="cost-payment-terms" class="mt-1 w-full border rounded-lg p-2 text-sm" value="DP 50%, pelunasan sebelum pengiriman"></label>
@@ -708,7 +773,7 @@
       <section id="page-finance" class="page-content hidden space-y-6 pillar-finance">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p2">Pilar 2</span>
+            
             <h1 class="text-2xl font-bold font-heading text-slate-900">Keuangan & Arus Kas</h1>
             <p class="text-sm text-slate-500">Jurnal keuangan — pencatatan uang masuk (DP/Pelunasan) dan keluar (Ads, tools, operasional).</p>
           </div>
@@ -744,7 +809,7 @@
       <section id="page-marketing" class="page-content hidden space-y-6 pillar-marketing">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p5">Pilar 5</span>
+            
             <h1 class="text-2xl font-bold font-heading text-slate-900">Marketing Spend & CPL</h1>
             <p class="text-sm text-slate-500">Catat belanja iklan dan prospek per platform. CPL dihitung dari catatan Anda; ROAS memerlukan atribusi penjualan.</p>
           </div>
@@ -794,8 +859,8 @@
       <section id="page-email" class="page-content hidden space-y-6 pillar-marketing">
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
-            <span class="pillar-badge p5">Pilar 5 · B2B OUTREACH</span>
-            <h1 class="text-2xl md:text-3xl font-bold font-heading text-slate-900 mt-2">Email Marketing & Campaign Studio</h1>
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">B2B OUTREACH</span>
+            <h1 class="text-2xl md:text-3xl font-bold font-heading text-slate-900 mt-2">Email & Outreach & Campaign Studio</h1>
             <p class="text-sm text-slate-500 mt-2">Sinkron tampilan kontak dari Leads CRM, segmentasi, personalisasi dan draft satu per satu.</p>
           </div>
           <span class="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
@@ -910,7 +975,7 @@
       </section>
 
       <!-- 8. ANALYSIS -->
-      <section id="page-analysis" class="page-content hidden space-y-6">
+      <section id="page-analysis" class="page-content hidden space-y-6 pillar-finance">
         <div>
           <h1 class="text-2xl font-bold font-heading text-slate-900">Analisis & Wawasan Bisnis</h1>
           <p class="text-sm text-slate-500">Kalkulasi performa bisnis otomatis berdasarkan data transaksi dan lead Anda.</p>
@@ -1042,7 +1107,7 @@
         <i class="fa fa-envelope-o text-base mb-0.5" aria-hidden="true"></i>Email
       </button>
       <button onclick="nav('clients')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400">
-        <i class="fa fa-users text-base mb-0.5"></i>Klien
+        <i class="fa fa-users text-base mb-0.5"></i>Klien & Relasi
       </button>
       <button onclick="nav('marketing')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400 pillar-marketing-mob">
         <i class="fa fa-ad text-base mb-0.5"></i>Iklan
@@ -1059,12 +1124,12 @@
   <div id="modal-lead" role="dialog" aria-modal="true" aria-label="Tambah lead" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="font-heading font-bold text-slate-900 text-base">Tambah Calon Klien (Lead)</h3>
+        <h3 class="font-heading font-bold text-slate-900 text-base">Tambah Calon Klien & Relasi (Lead)</h3>
         <button onclick="closeModal('modal-lead')" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa fa-times"></i></button>
       </div>
       <form onsubmit="submitLead(event)" class="space-y-3 text-xs">
         <div>
-          <label for="lead-name" class="block font-semibold text-slate-700 mb-1">Nama Calon Klien / Brand</label>
+          <label for="lead-name" class="block font-semibold text-slate-700 mb-1">Nama Calon Klien & Relasi / Brand</label>
           <input type="text" id="lead-name" required placeholder="Contoh: Bpk. Hendra / Kopi Sore" class="w-full p-2 border border-slate-300 rounded-lg">
         </div>
         <div>
@@ -1157,12 +1222,12 @@
   <div id="modal-client" role="dialog" aria-modal="true" aria-label="Tambah klien" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="font-heading font-bold text-slate-900 text-base">Tambah Klien Tetap</h3>
+        <h3 class="font-heading font-bold text-slate-900 text-base">Tambah Klien & Relasi Tetap</h3>
         <button onclick="closeModal('modal-client')" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa fa-times"></i></button>
       </div>
       <form onsubmit="submitClient(event)" class="space-y-3 text-xs">
         <div>
-          <label for="client-name" class="block font-semibold text-slate-700 mb-1">Nama Klien / Brand</label>
+          <label for="client-name" class="block font-semibold text-slate-700 mb-1">Nama Klien & Relasi / Brand</label>
           <input type="text" id="client-name" required placeholder="Contoh: Bpk. Hendra (Kopi Sore)" class="w-full p-2 border border-slate-300 rounded-lg">
         </div>
         <div>
@@ -1186,7 +1251,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('modal-client')" class="px-3 py-2 bg-slate-100 text-slate-600 rounded-lg font-semibold">Batal</button>
-          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700">Simpan Klien</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700">Simpan Klien & Relasi</button>
         </div>
       </form>
     </div>
@@ -1205,7 +1270,7 @@
           <input type="text" id="proj-title" required placeholder="Contoh: Branding Logo Kopi Sore" class="w-full p-2 border border-slate-300 rounded-lg">
         </div>
         <div>
-          <label for="proj-client" class="block font-semibold text-slate-700 mb-1">Nama Klien</label>
+          <label for="proj-client" class="block font-semibold text-slate-700 mb-1">Nama Klien & Relasi</label>
           <input type="text" id="proj-client" required placeholder="Contoh: Bpk. Hendra" class="w-full p-2 border border-slate-300 rounded-lg">
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -1223,7 +1288,7 @@
           <select id="proj-status" class="w-full p-2 border border-slate-300 rounded-lg bg-white">
             <option value="plan">Perencanaan / Brief</option>
             <option value="ongoing">Sedang Pengerjaan</option>
-            <option value="review">Review Klien</option>
+            <option value="review">Review Klien & Relasi</option>
             <option value="done">Selesai / Lunas</option>
           </select>
         </div>
@@ -1271,7 +1336,7 @@
           </div>
         </div>
         <div>
-          <label for="fin-desc" class="block font-semibold text-slate-700 mb-1">Keterangan / Klien</label>
+          <label for="fin-desc" class="block font-semibold text-slate-700 mb-1">Keterangan / Klien & Relasi</label>
           <input type="text" id="fin-desc" required placeholder="Contoh: DP 50% Logo Bpk Hendra" class="w-full p-2 border border-slate-300 rounded-lg">
         </div>
         <div>
@@ -1450,7 +1515,7 @@
           <div class="grid grid-cols-2 gap-4 py-5 border-b border-slate-100 text-xs">
             <div>
               <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Ditujukan Kepada:</div>
-              <div id="inv-client-name" class="font-bold text-sm text-slate-900">Nama Klien / Perusahaan</div>
+              <div id="inv-client-name" class="font-bold text-sm text-slate-900">Nama Klien & Relasi / Perusahaan</div>
               <div id="inv-client-phone" class="text-slate-500 mt-0.5">-</div>
             </div>
             <div>
@@ -1529,20 +1594,39 @@
     </div>
   </div>
 
+  <!-- CSK LAB authentication gate: no business data is initialized before login. -->
+  <div id="csk-auth-gate" class="fixed inset-0 z-[100] items-center justify-center bg-slate-950/95 p-4" role="dialog" aria-modal="true" aria-labelledby="csk-auth-title">
+    <form id="csk-auth-form" class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-2xl">
+      <div class="mb-5">
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-orange-400">Cahaya Selatan Kreasindo</p>
+        <h1 id="csk-auth-title" class="mt-2 text-2xl font-extrabold">Masuk Business OS</h1>
+        <p class="mt-2 text-sm leading-relaxed text-slate-300">Gunakan email terdaftar dan PIN akses CSK. Sesi berlaku 30 menit sejak aktivitas terakhir.</p>
+        <p class="mt-3 rounded-lg border border-amber-700/50 bg-amber-950/40 p-3 text-xs leading-relaxed text-amber-200">Akses halaman LAB saat ini tetap dibatasi ke akun Google pemilik. PIN Team hanya menguji pembatasan role di LAB; belum memberi akses langsung kepada akun Google anggota tim.</p>
+      </div>
+      <label class="mb-3 block text-xs font-semibold text-slate-300" for="csk-auth-email">Email akun</label>
+      <input id="csk-auth-email" name="email" type="email" autocomplete="username" required class="mb-4 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-base text-white" placeholder="nama@perusahaan.com">
+      <label class="mb-3 block text-xs font-semibold text-slate-300" for="csk-auth-pin">PIN (4 digit atau 8–12 angka)</label>
+      <input id="csk-auth-pin" name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{8,12})" minlength="4" maxlength="12" autocomplete="current-password" required class="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-base tracking-[0.35em] text-white" placeholder="••••••••">
+      <p id="csk-auth-status" class="mt-4 min-h-10 text-sm text-slate-300" role="status" aria-live="polite">Autentikasi dilakukan di server LAB. PIN tidak disimpan di perangkat.</p>
+      <button id="csk-auth-submit" type="submit" class="mt-3 min-h-12 w-full rounded-xl bg-orange-400 px-4 py-3 font-bold text-slate-950 disabled:opacity-50">Masuk</button>
+      <p class="mt-4 text-[11px] leading-relaxed text-slate-500">Lingkungan TEST privat. Jika PIN belum dikonfigurasi, hubungi Owner; jangan jalankan setup atau rotasi PIN tanpa persetujuan.</p>
+    </form>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
     <i id="toast-icon" class="fa fa-check-circle text-emerald-400"></i>
     <span id="toast-msg">Pesan</span>
   </div>
 
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/sync-safe.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/hpp-calculator.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/hpp-ui.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/email-marketing.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/email-marketing-ui.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/persona-leads.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/operations-core.js"></script>
-  <script src="https://cahayaselatankreasindo-dev.github.io/advertising-business-os/operations-ui.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/sync-safe.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/hpp-calculator.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/hpp-ui.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/email-marketing.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/email-marketing-ui.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/persona-leads.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@0caebd190ffb1dadae753145e3920697f161ead1/operations-core.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@27d3c0be27dcd207cb32e25e3ec8561eaa7f5756/operations-ui.js"></script>
   <script>
     window.CSK_PRIVATE_APPS_SCRIPT = true;
     window.CSK_GAS_API_URL = document.querySelector('meta[name="csk-gas-api-url"]')?.content || '';
@@ -1555,9 +1639,68 @@
 
     const DB_KEY = 'csk_business_os_db';
     let safeSync = null;
+    let cskStorage = window.CSK_PRIVATE_APPS_SCRIPT ? null : window.localStorage;
     let sessionApiToken = ''; // Memory only: never persist bearer credentials in browser storage.
     let serverRole = 'unknown'; // Only updated from a successful authenticated server read.
+    let serverEmail = '';
     let autoSyncTimer = null;
+    let cskModulesInitialized = false;
+
+    function cskPrivateStoragePrefix() {
+      if (!window.CSK_PRIVATE_APPS_SCRIPT) return '';
+      const role = serverRole === 'team' ? 'team' : 'owner';
+      const identity = encodeURIComponent(String(serverEmail || '').trim().toLowerCase() || 'unknown');
+      return 'csk_private_' + role + '_' + identity + '_';
+    }
+    function getDbStorageKey() {
+      return cskPrivateStoragePrefix() + DB_KEY;
+    }
+    function cskScopedStorage(storage) {
+      const prefix = cskPrivateStoragePrefix();
+      if (!prefix) return storage;
+      return {
+        getItem: key => storage.getItem(prefix + key),
+        setItem: (key, value) => storage.setItem(prefix + key, value),
+        removeItem: key => storage.removeItem(prefix + key)
+      };
+    }
+    function migrateLegacyPrivateStorage() {
+      if (!window.CSK_PRIVATE_APPS_SCRIPT || serverRole !== 'owner') return;
+      const prefix = cskPrivateStoragePrefix();
+      const keys = [
+        DB_KEY, 'csk_business_os_safe_sync_v1', 'csk_business_os_legacy_local_backup_v1',
+        'csk_business_os_before_manual_pull', 'csk_business_os_before_import',
+        'csk_business_os_conflict_recovery_v1',
+        'csk_hpp_local_quotes_v1', 'csk_hpp_local_draft_v1',
+        'csk_email_marketing_local_v1', 'csk_ops_local_v1',
+        'csk_photo_lab_uploader_url_v1'
+      ];
+      let ambiguousLegacyRole = false;
+      const legacyDb = localStorage.getItem(DB_KEY);
+      if (legacyDb !== null) {
+        try {
+          const parsed = JSON.parse(legacyDb);
+          ambiguousLegacyRole = !parsed || typeof parsed !== 'object' ||
+            Array.isArray(parsed) || parsed.role !== 'owner';
+        } catch (_) { ambiguousLegacyRole = true; }
+      } else {
+        ambiguousLegacyRole = keys.some(key => key !== DB_KEY && localStorage.getItem(key) !== null);
+      }
+      keys.forEach(key => {
+        const legacy = localStorage.getItem(key);
+        if (legacy === null) return;
+        const scopedKey = prefix + key;
+        const quarantineKey = prefix + 'legacy_quarantine_' + key;
+        const existing = localStorage.getItem(scopedKey);
+        if (ambiguousLegacyRole || (existing !== null && existing !== legacy)) {
+          if (localStorage.getItem(quarantineKey) === null) localStorage.setItem(quarantineKey, legacy);
+          window.CSK_LEGACY_STORAGE_QUARANTINED = true;
+        } else if (existing === null) {
+          localStorage.setItem(scopedKey, legacy);
+        }
+        localStorage.removeItem(key);
+      });
+    }
     function scheduleCloudSync() {
       if (!db.settings || !safeSync || cloudConfigError(db.settings.googleSheetUrl, getApiToken())) return;
       if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -1568,18 +1711,24 @@
     }
     // Fresh install starts EMPTY and DISCONNECTED. Never ship demo customers
     // or a live production endpoint as defaults. Existing saved data is retained.
-    let db = {
-      leads: [],
-      clients: [],
-      projects: [],
-      finance: [],
-      memory: [],
-      marketingSpend: [],
-      costings: [],
-      projectCosts: [],
-      settings: { googleSheetUrl: '', lastSync: '' },
-      role: 'owner'
-    };
+    function createEmptyDb() {
+      return {
+        leads: [], clients: [], projects: [], finance: [], memory: [],
+        marketingSpend: [], costings: [], projectCosts: [],
+        settings: { googleSheetUrl: '', lastSync: '' },
+        role: serverRole === 'team' ? 'team' : 'owner'
+      };
+    }
+    function sanitizeDbForRole(value) {
+      if (!window.CSK_PRIVATE_APPS_SCRIPT) return value;
+      const safe = value && typeof value === 'object' && !Array.isArray(value) ? value : createEmptyDb();
+      if (serverRole === 'team') {
+        ['finance', 'memory', 'marketingSpend', 'costings', 'projectCosts'].forEach(area => { safe[area] = []; });
+      }
+      safe.role = serverRole === 'team' ? 'team' : 'owner';
+      return safe;
+    }
+    let db = createEmptyDb();
 
     // ============== CORE STATE ==============
 
@@ -1604,15 +1753,26 @@
       }
     }
     function scrubPersistedApiTokens() {
-      [DB_KEY, 'csk_business_os_legacy_local_backup_v1',
-        'csk_business_os_before_manual_pull', 'csk_business_os_before_import']
-        .forEach(scrubStoredApiToken);
+      const prefix = cskPrivateStoragePrefix();
+      [
+        DB_KEY, getDbStorageKey(),
+        'csk_business_os_legacy_local_backup_v1',
+        'csk_business_os_before_manual_pull', 'csk_business_os_before_import',
+        'csk_business_os_conflict_recovery_v1',
+        prefix + 'csk_business_os_legacy_local_backup_v1',
+        prefix + 'csk_business_os_before_manual_pull',
+        prefix + 'csk_business_os_before_import',
+        prefix + 'csk_business_os_conflict_recovery_v1'
+      ].forEach(scrubStoredApiToken);
     }
 
     function loadDB() {
+      if (window.CSK_PRIVATE_APPS_SCRIPT && !cskStorage) throw new Error('Sesi login diperlukan sebelum data lokal dibuka.');
+      db = createEmptyDb();
       scrubPersistedApiTokens();
+      migrateLegacyPrivateStorage();
       sessionApiToken = window.CSK_PRIVATE_APPS_SCRIPT ? 'CSK_PRIVATE_GAS_BRIDGE_SESSION' : '';
-      const saved = localStorage.getItem(DB_KEY);
+      const saved = cskStorage.getItem(DB_KEY);
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
@@ -1631,10 +1791,11 @@
           console.error("Gagal membaca database lokal.");
         }
       }
+      db = sanitizeDbForRole(db);
       if (!db.settings || typeof db.settings !== 'object') db.settings = { googleSheetUrl: '', lastSync: '' };
       if (window.CSK_PRIVATE_APPS_SCRIPT) {
         db.settings.googleSheetUrl = window.CSK_GAS_API_URL || '';
-        db.role = 'owner';
+        db.role = serverRole === 'team' ? 'team' : 'owner';
       }
       delete db.settings.apiToken;
       document.getElementById('setting-google-url').value = db.settings.googleSheetUrl || '';
@@ -1644,6 +1805,7 @@
       if (tokenStatus) tokenStatus.textContent = window.CSK_PRIVATE_APPS_SCRIPT
         ? 'Akses privat melalui akun Google pemilik. Token API tetap di server dan tidak dikirim ke browser.'
         : 'Token tidak dipulihkan otomatis. Masukkan ulang untuk sesi cloud ini.';
+      if (window.CSK_LEGACY_STORAGE_QUARANTINED) showToast('Sebagian data lokal lama dipindahkan ke area pemulihan terpisah dan tidak dimuat otomatis.', true);
       if (window.CSK_PRIVATE_APPS_SCRIPT) {
         const urlEl = document.getElementById('setting-google-url');
         if (urlEl && urlEl.parentElement) urlEl.parentElement.hidden = true;
@@ -1655,7 +1817,6 @@
       document.getElementById('role-select').value = db.role || 'owner';
       const mobSel = document.getElementById('role-select-mob');
       if (mobSel) mobSel.value = db.role || 'owner';
-      serverRole = 'unknown';
       updateRoleControls();
       applyRoleUI();
       // Initial state is read without sending older local records to the cloud.
@@ -1663,15 +1824,20 @@
         ? (window.CSKAppsScriptTransport?.createTransport() ||
           (async function () { throw new Error('Private Apps Script bridge tidak tersedia. Muat ulang dari URL Web App privat.'); }))
         : undefined;
-      safeSync = window.CSKSafeSync.createEngine(localStorage, privateTransport);
+      safeSync = window.CSKSafeSync.createEngine(cskStorage, privateTransport);
       safeSync.init(db);
       updateCloudIndicator();
     }
 
     function saveDB(options = {}) {
+      if (window.CSK_PRIVATE_APPS_SCRIPT && (!cskStorage || !window.CSKAppsScriptTransport?.hasSession())) {
+        showToast('Sesi login diperlukan untuk menyimpan perubahan.', true);
+        return;
+      }
+      db = sanitizeDbForRole(db);
       // Save business data and the pending queue only; bearer credentials stay in memory.
       if (db.settings) delete db.settings.apiToken;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
       if (safeSync) safeSync.track(db);
       renderAll();
       updateCloudIndicator();
@@ -1720,30 +1886,21 @@
 
     function onRoleChange(role) {
       if (role !== 'owner' && role !== 'team') return;
-      if (serverRole !== 'owner' && role === 'owner') {
-        db.role = 'team';
-        updateRoleControls();
-        applyRoleUI();
-        showToast('Akses Owner memerlukan token Owner yang diverifikasi server.', true);
-        return;
-      }
-      db.role = role;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      db.role = serverRole === 'team' ? 'team' : 'owner';
       updateRoleControls();
       applyRoleUI();
-      nav('dashboard');
-      showToast('Mode tampilan diubah. Hak akses data tetap ditentukan server.');
+      if (role !== serverRole) showToast('Role mengikuti akun yang berhasil login. Keluar untuk mengganti akun.', true);
     }
 
     function updateRoleControls() {
       const verified = serverRole === 'owner' || serverRole === 'team';
-      const selectedRole = serverRole === 'team' ? 'team' : (db.role || 'team');
+      const selectedRole = verified ? serverRole : 'team';
       ['role-select', 'role-select-mob'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.value = selectedRole;
-        el.disabled = !verified || serverRole === 'team';
-        el.title = el.disabled ? 'Role ditentukan token server; verifikasi koneksi terlebih dahulu.' : 'Mode tampilan Owner/Tim.';
+        el.disabled = true;
+        el.title = verified ? 'Role ditentukan oleh autentikasi server.' : 'Login diperlukan.';
       });
     }
 
@@ -2084,15 +2241,18 @@
       renderLeads();
       renderClients();
       renderProjects();
-      renderFinance();
-      renderCostings();
-      renderProjectCosts();
-      renderMarketing();
-      renderMemory();
-      renderAnalysis();
+      const canRenderOwnerData = !window.CSK_PRIVATE_APPS_SCRIPT || serverRole === 'owner';
+      if (canRenderOwnerData) {
+        renderFinance();
+        renderCostings();
+        renderProjectCosts();
+        renderMarketing();
+        renderMemory();
+        renderAnalysis();
+        renderMarketingCharts(db.marketingSpend, db.finance);
+        renderWorkloadChart(db.projects);
+      }
       applyRoleUI();
-      renderMarketingCharts(db.marketingSpend, db.finance);
-      renderWorkloadChart(db.projects);
     }
 
     // ============== DASHBOARD ==============
@@ -2109,31 +2269,37 @@
       const wonLeads = db.leads.filter(l => l.status === 'won').length;
       const winRate = totalLeads ? Math.round((wonLeads / totalLeads) * 100) : 0;
 
-      const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
-      const netProfit = totalIncome - totalExpense;
-      const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
-
       document.getElementById('stat-total-leads').innerText = totalLeads;
       document.getElementById('stat-active-leads').innerText = activeLeads;
       document.getElementById('stat-won-leads').innerText = wonLeads;
       document.getElementById('stat-win-rate').innerText = winRate + '%';
-      document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
-      document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
-      document.getElementById('stat-margin-pct').innerText = marginPct + '%';
 
-      // Marketing summary
-      const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
-      const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
-      const totalMktLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
-      const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : 0;
-      const roas = totalSpent > 0 ? (totalIncome / totalSpent).toFixed(1) : '—';
+      const canViewOwnerMetrics = !window.CSK_PRIVATE_APPS_SCRIPT || serverRole === 'owner';
+      if (canViewOwnerMetrics) {
+        const totalIncome = db.finance.filter(f => f.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
+        const totalExpense = db.finance.filter(f => f.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
+        const netProfit = totalIncome - totalExpense;
+        const marginPct = totalIncome ? Math.round((netProfit / totalIncome) * 100) : 0;
+        document.getElementById('stat-total-income').innerText = formatRp(totalIncome);
+        document.getElementById('stat-net-profit').innerText = formatRp(netProfit);
+        document.getElementById('stat-margin-pct').innerText = marginPct + '%';
 
-      document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);
-      document.getElementById('mkt-total-budget').innerText = formatRp(totalBudget);
-      document.getElementById('mkt-spent').innerText = formatRp(totalSpent);
-      document.getElementById('mkt-total-leads').innerText = totalMktLeads;
-      document.getElementById('mkt-cpl').innerText = 'Rp ' + cpl.toLocaleString('id-ID');
+        const totalBudget = db.marketingSpend.reduce((a, b) => a + Number(b.budget || 0), 0);
+        const totalSpent = db.marketingSpend.reduce((a, b) => a + Number(b.spent || 0), 0);
+        const totalMktLeads = db.marketingSpend.reduce((a, b) => a + Number(b.leadsGenerated || 0), 0);
+        const cpl = totalMktLeads > 0 ? Math.round(totalSpent / totalMktLeads) : 0;
+        document.getElementById('stat-mkt-spend').innerText = formatRp(totalSpent);
+        document.getElementById('mkt-total-budget').innerText = formatRp(totalBudget);
+        document.getElementById('mkt-spent').innerText = formatRp(totalSpent);
+        document.getElementById('mkt-total-leads').innerText = totalMktLeads;
+        document.getElementById('mkt-cpl').innerText = 'Rp ' + cpl.toLocaleString('id-ID');
+      } else {
+        ['stat-total-income', 'stat-net-profit', 'stat-margin-pct', 'stat-mkt-spend',
+          'mkt-total-budget', 'mkt-spent', 'mkt-total-leads', 'mkt-cpl'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = '—';
+        });
+      }
 
       // Active projects on dashboard
       const activeProj = db.projects.filter(p => p.status !== 'done').slice(0, 4);
@@ -2281,7 +2447,7 @@
             '</div>' +
           '</div>' +
           (c.notes ? '<p class="text-xs text-slate-600">' + escapeHTML(c.notes) + '</p>' : '') +
-          (c.phone ? '<a href="https://wa.me/' + cleanPhone(c.phone) + '" target="_blank" class="block w-full text-center py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded text-xs transition"><i class="fa fa-whatsapp text-emerald-600"></i> Hubungi Klien</a>' : '') +
+          (c.phone ? '<a href="https://wa.me/' + cleanPhone(c.phone) + '" target="_blank" class="block w-full text-center py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded text-xs transition"><i class="fa fa-whatsapp text-emerald-600"></i> Hubungi Klien & Relasi</a>' : '') +
         '</div>';
       }).join('');
     }
@@ -2341,7 +2507,7 @@
         const statusLabel = {
           'plan': 'Perencanaan',
           'ongoing': 'Pengerjaan',
-          'review': 'Review Klien',
+          'review': 'Review Klien & Relasi',
           'done': 'Selesai'
         }[p.status] || p.status;
 
@@ -2352,7 +2518,7 @@
               '<span class="badge ' + badgeColor + '">' + escapeHTML(statusLabel) + '</span>' +
             '</div>' +
             '<div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">' +
-              '<span><i class="fa fa-user text-slate-400"></i> Klien: ' + escapeHTML(p.client) + '</span>' +
+              '<span><i class="fa fa-user text-slate-400"></i> Klien & Relasi: ' + escapeHTML(p.client) + '</span>' +
               '<span><i class="fa fa-money text-slate-400"></i> ' + formatRp(p.value) + '</span>' +
               '<span><i class="fa fa-clock-o text-slate-400"></i> Deadline: ' + escapeHTML(p.deadline || '-') + '</span>' +
             '</div>' +
@@ -2987,14 +3153,14 @@
       closeModal('modal-client');
       e.target.reset();
       resetStarPicker();
-      showToast('Klien tersimpan di perangkat; cloud menunggu verifikasi.');
+      showToast('Klien & Relasi tersimpan di perangkat; cloud menunggu verifikasi.');
     }
 
     function deleteClient(id) {
       if (confirm('Hapus klien ini?')) {
         db.clients = db.clients.filter(c => c.id !== id);
         saveDB();
-        showToast('Klien dihapus lokal; cloud menunggu verifikasi.');
+        showToast('Klien & Relasi dihapus lokal; cloud menunggu verifikasi.');
       }
     }
 
@@ -3091,7 +3257,7 @@
       document.getElementById('inv-doc-date').innerText = todayStr;
       document.getElementById('inv-doc-due').innerText = dueDate.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
 
-      document.getElementById('inv-client-name').innerText = p.client || 'Klien CSK';
+      document.getElementById('inv-client-name').innerText = p.client || 'Klien & Relasi CSK';
       const matchedClient = (db.clients || []).find(c => String(c.name || '').toLowerCase() === String(p.client || '').toLowerCase());
       document.getElementById('inv-client-phone').innerText = matchedClient ? (matchedClient.phone || '-') : '-';
       document.getElementById('inv-proj-status').innerText = p.title || 'Pekerjaan Produksi';
@@ -3149,7 +3315,7 @@
       let waText =
         '*' + docType.toUpperCase() + ' — CAHAYA SELATAN KREASINDO*\n' +
         'No: ' + docNo + '\n' +
-        'Klien: ' + p.client + '\n' +
+        'Klien & Relasi: ' + p.client + '\n' +
         'Pekerjaan: ' + p.title + '\n' +
         'Nilai kontrak: ' + formatRp(summary.total) + '\n';
       if (!isQuotation) waText += 'Pembayaran diterima dan tertaut: ' + formatRp(summary.paid) + '\n';
@@ -3291,7 +3457,7 @@
       serverRole = 'unknown';
       updateRoleControls();
       applyRoleUI();
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      cskStorage.setItem(DB_KEY, JSON.stringify(db));
       const tokenEl = document.getElementById('setting-api-token');
       if (tokenEl) tokenEl.value = '';
       const tokenStatus = document.getElementById('setting-token-status');
@@ -3361,12 +3527,12 @@
 
     const SYNC_CONFLICT_LABELS = {
       leads: { title: 'Prospek', fields: [['name','Nama'],['phone','Telepon'],['status','Status'],['value','Nilai peluang'],['source','Sumber'],['notes','Catatan']] },
-      clients: { title: 'Klien', fields: [['name','Nama klien'],['phone','Telepon'],['projectsCount','Jumlah proyek'],['totalSpend','Total transaksi'],['rating','Rating'],['notes','Catatan']] },
-      projects: { title: 'Proyek', fields: [['title','Nama proyek'],['client','Klien'],['status','Status'],['value','Nilai proyek'],['deadline','Tenggat'],['notes','Catatan']] },
+      clients: { title: 'Klien & Relasi', fields: [['name','Nama klien'],['phone','Telepon'],['projectsCount','Jumlah proyek'],['totalSpend','Total transaksi'],['rating','Rating'],['notes','Catatan']] },
+      projects: { title: 'Proyek', fields: [['title','Nama proyek'],['client','Klien & Relasi'],['status','Status'],['value','Nilai proyek'],['deadline','Tenggat'],['notes','Catatan']] },
       finance: { title: 'Keuangan', fields: [['date','Tanggal'],['type','Jenis transaksi'],['category','Kategori'],['amount','Nominal'],['description','Keterangan']] },
       memory: { title: 'Business Memory', fields: [['date','Tanggal'],['category','Kategori'],['title','Judul'],['content','Isi']] },
       marketingSpend: { title: 'Biaya Marketing', fields: [['date','Tanggal'],['platform','Platform'],['campaign','Campaign'],['budget','Anggaran'],['spent','Pengeluaran'],['leadsGenerated','Lead masuk'],['notes','Catatan']] },
-      costings: { title: 'HPP & Quotation', fields: [['client','Klien'],['title','Pekerjaan'],['productionModel','Model produksi'],['hpp','HPP'],['sellingPrice','Harga penawaran'],['status','Status'],['quoteNo','No. quotation']] },
+      costings: { title: 'HPP & Quotation', fields: [['client','Klien & Relasi'],['title','Pekerjaan'],['productionModel','Model produksi'],['hpp','HPP'],['sellingPrice','Harga penawaran'],['status','Status'],['quoteNo','No. quotation']] },
       projectCosts: { title: 'Biaya Proyek', fields: [['projectId','Proyek'],['category','Kategori'],['source','Sumber'],['description','Deskripsi'],['vendor','Vendor'],['amount','Nominal'],['paymentStatus','Status pembayaran']] }
     };
 
@@ -3447,11 +3613,11 @@
         const localRecord = (db[area] || []).find(row => row && String(row.id) === String(id)) || null;
         const cloudRecord = (remote[area] || []).find(row => row && String(row.id) === String(id)) || null;
         const recoveryKey = 'csk_business_os_conflict_recovery_v1';
-        const recovery = JSON.parse(localStorage.getItem(recoveryKey) || '[]');
+        const recovery = JSON.parse(cskStorage.getItem(recoveryKey) || '[]');
         recovery.push({ at: new Date().toISOString(), area, id: String(id), localRecord, cloudRecord, selected: strategy });
-        localStorage.setItem(recoveryKey, JSON.stringify(recovery.slice(-20)));
+        cskStorage.setItem(recoveryKey, JSON.stringify(recovery.slice(-20)));
         const result = safeSync.resolveConflict(area, id, strategy, remote, db);
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        cskStorage.setItem(DB_KEY, JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         if (result.conflicts.length) {
@@ -3493,7 +3659,7 @@
       }
       if (result.status === 'verified') {
         db.settings.lastSync = result.verifiedAt;
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        cskStorage.setItem(DB_KEY, JSON.stringify(db));
         if (!isSilent) showToast('Perubahan terverifikasi di Google Sheets.');
         if (result.pending > 0) scheduleCloudSync();
       } else if (result.status === 'clean') {
@@ -3532,10 +3698,11 @@
         if (serverRole === 'team') db.role = 'team';
         updateRoleControls();
         applyRoleUI();
-        localStorage.setItem('csk_business_os_before_manual_pull', JSON.stringify(db));
+        cskStorage.setItem('csk_business_os_before_manual_pull', JSON.stringify(db));
         safeSync.replaceFromCloud(remote, db);
+        db = sanitizeDbForRole(db);
         db.settings.lastSync = new Date().toISOString();
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        cskStorage.setItem(DB_KEY, JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         showToast('Data cloud selesai dibaca. Salinan lokal sebelumnya disimpan di browser.');
@@ -3558,7 +3725,8 @@
         updateRoleControls();
         applyRoleUI();
         safeSync.merge(remote, db);
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        db = sanitizeDbForRole(db);
+        cskStorage.setItem(DB_KEY, JSON.stringify(db));
         renderAll();
         updateCloudIndicator();
         if (safeSync.countPending()) scheduleCloudSync();
@@ -3571,11 +3739,15 @@
     function exportData() {
       // An exported file should never contain the Google Sheets endpoint/token.
       // Local database records are still sensitive business information.
-      const snapshot = JSON.parse(JSON.stringify(db));
+      if (window.CSK_PRIVATE_APPS_SCRIPT && (!cskStorage || !window.CSKAppsScriptTransport?.hasSession())) {
+        showToast('Sesi login diperlukan untuk membuat backup.', true);
+        return;
+      }
+      const snapshot = sanitizeDbForRole(JSON.parse(JSON.stringify(db)));
       snapshot.settings = { googleSheetUrl: '', lastSync: snapshot.settings?.lastSync || '' };
       let conflictRecovery = [];
       try {
-        const storedRecovery = JSON.parse(localStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
+        const storedRecovery = JSON.parse(cskStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
         if (Array.isArray(storedRecovery)) conflictRecovery = storedRecovery.slice(-20);
       } catch (_) {
         conflictRecovery = [];
@@ -3667,6 +3839,11 @@
     }
 
     function importData(e) {
+      if (window.CSK_PRIVATE_APPS_SCRIPT && (!cskStorage || !window.CSKAppsScriptTransport?.hasSession())) {
+        showToast('Sesi login diperlukan untuk memulihkan backup.', true);
+        e.target.value = '';
+        return;
+      }
       const file = e.target.files?.[0];
       if (!file) return;
       if (file.size > 10 * 1024 * 1024) {
@@ -3691,20 +3868,20 @@
           if (!confirm('Pulihkan data dari file ke perangkat ini? Data lokal saat ini akan diganti. Sinkronisasi cloud akan NONAKTIF sampai dikonfigurasi ulang.' + pendingNote)) return;
           let previousRecovery = [];
           try {
-            const stored = JSON.parse(localStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
+            const stored = JSON.parse(cskStorage.getItem('csk_business_os_conflict_recovery_v1') || '[]');
             if (Array.isArray(stored)) previousRecovery = stored.slice(-20);
           } catch (_) {
             previousRecovery = [];
           }
           const beforeImport = JSON.parse(JSON.stringify(db));
           beforeImport.settings = { googleSheetUrl: '', lastSync: beforeImport.settings?.lastSync || '' };
-          localStorage.setItem('csk_business_os_before_import', JSON.stringify({
+          cskStorage.setItem('csk_business_os_before_import', JSON.stringify({
             format: 'csk-business-os-local-recovery', data: beforeImport, conflictRecovery: previousRecovery
           }));
-          db = data;
+          db = sanitizeDbForRole(data);
           // Historical backup records stay local; never enqueue them for automatic cloud upload.
-          localStorage.setItem(DB_KEY, JSON.stringify(db));
-          localStorage.setItem('csk_business_os_conflict_recovery_v1', JSON.stringify(restored.conflictRecovery));
+          cskStorage.setItem(DB_KEY, JSON.stringify(db));
+          cskStorage.setItem('csk_business_os_conflict_recovery_v1', JSON.stringify(restored.conflictRecovery));
           if (safeSync) safeSync.restoreLocalOnly(db);
           sessionApiToken = '';
           serverRole = 'unknown';
@@ -3914,36 +4091,40 @@
       });
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function cskInitializeBusinessOS() {
       loadDB();
       renderAll();
-      cskTinyFishCheckStatus();
+      if (serverRole === 'owner') cskTinyFishCheckStatus();
+      if (cskModulesInitialized) {
+        pullAndMerge();
+        return;
+      }
       if (window.CSKHPP && window.CSKHPPUI) {
-        window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP);
+        window.CSKHPPUI.init(document.getElementById('hpp-root'), window.CSKHPP, cskStorage);
       } else {
         const el = document.getElementById('hpp-root');
         if (el) el.textContent = 'Kalkulator HPP belum tersedia di cache. Muat ulang halaman saat online.';
       }
       if (window.CSKEmailMarketing && window.CSKEmailUI) {
-        window.CSKEmailUI.mount(document.getElementById('email-root'), () => db.leads, window.CSKEmailMarketing);
+        window.CSKEmailUI.mount(document.getElementById('email-root'), () => db.leads, window.CSKEmailMarketing, cskStorage);
       } else {
         const e = document.getElementById('email-root');
-        if (e) e.textContent = 'Modul Email Marketing tidak terbaca. Muat ulang halaman saat online.';
+        if (e) e.textContent = 'Modul Email & Outreach tidak terbaca. Muat ulang halaman saat online.';
       }
       if (window.CSKOperations && window.CSKOperationsUI) {
         const opsRoot = document.getElementById('ops-root');
         opsRoot._cskOps = window.CSKOperationsUI.mount(
           opsRoot, window.CSKOperations,
-          () => ({leads:db.leads,projects:db.projects,finance:db.finance,marketingSpend:db.marketingSpend}),
-          window.CSKHPP
+          () => ({leads:db.leads,projects:db.projects,finance:serverRole === 'owner' ? db.finance : [],marketingSpend:serverRole === 'owner' ? db.marketingSpend : []}),
+          window.CSKHPP,
+          cskStorage,
+          serverRole
         );
       } else {
         const opsRoot = document.getElementById('ops-root');
-        if (opsRoot) opsRoot.textContent = 'Modul operasional belum tersedia di cache. Muat ulang saat online.';
+        if (opsRoot) opsRoot.textContent = 'Modul operasional belum tersedia di cache. Muat ulang halaman saat online.';
       }
       initStarPicker('client-star-picker');
-      // Saat aplikasi dibuka: tarik & gabungkan data dari cloud (AMAN, tidak menimpa)
-      pullAndMerge();
       window.addEventListener('online', () => {
         updateCloudIndicator();
         if (safeSync && safeSync.countPending()) scheduleCloudSync();
@@ -3955,7 +4136,129 @@
           if (dialog) { event.preventDefault(); closeModal(dialog.id); }
         }
       });
-    });
+      cskModulesInitialized = true;
+      pullAndMerge();
+    }
+
+    window.CSKHandleSessionExpired = function(code) {
+      if (autoSyncTimer) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
+      // Full reload clears module-level caches as well as the visible DB object.
+      // Role-scoped local DB and pending sync queue remain safely persisted.
+      window.location.reload();
+    };
+
+    function cskResetPrivateModules() {
+      [
+        ['hpp-root', 'init'],
+        ['email-root', 'emInit'],
+        ['ops-root', 'opsInit']
+      ].forEach(([id, marker]) => {
+        const current = document.getElementById(id);
+        if (!current || !current.parentNode) return;
+        const fresh = current.cloneNode(false);
+        if (fresh.dataset) delete fresh.dataset[marker];
+        current.parentNode.replaceChild(fresh, current);
+      });
+      cskModulesInitialized = false;
+    }
+
+    function cskActivatePrivateSession(result) {
+      if (!result || !result.identity || !result.identity.email || !result.identity.role) {
+        throw new Error('Identitas sesi LAB tidak lengkap.');
+      }
+      serverRole = result.identity.role;
+      serverEmail = String(result.identity.email || '').trim().toLowerCase();
+      cskStorage = cskScopedStorage(window.localStorage);
+      db = createEmptyDb();
+      db.role = serverRole;
+      const pin = document.getElementById('csk-auth-pin');
+      if (pin) pin.value = '';
+      const gate = document.getElementById('csk-auth-gate');
+      gate.classList.add('hidden');
+      gate.classList.remove('flex');
+      const status = document.getElementById('csk-auth-status');
+      if (status) status.textContent = '';
+      cskInitializeBusinessOS();
+    }
+
+    async function cskHandlePrivateLogin(event) {
+      if (event) event.preventDefault();
+      const form = document.getElementById('csk-auth-form');
+      const email = document.getElementById('csk-auth-email');
+      const pin = document.getElementById('csk-auth-pin');
+      const status = document.getElementById('csk-auth-status');
+      const submit = document.getElementById('csk-auth-submit');
+      if (!form || !email || !pin || !status || !submit) return;
+      submit.disabled = true;
+      status.textContent = 'Memverifikasi akun dan PIN di server LAB…';
+      let loginAccepted = false;
+      try {
+        const result = await window.CSKAppsScriptTransport.login(email.value, pin.value);
+        loginAccepted = true;
+        cskActivatePrivateSession(result);
+      } catch (error) {
+        if (loginAccepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
+        cskResetPrivateModules();
+        serverRole = 'unknown'; serverEmail = ''; cskStorage = null; safeSync = null; db = createEmptyDb();
+        pin.value = '';
+        status.textContent = error.message || 'Login gagal. Periksa email dan PIN.';
+        pin.focus();
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    async function cskLogout() {
+      if (autoSyncTimer) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
+      try {
+        if (window.CSKAppsScriptTransport) await window.CSKAppsScriptTransport.logout();
+      } catch (error) {
+        console.warn('CSK logout:', error && error.message ? error.message : error);
+      }
+      serverRole = 'unknown';
+      serverEmail = '';
+      sessionApiToken = '';
+      safeSync = null;
+      window.location.reload();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const authGate = document.getElementById('csk-auth-gate');
+      const authForm = document.getElementById('csk-auth-form');
+      if (window.CSK_PRIVATE_APPS_SCRIPT) {
+        authGate.classList.remove('hidden');
+        authGate.classList.add('flex');
+        authForm.addEventListener('submit', cskHandlePrivateLogin);
+        const logoutButton = document.getElementById('csk-logout-button');
+        if (logoutButton) logoutButton.hidden = false;
+
+        const submit = document.getElementById('csk-auth-submit');
+        const status = document.getElementById('csk-auth-status');
+        if (submit) submit.disabled = true;
+        if (status) status.textContent = 'Memeriksa sesi tersimpan…';
+        window.CSKAppsScriptTransport.restore().then(result => {
+          if (result && result.status === 'success' && result.identity) {
+            cskActivatePrivateSession(result);
+            return;
+          }
+          if (status) {
+            status.textContent = result && result.status === 'error'
+              ? 'Sesi sebelumnya berakhir. Silakan login kembali.'
+              : '';
+          }
+        }).catch(error => {
+          if (status) status.textContent = 'Sesi belum bisa diperiksa. Periksa koneksi lalu login kembali. ' + (error.message || '');
+        }).finally(() => {
+          if (submit) submit.disabled = false;
+          if (!window.CSKAppsScriptTransport.hasSession()) {
+            const pin = document.getElementById('csk-auth-pin');
+            if (pin) pin.focus();
+          }
+        });
+      } else {
+        cskInitializeBusinessOS();
+      }
+    });;
   </script>
 </body>
 </html>

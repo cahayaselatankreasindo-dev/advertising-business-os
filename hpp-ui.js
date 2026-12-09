@@ -4,17 +4,18 @@
 var KEY='csk_hpp_local_quotes_v1',DRAFT='csk_hpp_local_draft_v1',MAX=50;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function rp(n){return 'Rp '+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:2})}
-function init(panel,engine){
+function init(panel,engine,storage){
+  storage=storage||root.localStorage;
   if(!panel||!engine||panel.dataset.init==='1')return;
   panel.dataset.init='1';
   var draft=engine.create(),history=[],valid=false,warning='';
-  function load(key,fallback){try{var s=localStorage.getItem(key);return s?JSON.parse(s):fallback}catch(e){warning='Penyimpanan browser tidak dapat dibaca.';return fallback}}
+  function load(key,fallback){try{var s=storage.getItem(key);return s?JSON.parse(s):fallback}catch(e){warning='Penyimpanan browser tidak dapat dibaca.';return fallback}}
   var old=load(DRAFT,null);
   if(old)try{draft=engine.from(old)}catch(e){warning='Draft lama tidak valid; kalkulasi baru dibuat.'}
   var stored=load(KEY,[]);
   if(Array.isArray(stored))history=stored.slice(0,MAX).flatMap(function(x){try{return [engine.from(x)]}catch(e){return []}});
   function $(s){return panel.querySelector(s)}
-  function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){message('Penyimpanan tidak tersedia. Gunakan Unduh JSON.',true);return false}}
+  function save(key,value){try{storage.setItem(key,JSON.stringify(value));return true}catch(e){message('Penyimpanan tidak tersedia. Gunakan Unduh JSON.',true);return false}}
   function message(s,bad){var t=$('#hpp-message');t.textContent=s;t.style.color=bad?'#B91C1C':'#047857'}
   function opts(values,v){return values.map(function(x){return '<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
   panel.innerHTML=[
