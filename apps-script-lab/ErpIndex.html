@@ -3642,6 +3642,44 @@
       releaseSalesOrderReservation: async (salesOrderId, reason) => cskErpRequest({ action: 'release_sales_order_reservation', salesOrderId, reason })
     };
     window.CSKHandleSessionExpired = function () { window.location.reload(); };
+    async function cskErpActivateSession(result) {
+      if (!result || !result.identity || !result.identity.email || !result.identity.role) {
+        throw new Error('Identitas sesi ERP LAB tidak lengkap.');
+      }
+      cskIdentity = {
+        role: result.identity.role,
+        email: String(result.identity.email || '').trim().toLowerCase()
+      };
+      const prefix = 'csk_erp_' + encodeURIComponent(cskIdentity.role) + '_' + encodeURIComponent(cskIdentity.email) + '_';
+      cskStorage = cskScopedStorage(prefix);
+      db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
+      db.role = cskIdentity.role;
+      safeSync = window.CSKSafeSync.createEngine(cskStorage, window.CSKAppsScriptTransport.createTransport());
+      safeSync.init(db);
+      loadDB();
+      db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
+      db.role = cskIdentity.role;
+      safeSync.init(db);
+      safeSync.track(db);
+      renderAll(); initStarPicker('client-star-picker'); updateCloudIndicator();
+      const gate = document.getElementById('csk-erp-auth-gate');
+      gate.classList.add('hidden');
+      gate.classList.remove('flex');
+      document.querySelectorAll('.csk-erp-logout-button').forEach(logout => {
+        logout.hidden = false;
+        logout.classList.remove('hidden');
+      });
+      try {
+        await cskErpPull();
+        if (safeSync.countPending()) {
+          const verified = await cskErpSync(true);
+          if (!verified) showToast('Ada perubahan lokal yang belum terverifikasi. Data tetap tersimpan di perangkat.', true);
+        }
+      } catch (syncError) {
+        showToast('Login berhasil, tetapi sinkronisasi tertunda: ' + (syncError.message || 'periksa koneksi.'), true);
+      }
+    }
+
     async function cskErpLogin(event) {
       event.preventDefault();
       const button = document.getElementById('csk-erp-auth-submit');
@@ -3654,38 +3692,9 @@
           document.getElementById('csk-erp-auth-email').value, pin.value
         );
         accepted = true;
-        cskIdentity = {
-          role: result.identity.role,
-          email: String(result.identity.email || '').trim().toLowerCase()
-        };
-        const prefix = 'csk_erp_' + encodeURIComponent(cskIdentity.role) + '_' + encodeURIComponent(cskIdentity.email) + '_';
-        cskStorage = cskScopedStorage(prefix);
-        db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
-        db.role = cskIdentity.role;
-        safeSync = window.CSKSafeSync.createEngine(cskStorage, window.CSKAppsScriptTransport.createTransport());
-        safeSync.init(db);
-        loadDB();
-        db.settings.googleSheetUrl = window.CSK_GAS_API_URL;
-        db.role = cskIdentity.role;
-        safeSync.init(db);
-        safeSync.track(db);
-        renderAll(); initStarPicker('client-star-picker'); updateCloudIndicator();
-        const gate = document.getElementById('csk-erp-auth-gate');
-        gate.classList.add('hidden');
-        gate.classList.remove('flex');
-        document.querySelectorAll('.csk-erp-logout-button').forEach(logout => {
-          logout.hidden = false;
-          logout.classList.remove('hidden');
-        });
-        try {
-          await cskErpPull();
-          if (safeSync.countPending()) {
-            const verified = await cskErpSync(true);
-            if (!verified) showToast('Ada perubahan lokal yang belum terverifikasi. Data tetap tersimpan di perangkat.', true);
-          }
-        } catch (syncError) {
-          showToast('Login berhasil, tetapi sinkronisasi tertunda: ' + (syncError.message || 'periksa koneksi.'), true);
-        }
+        await cskErpActivateSession(result);
+        pin.value = '';
+        status.textContent = '';
       } catch (error) {
         if (accepted) { try { await window.CSKAppsScriptTransport.logout(); } catch (_) {} }
         cskIdentity = null; cskStorage = null; safeSync = null;
@@ -3703,6 +3712,28 @@
       document.getElementById('csk-erp-auth-form').addEventListener('submit', cskErpLogin);
       const gate = document.getElementById('csk-erp-auth-gate');
       gate.classList.remove('hidden'); gate.classList.add('flex');
+      const button = document.getElementById('csk-erp-auth-submit');
+      const status = document.getElementById('csk-erp-auth-status');
+      if (button) button.disabled = true;
+      if (status) status.textContent = 'Memeriksa sesi tersimpan…';
+      window.CSKAppsScriptTransport.restore().then(async result => {
+        if (result && result.status === 'success' && result.identity) {
+          await cskErpActivateSession(result);
+          if (status) status.textContent = '';
+          return;
+        }
+        if (status) status.textContent = result && result.status === 'error'
+          ? 'Sesi sebelumnya berakhir. Silakan login kembali.'
+          : '';
+      }).catch(error => {
+        if (status) status.textContent = 'Sesi belum bisa diperiksa. Periksa koneksi lalu login kembali. ' + (error.message || '');
+      }).finally(() => {
+        if (button) button.disabled = false;
+        if (!window.CSKAppsScriptTransport.hasSession()) {
+          const pin = document.getElementById('csk-erp-auth-pin');
+          if (pin) pin.focus();
+        }
+      });
     });
 
     window.CSKMaterialMasterBridge = {
