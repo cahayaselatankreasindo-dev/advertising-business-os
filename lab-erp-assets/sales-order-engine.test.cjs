@@ -117,6 +117,21 @@ const awaitingOrder = { id: 'SO-QA-LAB-00000001', status: 'awaiting_dp', dpRequi
 }
 
 {
+  const invoiceA = { ...draftInvoice, id: 'QA-LAB-INV-A', total: 500000 };
+  const invoiceB = { ...draftInvoice, id: 'QA-LAB-INV-B', total: 500000 };
+  const summary = engine.summarizePayments(quote, [invoiceA, invoiceB], [
+    { id: 'QA-LAB-PAY-A-1', invoiceId: invoiceA.id, amount: 600000 },
+    { id: 'QA-LAB-PAY-B-1', invoiceId: invoiceB.id, amount: 400000 }
+  ]);
+  assert.equal(summary.paid, 1000000);
+  assert.equal(summary.invoiceTotal, 1000000);
+  assert.equal(summary.overpaidInvoiceCount, 1);
+  assert.equal(summary.ledgerVerified, false,
+    'an overpaid invoice cannot offset another invoice shortfall to falsely close the order');
+  assert.equal(summary.fullyPaid, false);
+}
+
+{
   const summary = engine.summarizePayments(quote, [draftInvoice], [
     { id: 'QA-LAB-PAY-DP-1', invoiceId: draftInvoice.id, amount: 600000 },
     { id: 'QA-LAB-PAY-DP-2', invoiceId: draftInvoice.id, amount: 400000 }
