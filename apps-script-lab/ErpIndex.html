@@ -2315,7 +2315,7 @@
         name,category,recordType:existing?existing.recordType||'service':'service',
         spec,unit,basePrice,costPrice,
         supplierId:supplierId||'',
-        supplierName:supplier?String(supplier.displayName||supplier.legalName||''):(existing&&String(existing.supplierId||'')===supplierId?String(existing.supplierName||''):supplierName),
+        supplierName:supplier?String(supplier.displayName||supplier.legalName||''):(!isOwnerSession()&&existing&&String(existing.supplierId||'')===supplierId?String(existing.supplierName||''):supplierName),
         priceSource,priceDate,
         costingMethod:existing?existing.costingMethod||'service_unit':'service_unit',
         status:existing?existing.status||'active':'active',
@@ -2452,6 +2452,7 @@
         const service=(db.services||[]).find(x=>x.id===id);
         if(!service || service.status==='inactive' || !Number.isFinite(Number(service.costPrice)) || Number(service.costPrice)<=0) return showToast('Produk/jasa belum aktif atau belum memiliki biaya dasar/HPP. Lengkapi katalog terlebih dahulu.',true);
         const unitPrice=Number(service.costPrice);
+        if((service.supplierId||service.supplierName)&&unitPrice>0&&(!String(service.priceSource||'').trim()||!String(service.priceDate||'').trim()))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
         hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice,serviceSnapshot:{supplierId:service.supplierId||'',supplierName:service.supplierName||'',priceSource:service.priceSource||'',priceDate:service.priceDate||'',catalogBasePrice:Number(service.basePrice)||0,catalogCostPrice:Number(service.costPrice)||0,unitCostUsed:unitPrice,updatedAt:service.updatedAt||''}});
       } else {
         const material=db.materials.find(x=>x.id===id);
