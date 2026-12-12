@@ -17,6 +17,7 @@ const labGuard = fs.readFileSync(path.join(root, 'LabRequestGuard.gs'), 'utf8');
 const erpIndex = fs.readFileSync(path.join(root, 'ErpIndex.html'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf8');
 const safeSync = fs.readFileSync(path.join(root, '..', 'sync-safe-erp.js'), 'utf8');
+const privateGuard = fs.readFileSync(path.join(root, '..', 'security', 'guard-erp-lab.js'), 'utf8');
 
 assert.match(erpIndex, /function cskScopedStorage\(prefix\)/);
 assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
@@ -94,24 +95,24 @@ assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('QA-LAB-ITX-1'),
 
 const expectedSheets = [
   'Leads','Clients','Projects','Finance','Memory','Marketing_Spend','Materials',
-  'Cost_Sheets','Services','Purchase_Orders','Sales_Orders','Inventory_Transactions',
+  'Cost_Sheets','Services','Suppliers','Purchase_Orders','Sales_Orders','Inventory_Transactions',
   'Inventory_Reservations','Quotations','Commercial_Quotations','Invoices','Invoice_Payments'
 ];
 assert.deepEqual(
   Object.keys(context.ERP_FIELD_MAP).sort(),
   expectedSheets.slice().sort(),
-  'ERP backend must map all 17 business/ledger tabs'
+  'ERP backend must map all 18 business/ledger tabs'
 );
 
 const expectedClientAreas = [
   'leads','clients','projects','finance','memory','marketingSpend','materials',
-  'costSheets','services','purchaseOrders','quotationSnapshots','quotations',
+  'costSheets','services','suppliers','purchaseOrders','quotationSnapshots','quotations',
   'invoices','salesOrders','inventoryTransactions'
 ];
 assert.deepEqual(
   Object.keys(context.ERP_SYNC_PAYLOAD_AREAS_).sort(),
   expectedClientAreas.slice().sort(),
-  'client sync must expose the 15 supported writable ERP collections'
+  'client sync must expose the 16 supported writable ERP collections'
 );
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Invoice_Payments'), false);
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Inventory_Reservations'), false);
@@ -183,6 +184,113 @@ assert.throws(
   }, owner),
   /1-40 synthetic records/
 );
+
+
+const supplier = {
+  id: 'QA-LAB-SUP-00000001',
+  name: 'Supplier Uji',
+  category: 'material',
+  productsServices: 'Bahan lembaran',
+  specification: 'Spesifikasi uji',
+  contactPerson: 'PIC Uji',
+  phone: '+62 800 0000 0000',
+  email: 'supplier@example.test',
+  sourceOfContact: 'Dokumen yang diterima Owner',
+  location: 'Jakarta',
+  deliveryCoverage: 'Jabodetabek',
+  minimumOrder: 10,
+  leadTimeDays: 5,
+  paymentTerms: 'Sesuai penawaran',
+  freightTerms: 'Sesuai alamat',
+  qualityNotes: 'Catatan kualitas uji',
+  reliabilityNotes: 'Belum ada riwayat',
+  verificationStatus: 'candidate',
+  verificationSource: '',
+  verifiedBy: '',
+  lastVerifiedAt: '',
+  nextReviewAt: '2027-01-15',
+  notes: 'Record sintetis'
+};
+assert.equal(context.erpValidateSuppliersBeforeMerge_({}, [supplier]), true, 'candidate supplier with an international phone prefix is valid');
+assert.equal(context.erpCskAssertPayloadAllowed_(owner, {
+  action: 'sync_all', expectedRecords: {}, suppliers: [supplier]
+}), true, 'Owner may sync supplier records through Safe Sync');
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(team, {
+    action: 'sync_all', expectedRecords: {}, suppliers: [supplier]
+  }),
+  /FORBIDDEN_COLLECTION:suppliers/,
+  'Team cannot write supplier records'
+);
+const ownerData = context.erpCskFilterDataForRole_({
+  leads: [], clients: [], projects: [], suppliers: [supplier]
+}, 'owner');
+assert.equal(ownerData.suppliers.length, 1, 'Owner can read supplier records');
+const teamData = context.erpCskFilterDataForRole_({
+  leads: [], clients: [], projects: [], suppliers: [supplier]
+}, 'team');
+assert.equal(Object.prototype.hasOwnProperty.call(teamData, 'suppliers'), false, 'Team response omits supplier records');
+
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(owner, {
+    action: 'delete', sheet: 'Suppliers', id: supplier.id
+  }),
+  /SUPPLIER_DEACTIVATE_INSTEAD/,
+  'Supplier records cannot be destructively deleted'
+);
+assert.throws(
+  () => context.cskLabGuardErpPost_({
+    action: 'delete', sheet: 'Suppliers', id: supplier.id, expectedFingerprint: 'test-fingerprint'
+  }, owner),
+  /SUPPLIER_DEACTIVATE_INSTEAD/,
+  'LAB adapter independently blocks supplier deletion'
+);
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(owner, {
+    action: 'insert', sheet: 'Suppliers', data: supplier
+  }),
+  /SUPPLIER_REGISTRY_REQUIRES_SAFE_SYNC/,
+  'Supplier create/update must use Safe Sync'
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_({}, [Object.assign({}, supplier, {
+    verificationStatus: 'verified'
+  })]),
+  /SUPPLIER_VERIFICATION_SOURCE_REQUIRED/,
+  'verified supplier requires a verification source'
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_({}, [Object.assign({}, supplier, {
+    verificationStatus: 'verified', verificationSource: 'Dokumen uji', verifiedBy: 'owner@example.test'
+  })]),
+  /SUPPLIER_VERIFICATION_DATE_REQUIRED/,
+  'verified supplier requires a valid last-verified date'
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_({}, [Object.assign({}, supplier, {
+    verificationStatus: 'verified', verificationSource: 'Dokumen uji',
+    verifiedBy: 'owner@example.test', lastVerifiedAt: '2026-02-30'
+  })]),
+  /SUPPLIER_VERIFICATION_DATE_INVALID/,
+  'invalid verification dates are rejected'
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_({}, [supplier, Object.assign({}, supplier)]),
+  /DUPLICATE_SUPPLIER_ID/,
+  'duplicate supplier IDs are rejected'
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_({}, [Object.assign({}, supplier, {
+    name: '=HYPERLINK("https://example.test")'
+  })]),
+  /SUPPLIER_FORMULA_TEXT_NOT_ALLOWED/,
+  'formula-like supplier text is rejected'
+);
+assert.match(erpIndex, /id="page-suppliers"/, 'Owner supplier register page exists');
+assert.match(erpIndex, /nav\\('suppliers'\\)/, 'supplier register has a navigation entry');
+assert.match(erpIndex, /supplier-registry\\.js/, 'supplier registry helper is loaded by the LAB UI');
+assert.match(safeSync, /suppliers:\\s*\\{\\s*sheet:\\s*'Suppliers'\\s*\\}/, 'Safe Sync includes the Suppliers collection');
+assert.match(privateGuard, /'suppliers'/, 'private session guard includes supplier role restrictions');
 
 let currentRows = [];
 context.erpReadComparableRows_ = (_ss, sheet) => sheet === 'Materials' ? currentRows : [];
@@ -478,4 +586,4 @@ const read = context.cskLabErpApiRequest_({
 assert.equal(read.status, 'success');
 assert.equal(read.identity.role, 'owner');
 
-console.log('CSK ERP LAB backend contract tests passed (17 schemas, 15 sync areas, private session bridge, Owner/Team RBAC, reference-safe deletes, serialized linked writes, server-owned ledgers, concurrency, batch limit, disabled triggers).');
+console.log('CSK ERP LAB backend contract tests passed (18 schemas, 16 sync areas, supplier Owner/Team isolation, verified-supplier evidence, non-destructive supplier lifecycle, private session bridge, Safe Sync, RBAC, reference-safe deletes, serialized linked writes, server-owned ledgers, concurrency, batch limit, disabled triggers).');
