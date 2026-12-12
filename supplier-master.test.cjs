@@ -45,3 +45,12 @@ test('supplier master protects Owner-only cloud write and requires verified read
   assert.match(source, /await root\.CSKAuth\.sync\(false\)/);
   assert.match(source, /Supplier terverifikasi wajib memiliki sumber verifikasi/);
 });
+
+test('supplier master is wired into the app shell and PWA cache', () => {
+  const fs = require('node:fs');
+  const shell = fs.readFileSync('./index.html', 'utf8');
+  const worker = fs.readFileSync('./sw.js', 'utf8');
+  assert.match(shell, /<script src=\"\.\/supplier-master\.js\"><\/script>/);
+  assert.match(shell, /suppliers: \[\]/);
+  assert.match(worker, /\.\/supplier-master\.js/);
+});
