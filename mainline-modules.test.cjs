@@ -1,0 +1,54 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const hpp=require('./hpp-calculator.js');
+const ops=require('./operations-core.js');
+const email=require('./email-marketing.js');
+const personas=require('./persona-leads.js');
+
+test('HPP calculator validates and computes production plus pass-through costs',()=>{
+ const q=hpp.create('rack');
+ q.rows[0].unitCost=100000;
+ q.rows[1].unitCost=50000;
+ q.extras.push(hpp.fee({description:'Ongkir',amount:25000}));
+ const r=hpp.calc(q);
+ assert.equal(r.baseHpp,150000);
+ assert.equal(r.extraTotal,25000);
+ assert.equal(r.price,325000);
+ assert.equal(r.ready,true);
+ assert.throws(()=>hpp.from({...q,mode:'unexpected'}),/Jenis pekerjaan/);
+});
+
+test('Operations Suite validates local records and keeps invoice linked to accepted quotation',()=>{
+ let s=ops.empty();
+ const lead={id:'L-1',name:'PT Contoh'};
+ const q={id:'H-1',name:'Rak display',outputQty:1};
+ const engine={calc(){return {ready:true,quote:q,price:500000,baseHpp:250000,extraTotal:0,markupPercent:100,rows:[],extras:[]}}};
+ s=ops.quoteFromHpp(s,q,engine,lead,{number:'Q-001',name:'Rak',validUntil:'2027-01-31'});
+ const id=s.quotes[0].id;
+ assert.throws(()=>ops.newInvoice(s,id,'INV-001','2026-12-13','2026-12-20'),/diterima/);
+ s=ops.update(s,'quotes',id,{status:'accepted'});
+ s=ops.newInvoice(s,id,'INV-001','2026-12-13','2026-12-20');
+ assert.equal(s.invoices[0].amount,500000);
+ assert.equal(ops.balance(s,s.invoices[0].id).remaining,500000);
+ assert.equal(ops.KINDS.length,7);
+});
+
+test('Email Marketing requires explicit consent and never sends automatically',()=>{
+ const lead={id:'L-2',name:'Brand X',email:'marketing@example.com',pic:'Budi'};
+ const ledger=email.permission({},lead.email,'consented','Form persetujuan 13 Desember');
+ const draft=email.compose(lead,ledger,'Halo {{brand}}','Yth. {{pic}}, salam dari CSK.');
+ assert.equal(draft.to,'marketing@example.com');
+ assert.match(draft.body,/Budi/);
+ assert.throws(()=>email.compose(lead,{},'Subject','Body'),/bukti izin/);
+ assert.match(email.draftUrl(draft),/^mailto:/);
+});
+
+test('B2B persona reference exposes read-only persona catalogue and safe outreach drafts',()=>{
+ assert.ok(personas.DATA.length>=15);
+ const p=personas.DATA[0];
+ const draft=personas.outreachText(p);
+ assert.equal(typeof draft,'string');
+ assert.ok(draft.length>30);
+ assert.deepEqual(personas.filter(personas.DATA,{tier:'T1'}).every(x=>x.tier==='T1'),true);
+});
