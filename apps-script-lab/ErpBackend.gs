@@ -93,8 +93,9 @@ var ERP_FIELD_MAP = {
     fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "moq", "leadTimeDays", "paymentTerms", "freightTerms", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "verificationSource", "verifiedBy", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt"]
   },
   Purchase_Orders: {
-    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion"],
-    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "inventoryControlVersion"]
+    // SupplierID is appended to preserve the existing Purchase_Orders column order.
+    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion", "SupplierID"],
+    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "inventoryControlVersion", "supplierId"]
   },
   Sales_Orders: {
     headers: ["ID", "NomorSO", "QuotationID", "NomorQuotation", "ProjectID", "NamaProyek", "Klien", "WhatsAppKlien", "EmailKlien", "TanggalOrder", "TanggalPengiriman", "ItemsJSON", "Total", "DPPersen", "DPWajib", "Status", "RiwayatJSON", "Catatan", "CreatedAt", "UpdatedAt", "SourceCostSheetSnapshotJSON"],
@@ -1232,11 +1233,65 @@ function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects
   return true;
 }
 
+// Resolve linked PO suppliers from the Owner-only Supplier Master.
+// Legacy free-text supplier names remain supported; linked supplier names are server-owned.
+function erpValidatePurchaseOrderSuppliersBeforeMerge_(incomingPurchaseOrders, supplierRows, existingPurchaseOrders) {
+  if (!Array.isArray(incomingPurchaseOrders)) throw new Error("INVALID_PURCHASE_ORDERS");
+  var suppliersById = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(existingPurchaseOrders) ? existingPurchaseOrders : []).forEach(function(po) {
+    if (po && po.id) existingById[String(po.id)] = po;
+  });
+  incomingPurchaseOrders.forEach(function(po) {
+    if (!po || typeof po !== "object" || Array.isArray(po)) throw new Error("INVALID_PURCHASE_ORDER");
+    var id = String(po.id || "").trim();
+    if (!id) throw new Error("PURCHASE_ORDER_ID_REQUIRED");
+    var existing = existingById[id];
+    var supplierId = String(po.supplierId || "").trim();
+    var priorSupplierId = String(existing && existing.supplierId || "").trim();
+    if (priorSupplierId && supplierId && supplierId !== priorSupplierId) {
+      throw new Error("PURCHASE_ORDER_SUPPLIER_IMMUTABLE");
+    }
+    if (priorSupplierId && !supplierId) supplierId = priorSupplierId;
+    if (supplierId) {
+      if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(supplierId)) {
+        throw new Error("PURCHASE_ORDER_SUPPLIER_ID_INVALID");
+      }
+      var supplier = suppliersById[supplierId];
+      if (!supplier) throw new Error("PURCHASE_ORDER_SUPPLIER_NOT_FOUND");
+      var supplierStatus = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
+      var isExistingLink = priorSupplierId === supplierId;
+      if (!isExistingLink && supplierStatus !== "verified") {
+        throw new Error(supplierStatus === "inactive"
+          ? "PURCHASE_ORDER_SUPPLIER_INACTIVE"
+          : "PURCHASE_ORDER_SUPPLIER_NOT_VERIFIED");
+      }
+      var canonicalName = String(supplier.displayName || supplier.legalName || "").trim();
+      if (!canonicalName) throw new Error("PURCHASE_ORDER_SUPPLIER_NAME_REQUIRED");
+      po.supplierId = supplierId;
+      po.supplier = canonicalName;
+      return;
+    }
+    var manualSupplier = String(po.supplier || "").trim();
+    if (!manualSupplier || manualSupplier.length > 180 || /^\s*[=+\-@]/.test(manualSupplier)) {
+      throw new Error("PURCHASE_ORDER_SUPPLIER_INVALID");
+    }
+    po.supplierId = "";
+    po.supplier = manualSupplier;
+  });
+  return true;
+}
+
 // PO cannot be marked received until every ordered material quantity has a matching
 // receipt in the append-only inventory ledger. A PO with any receipt cannot be cancelled.
-function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, incomingTransactions) {
+function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, incomingTransactions, incomingSuppliers) {
   if (!Array.isArray(incomingPurchaseOrders)) return true;
   var currentPOs = erpReadSheetData_(ss, "Purchase_Orders");
+  var supplierRows = erpReadSheetData_(ss, "Suppliers").concat(Array.isArray(incomingSuppliers) ? incomingSuppliers : []);
+  erpValidatePurchaseOrderSuppliersBeforeMerge_(incomingPurchaseOrders, supplierRows, currentPOs);
   var transactions = erpReadSheetData_(ss, "Inventory_Transactions");
   var incomingTx = Array.isArray(incomingTransactions) ? incomingTransactions : [];
   var txMap = {};
@@ -1906,7 +1961,7 @@ function erpDoPost_(e) {
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
           if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
-          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
+          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || [], payload.suppliers || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
           if (payload.quotations) {
