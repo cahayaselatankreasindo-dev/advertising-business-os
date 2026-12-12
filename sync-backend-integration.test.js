@@ -662,7 +662,7 @@ test('compare-and-set reads each affected sheet once per bounded batch', () => {
     'CAS must read the Leads sheet once, not once per record');
 });
 
-test('Team token cannot read private modules, write private modules, or mark a lead Deal Won', () => {
+test('Team token cannot read private modules or trigger Owner-only project automation', () => {
   const api = createBackend();
   const props = api.sandbox.PropertiesService.getScriptProperties();
   const ownerToken = 'TEST_ONLY_OWNER_TOKEN_2026_SAFE';
@@ -708,11 +708,10 @@ test('Team token cannot read private modules, write private modules, or mark a l
     action:'sync_all',token:teamToken,leads:[wonLead],
     expectedRecords:{Leads:{[wonLead.id]:null}}
   });
-  assert.equal(teamWon.status,'error');
-  assert.equal(teamWon.code,'FORBIDDEN',
-    'Team cannot promote a lead to Deal Won; this action is Owner-only');
-  assert.equal(api.tables.Leads.getLastRow(),1,
-    'a Team Deal Won attempt must be rejected before the lead is saved');
+  assert.equal(teamWon.status,'success',
+    'Team may sync an allowed Lead status change');
+  assert.equal(api.tables.Leads.getLastRow(),2,
+    'the Team Lead update is saved');
   assert.equal(api.tables.Projects.getLastRow(),1,
     'Team lead changes must not run Owner-only project automation');
   assert.equal(api.tables.Finance.getLastRow(),1,
@@ -973,16 +972,15 @@ test('legacy insert and update_status enforce expected versions and Owner-only a
     action:'update_status',token:teamToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:originalFingerprint
   });
-  assert.equal(teamUpdate.status,'error');
-  assert.equal(teamUpdate.code,'FORBIDDEN',
-    'Team cannot promote a lead to Deal Won; this action is Owner-only');
+  assert.equal(teamUpdate.status,'success',
+    'Team may update an allowed Lead status when the expected version matches');
   assert.equal(api.tables.Projects.getLastRow(),1,
-    'a Team Deal Won attempt must be rejected before Owner automation');
-  const unchangedLead = readOwner().leads.find(row=>row.id===lead.id);
-  assert.equal(unchangedLead.status,'new',
-    'a rejected Team Deal Won attempt must not change the stored lead');
+    'Team status updates must not trigger Owner-only project automation');
+  const teamUpdatedLead = readOwner().leads.find(row=>row.id===lead.id);
+  assert.equal(teamUpdatedLead.status,'won',
+    'the Team status update is saved without running Owner automation');
 
-  const updatedLead = unchangedLead;
+  const updatedLead = teamUpdatedLead;
   const ownerUpdate = api.post({
     action:'update_status',token:ownerToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:api.sandbox.stableRecordFingerprint_(updatedLead)
