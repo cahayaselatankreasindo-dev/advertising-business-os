@@ -2263,8 +2263,11 @@
       document.getElementById('svc-spec').value=item.spec||'';
       document.getElementById('svc-unit').value=item.unit||'job';
       document.getElementById('svc-price').value=String(item.basePrice==null?'':item.basePrice);
-      document.getElementById('svc-cost').value=String(item.costPrice==null?'':item.costPrice);
-      document.getElementById('svc-cost').disabled=!isOwnerSession()&&!!(item.supplierId||item.supplierName);
+      const costInput=document.getElementById('svc-cost');
+      if(costInput){
+        costInput.value=String(item.costPrice==null?'':item.costPrice);
+        costInput.disabled=!isOwnerSession()&&!!(item.supplierId||item.supplierName);
+      }
       document.getElementById('svc-price-source').value=item.priceSource||'';
       document.getElementById('svc-price-date').value=item.priceDate||'';
       renderServiceSupplierOptions(item.supplierId||'');
