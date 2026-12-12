@@ -2308,6 +2308,7 @@
       if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual dasar, dan biaya HPP yang valid.',true);
       if(supplierId&&!supplier&&!existing)return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia.',true);
       if((supplierId||supplierName)&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
+      if(costPrice>0&&((priceSource&&!priceDate)||(!priceSource&&priceDate)))return showToast('Sumber biaya dan tanggal sumber harus diisi berpasangan.',true);
       if(priceSource.length>500||/^\s*[=+\-@]/.test(priceSource))return showToast('Sumber harga tidak valid.',true);
       if(priceDate&&!isValidServicePriceDate(priceDate))return showToast('Tanggal harga harus valid.',true);
       const now=new Date().toISOString();
