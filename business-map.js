@@ -189,10 +189,14 @@
       invalidPaymentCount: 0,
       duplicatePaymentCount: 0,
       orphanPaymentCount: 0,
+      nonIssuedInvoicePaymentCount: 0,
+      nonIssuedInvoicePaymentInvoiceCount: 0,
+      nonIssuedInvoicePaymentBreakdown: { draft: 0, cancelled: 0, unknownStatus: 0, invalid: 0 },
       overpaidCount: 0,
       paymentStatusMismatchCount: 0
     };
     const paymentTotals = new Map();
+    const paymentCounts = new Map();
     const seenPaymentIds = new Set();
     (Array.isArray(payments) ? payments : []).forEach(function (payment) {
       if (!payment || typeof payment !== 'object') {
@@ -212,10 +216,12 @@
       }
       seenPaymentIds.add(paymentId);
       paymentTotals.set(invoiceId, (paymentTotals.get(invoiceId) || 0) + paid);
+      paymentCounts.set(invoiceId, (paymentCounts.get(invoiceId) || 0) + 1);
     });
 
     const knownInvoiceIds = new Set();
     const issuedInvoiceIds = new Set();
+    const nonIssuedInvoiceReasons = new Map();
     (Array.isArray(invoices) ? invoices : []).forEach(function (invoice) {
       if (!invoice || typeof invoice !== 'object') {
         summary.invalidInvoiceCount += 1;
@@ -226,19 +232,23 @@
       const status = normalizeStatus(invoice.status);
       if (status === 'draft') {
         summary.excludedDraftCount += 1;
+        if (invoiceId) nonIssuedInvoiceReasons.set(invoiceId, 'draft');
         return;
       }
       if (status === 'cancelled' || status === 'canceled') {
         summary.cancelledCount += 1;
+        if (invoiceId) nonIssuedInvoiceReasons.set(invoiceId, 'cancelled');
         return;
       }
       if (!ISSUED_INVOICE_STATUSES.has(status)) {
         summary.unknownStatusCount += 1;
+        if (invoiceId) nonIssuedInvoiceReasons.set(invoiceId, 'unknownStatus');
         return;
       }
       const rawTotal = Number(invoice.total);
       if (!invoiceId || !Number.isSafeInteger(rawTotal) || rawTotal <= 0 || issuedInvoiceIds.has(invoiceId)) {
         summary.invalidInvoiceCount += 1;
+        if (invoiceId && !issuedInvoiceIds.has(invoiceId)) nonIssuedInvoiceReasons.set(invoiceId, 'invalid');
         return;
       }
       issuedInvoiceIds.add(invoiceId);
@@ -280,9 +290,20 @@
       }
     });
 
-    summary.orphanPaymentCount = Array.from(paymentTotals.keys()).filter(function (invoiceId) {
-      return !knownInvoiceIds.has(invoiceId);
-    }).length;
+    const orphanInvoiceIds = new Set();
+    paymentCounts.forEach(function (rowCount, invoiceId) {
+      if (!knownInvoiceIds.has(invoiceId)) {
+        orphanInvoiceIds.add(invoiceId);
+        return;
+      }
+      if (issuedInvoiceIds.has(invoiceId)) return;
+      const reason = nonIssuedInvoiceReasons.get(invoiceId) || 'invalid';
+      summary.nonIssuedInvoicePaymentCount += rowCount;
+      summary.nonIssuedInvoicePaymentInvoiceCount += 1;
+      summary.nonIssuedInvoicePaymentBreakdown[reason] += rowCount;
+    });
+    // Preserve the existing orphan count semantics: distinct missing invoice IDs, not payment rows.
+    summary.orphanPaymentCount = orphanInvoiceIds.size;
     function sortInvoices(a, b) {
       return String(a.dueDate || '').localeCompare(String(b.dueDate || '')) ||
         a.client.localeCompare(b.client, 'id') ||
@@ -423,10 +444,10 @@
       detail: invoiceAging.unscheduledCount + ' invoice terbit masih memiliki saldo tanpa tanggal jatuh tempo yang valid.',
       action: 'Periksa tanggal jatuh tempo pada dokumen invoice.', route: 'documents', count: invoiceAging.unscheduledCount
     });
-    if (invoiceAging.invalidInvoiceCount || invoiceAging.invalidPaymentCount || invoiceAging.duplicatePaymentCount || invoiceAging.orphanPaymentCount || invoiceAging.overpaidCount || invoiceAging.paymentStatusMismatchCount || invoiceAging.unknownStatusCount) diagnostics.push({
+    if (invoiceAging.invalidInvoiceCount || invoiceAging.invalidPaymentCount || invoiceAging.duplicatePaymentCount || invoiceAging.orphanPaymentCount || invoiceAging.nonIssuedInvoicePaymentCount || invoiceAging.overpaidCount || invoiceAging.paymentStatusMismatchCount || invoiceAging.unknownStatusCount) diagnostics.push({
       key: 'invoice-ledger-data-quality', priority: 'caution', title: 'Perlu rekonsiliasi data invoice',
-      detail: 'Ditemukan anomali pada status, nominal, atau relasi invoice dan ledger pembayaran. Saldo yang tidak dapat diverifikasi tidak boleh dianggap lunas.',
-      action: 'Periksa dokumen dan Invoice_Payments sebelum memakai angka ini sebagai dasar penagihan.', route: 'documents', count: invoiceAging.invalidInvoiceCount + invoiceAging.invalidPaymentCount + invoiceAging.duplicatePaymentCount + invoiceAging.orphanPaymentCount + invoiceAging.overpaidCount + invoiceAging.paymentStatusMismatchCount + invoiceAging.unknownStatusCount
+      detail: 'Ditemukan anomali pada status, nominal, atau relasi invoice dan ledger pembayaran.' + (invoiceAging.nonIssuedInvoicePaymentCount ? ' Termasuk ' + invoiceAging.nonIssuedInvoicePaymentCount + ' baris pembayaran yang terhubung ke invoice draft, dibatalkan, berstatus tidak dikenal, atau tidak valid.' : '') + ' Saldo yang tidak dapat diverifikasi tidak boleh dianggap lunas.',
+      action: 'Periksa dokumen dan Invoice_Payments sebelum memakai angka ini sebagai dasar penagihan.', route: 'documents', count: invoiceAging.invalidInvoiceCount + invoiceAging.invalidPaymentCount + invoiceAging.duplicatePaymentCount + invoiceAging.orphanPaymentCount + invoiceAging.nonIssuedInvoicePaymentCount + invoiceAging.overpaidCount + invoiceAging.paymentStatusMismatchCount + invoiceAging.unknownStatusCount
     });
 
     return {
