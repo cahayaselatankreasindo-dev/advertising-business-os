@@ -219,9 +219,16 @@ function saveForm(){
   var row=normalizeSupplier(fieldValues(),existing);
   if(row.verificationStatus==='verified'){
     if(!row.lastVerifiedAt)row.lastVerifiedAt=todayLocal();
+    var sameVerificationBasis=existing&&
+      String(existing.verificationSource||'').trim()===String(row.verificationSource||'').trim()&&
+      String(existing.evidenceReference||'').trim()===String(row.evidenceReference||'').trim();
     var priorVerified=existing&&String(existing.verificationStatus||'').toLowerCase()==='verified'&&
+      sameVerificationBasis&&
       String(existing.lastVerifiedAt||'')===String(row.lastVerifiedAt||'')&&String(existing.verifiedBy||'').trim();
     var identity=currentIdentity();
+    if(!priorVerified&&existing&&String(existing.verificationStatus||'').toLowerCase()==='verified'){
+      row.lastVerifiedAt=todayLocal();
+    }
     row.verifiedBy=priorVerified?String(existing.verifiedBy):String(identity&&identity.email||'').trim().toLowerCase();
   }else{
     row.verifiedBy=existing?String(existing.verifiedBy||''):'';
