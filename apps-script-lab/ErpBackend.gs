@@ -1316,7 +1316,7 @@ function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
 
 // Supplier-linked service costs need their own item-level price provenance.
 // basePrice remains CSK's selling price; costPrice remains the service cost used by HPP.
-function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers) {
+function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers, identity) {
   if (!Array.isArray(incomingServices)) return true;
   var suppliersById = Object.create(null);
   var existingServicesById = Object.create(null);
@@ -1346,14 +1346,18 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     var supplierName = String(service.supplierName || "").trim();
     var priceSource = String(service.priceSource || "").trim();
     var priceDate = String(service.priceDate || "").trim();
+    var priorService = existingServicesById[id];
+    var priorSupplierId = String(priorService && priorService.supplierId || "").trim();
+    var priorSupplierName = String(priorService && priorService.supplierName || "").trim();
+    var priorPriceSource = String(priorService && priorService.priceSource || "").trim();
+    var priorPriceDate = String(priorService && priorService.priceDate || "").trim();
+    var priorCostPrice = Number(priorService && priorService.costPrice || 0);
     if (priceSource.length > 500 || /^\s*[=+\-@]/.test(priceSource)) throw new Error("SERVICE_PRICE_SOURCE_INVALID");
     if (priceDate && !erpSupplierIsValidDate_(priceDate)) throw new Error("SERVICE_PRICE_DATE_INVALID");
 
     if (supplierId) {
       var supplier = suppliersById[supplierId];
       if (!supplier) throw new Error("SERVICE_SUPPLIER_REFERENCE_INVALID");
-      var priorService = existingServicesById[id];
-      var priorSupplierId = String(priorService && priorService.supplierId || "").trim();
       if (String(supplier.verificationStatus || "").toLowerCase() === "inactive" && priorSupplierId !== supplierId) {
         throw new Error("SERVICE_SUPPLIER_INACTIVE");
       }
@@ -1364,6 +1368,16 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     }
 
     var supplierLinked = !!supplierId || !!supplierName;
+    if (!identity || identity.role !== "owner") {
+      var priorSupplierLinked = !!priorSupplierId || !!priorSupplierName;
+      var supplierFieldsChanged = supplierId !== priorSupplierId ||
+        priceSource !== priorPriceSource || priceDate !== priorPriceDate ||
+        ((supplierLinked || priorSupplierLinked) && costPrice !== priorCostPrice) ||
+        (!supplierId && supplierName !== priorSupplierName);
+      if ((!priorService && (supplierLinked || priceSource || priceDate)) || (priorService && supplierFieldsChanged)) {
+        throw new Error("SERVICE_SUPPLIER_FIELDS_OWNER_ONLY");
+      }
+    }
     if (supplierLinked && costPrice > 0) {
       if (!priceSource) throw new Error("SERVICE_PRICE_SOURCE_REQUIRED");
       if (!priceDate) throw new Error("SERVICE_PRICE_DATE_REQUIRED");
@@ -1969,7 +1983,7 @@ function erpDoPost_(e) {
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
           if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
-          if (payload.services) erpValidateServicesBeforeMerge_(ss, payload.services, payload.suppliers || []);
+          if (payload.services) erpValidateServicesBeforeMerge_(ss, payload.services, payload.suppliers || [], identity);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
