@@ -571,6 +571,7 @@ const validService = {
   recordType: 'service',
   status: 'active'
 };
+const backendServiceValidator = context.erpValidateServicesBeforeMerge_;
 const validateService = (rows, suppliers, identity) =>
   backendServiceValidator({}, rows, suppliers || [], identity || ownerIdentity);
 assert.equal(validateService([validService], []), true);
