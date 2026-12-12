@@ -187,6 +187,12 @@ const unknownStatusLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(unknownStatusLedger.unknownInvoiceStatusCount, 1);
 assert.equal(unknownStatusLedger.ledgerVerified, false);
 
+const missingInvoiceLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  { id: ledgerQuote.id, convertedInvoiceId: 'QA-LAB-INV-MISSING' }, [], []
+);
+assert.equal(missingInvoiceLedger.missingLinkedInvoiceCount, 1);
+assert.equal(missingInvoiceLedger.ledgerVerified, false);
+
 const savedReadSheetData = context.erpReadSheetData_;
 const savedEnsureSheet = context.erpEnsureSheet_;
 const savedParseSnapshot = context.erpParseCostSheetSnapshotValue_;
