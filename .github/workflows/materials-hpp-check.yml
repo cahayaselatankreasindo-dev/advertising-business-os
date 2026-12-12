@@ -7,7 +7,6 @@ on:
       - 'materials-hpp-adapter.test.cjs'
       - 'materials-core.js'
       - 'materials-core.test.cjs'
-      - '.github/workflows/materials-hpp-check.yml'
 jobs:
   materials-hpp:
     runs-on: ubuntu-24.04
