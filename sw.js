@@ -1,7 +1,7 @@
 // Service Worker — CSK Business OS
 // Strategi: NETWORK-FIRST untuk HTML (biar update app langsung kepakai),
 // cache-first untuk aset statis (logo, manifest).
-const CACHE_NAME = 'csk-business-os-v3.2.8';
+const CACHE_NAME = 'csk-business-os-v3.2.11';
 const ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,15 @@ const ASSETS = [
   './logo-horizontal.svg',
   './security/guard.js',
   './commercial-documents.js',
-  './business-map.js'
+  './business-map.js',
+  './csk-modules.css',
+  './hpp-calculator.js',
+  './hpp-ui.js',
+  './operations-core.js',
+  './operations-ui.js',
+  './email-marketing.js',
+  './email-marketing-ui.js',
+  './persona-leads.js'
 ];
 
 self.addEventListener('install', event => {
