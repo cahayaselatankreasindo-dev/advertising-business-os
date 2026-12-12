@@ -23,6 +23,12 @@ assert.ok(erpIndex.includes('id="svc-supplierId"'), 'Services editor must select
 assert.ok(erpIndex.includes('id="svc-price-source"'), 'Services editor must capture cost source');
 assert.ok(erpIndex.includes('id="svc-price-date"'), 'Services editor must capture cost source date');
 assert.ok(erpIndex.includes('serviceSnapshot:{supplierId:service.supplierId'), 'HPP service line must snapshot supplier and price provenance');
+assert.match(erpIndex, /select\.disabled=!owner/);
+assert.match(erpIndex, /input\.disabled=!owner/);
+assert.match(erpIndex, /costInput\.disabled=!isOwnerSession\(\)&&!!\(item\.supplierId\|\|item\.supplierName\)/);
+assert.match(erpIndex, /if\(\(service\.supplierId\|\|service\.supplierName\)&&unitPrice>0/);
+assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
+assert.match(backend, /erpValidateServicesBeforeMerge_\(payload\.services,[\s\S]*?identity\)/);
 assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
 assert.match(erpIndex, /setItem: \(key, value\) => localStorage\.setItem\(prefix \+ key, value\)/);
 assert.doesNotMatch(erpIndex, /localStorage\.setItem\(DB_KEY/);
