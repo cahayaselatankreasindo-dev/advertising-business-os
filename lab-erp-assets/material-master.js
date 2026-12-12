@@ -12,6 +12,23 @@ function active(m){var unit=String(m&&m.unit||''),purchaseUnit=String(m&&m.purch
 function statusLabel(m){var s=String(m.status||'active');return s==='active'?(active(m)?'Aktif':'Perlu verifikasi'):s==='template'?'Kode kelompok':s==='inactive'?'Nonaktif':'Draft';}
 function statusClass(m){var s=String(m.status||'active');return s==='active'?(active(m)?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'):s==='template'?'bg-slate-100 text-slate-600':s==='inactive'?'bg-rose-50 text-rose-700':'bg-amber-50 text-amber-700';}
 function getRows(){var d=data();return Array.isArray(d.materials)?d.materials:[];}
+function getSuppliers(){var d=data();return Array.isArray(d.suppliers)?d.suppliers:[];}
+function supplierLabel(row){return String(row&& (row.displayName||row.legalName)||'').trim();}
+function findSupplier(id,rows){return (rows||getSuppliers()).find(function(row){return String(row&&row.id||'')===String(id||'');})||null;}
+function renderSupplierOptions(selectedId){
+ var select=el('mm-supplierId');if(!select)return;
+ var rows=getSuppliers().filter(function(row){return row&&row.id&&(String(row.verificationStatus||'candidate').toLowerCase()==='verified'||String(row.id)===String(selectedId||''));});
+ rows.sort(function(a,b){return supplierLabel(a).localeCompare(supplierLabel(b));});
+ select.innerHTML='<option value="">Tanpa tautan (label manual/legacy)</option>'+rows.map(function(row){var id=String(row.id),label=supplierLabel(row),state=String(row.verificationStatus||'candidate');return'<option value="'+esc(id)+'">'+esc(label||id)+' · '+esc(state)+'</option>';}).join('');
+ if(selectedId&&!rows.some(function(row){return String(row.id)===String(selectedId);}))select.innerHTML+='<option value="'+esc(selectedId)+'">Supplier tidak ditemukan · '+esc(selectedId)+'</option>';
+ select.value=selectedId||'';
+}
+function syncSupplierSelection(){
+ var select=el('mm-supplierId'),input=el('mm-supplier');if(!select||!input)return;
+ var supplier=findSupplier(select.value);
+ if(supplier){input.value=supplierLabel(supplier);input.readOnly=true;input.placeholder='Nama diambil dari Supplier Master';}
+ else{input.readOnly=false;input.placeholder='Nama supplier lama / tanpa tautan';}
+}
 function save(nextRows){
  var b=bridge(),before=getRows().slice();
  b.replaceMaterials(nextRows);
@@ -23,10 +40,11 @@ function ensureModal(){
  style.textContent='#'+modalId+'{position:fixed;inset:0;z-index:100090;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:12px}#'+modalId+'.hidden{display:none}#'+modalId+' .mm-shell{width:100%;max-width:850px;max-height:94vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 25px 70px rgba(0,0,0,.3)}#'+modalId+' .mm-label{display:block;font-size:11px;font-weight:700;color:#475569}#'+modalId+' .mm-input{display:block;width:100%;margin-top:5px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font-size:12px;color:#0f172a}';
  w.document.head.appendChild(style);
  var modal=w.document.createElement('div');modal.id=modalId;modal.className='hidden';
- modal.innerHTML='<div class="mm-shell"><header class="sticky top-0 z-10 bg-slate-900 text-white p-4 flex items-center justify-between gap-3"><div><div id="mm-title" class="font-bold text-sm">Material CSK</div><div class="text-[10px] text-slate-300 mt-1">Kode, spesifikasi, satuan, konversi, dan harga aktual</div></div><button type="button" data-mm-action="close" class="px-3 py-2 rounded-lg bg-slate-700 text-xs font-bold">Tutup</button></header><form id="mm-form" class="p-4 space-y-4"><input type="hidden" id="mm-id"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="mm-label">Kode material / SKU<input id="mm-sku" required maxlength="80" class="mm-input" placeholder="Contoh: H-H-2X2-1"></label><label class="mm-label">Nama material lengkap<input id="mm-name" required maxlength="180" class="mm-input" placeholder="Nama material dengan ukuran/warna/ketebalan"></label><label class="mm-label">Kategori<input id="mm-category" required class="mm-input" placeholder="Contoh: Besi hollow"></label><label class="mm-label">Subkategori<input id="mm-subcategory" class="mm-input" placeholder="Contoh: Hollow hitam"></label><label class="mm-label sm:col-span-2">Spesifikasi teknis<textarea id="mm-spec" rows="2" class="mm-input" placeholder="Ukuran, tebal, warna, panjang, grade, atau tipe"></textarea></label><label class="mm-label">Warna<input id="mm-color" class="mm-input" placeholder="Warna / finishing"></label><label class="mm-label">Ketebalan (mm)<input id="mm-thickness" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Lebar (mm)<input id="mm-width" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Panjang (mm)<input id="mm-length" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Panjang roll (m)<input id="mm-roll-length" type="number" min="0" step="0.01" class="mm-input"></label></div><div class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 space-y-3"><div class="font-bold text-xs text-indigo-900">Satuan pembelian dan pemakaian</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="mm-label">Satuan beli<input id="mm-purchase-unit" required class="mm-input" placeholder="batang / lembar / roll"></label><label class="mm-label">Satuan pakai / stok<input id="mm-unit" required class="mm-input" placeholder="m / lembar / pcs"></label><label class="mm-label">Faktor konversi<input id="mm-factor" required type="number" min="0.000001" step="any" class="mm-input" placeholder="6"></label></div><p class="text-[10px] text-indigo-800">Faktor konversi berarti jumlah satuan pakai yang diperoleh dari 1 satuan beli. Contoh: 1 batang hollow 6 meter = 6 m.</p></div><div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 space-y-3"><div class="font-bold text-xs text-emerald-900">Harga beli dan validasi supplier</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="mm-label">Harga beli per satuan beli (Rp)<input id="mm-purchase-price" type="number" min="0" step="1" class="mm-input" placeholder="Isi setelah ada harga supplier"></label><label class="mm-label">Supplier<input id="mm-supplier" class="mm-input" placeholder="Nama supplier"></label><label class="mm-label">Sumber harga<input id="mm-price-source" class="mm-input" placeholder="Invoice / quotation / price list"></label><label class="mm-label">Tanggal harga<input id="mm-price-date" type="date" class="mm-input"></label><label class="mm-label">Waste / allowance (%)<input id="mm-waste" type="number" min="0" max="100" step="0.1" class="mm-input" value="0"></label><label class="mm-label">Batas minimum stok / reorder point<input id="mm-reorder-point" type="number" min="0" step="any" class="mm-input" placeholder="0 = tidak dipantau"></label></div><div id="mm-price-preview" class="rounded-lg bg-slate-900 text-white p-3 text-xs">Harga per satuan pakai: belum dihitung</div></div><label class="mm-label">Catatan<textarea id="mm-notes" rows="2" class="mm-input"></textarea></label><div class="flex flex-wrap justify-between items-center gap-2 border-t pt-3"><span id="mm-status-note" class="text-[10px] text-slate-500">Material akan berstatus Draft sampai harga dan sumbernya diverifikasi.</span><div class="flex gap-2"><button type="button" data-mm-action="close" class="px-4 py-2 rounded-lg border text-xs font-bold">Batal</button><button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold">Simpan Material</button></div></div></form></div>';
+ modal.innerHTML='<div class="mm-shell"><header class="sticky top-0 z-10 bg-slate-900 text-white p-4 flex items-center justify-between gap-3"><div><div id="mm-title" class="font-bold text-sm">Material CSK</div><div class="text-[10px] text-slate-300 mt-1">Kode, spesifikasi, satuan, konversi, dan harga aktual</div></div><button type="button" data-mm-action="close" class="px-3 py-2 rounded-lg bg-slate-700 text-xs font-bold">Tutup</button></header><form id="mm-form" class="p-4 space-y-4"><input type="hidden" id="mm-id"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="mm-label">Kode material / SKU<input id="mm-sku" required maxlength="80" class="mm-input" placeholder="Contoh: H-H-2X2-1"></label><label class="mm-label">Nama material lengkap<input id="mm-name" required maxlength="180" class="mm-input" placeholder="Nama material dengan ukuran/warna/ketebalan"></label><label class="mm-label">Kategori<input id="mm-category" required class="mm-input" placeholder="Contoh: Besi hollow"></label><label class="mm-label">Subkategori<input id="mm-subcategory" class="mm-input" placeholder="Contoh: Hollow hitam"></label><label class="mm-label sm:col-span-2">Spesifikasi teknis<textarea id="mm-spec" rows="2" class="mm-input" placeholder="Ukuran, tebal, warna, panjang, grade, atau tipe"></textarea></label><label class="mm-label">Warna<input id="mm-color" class="mm-input" placeholder="Warna / finishing"></label><label class="mm-label">Ketebalan (mm)<input id="mm-thickness" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Lebar (mm)<input id="mm-width" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Panjang (mm)<input id="mm-length" type="number" min="0" step="0.01" class="mm-input"></label><label class="mm-label">Panjang roll (m)<input id="mm-roll-length" type="number" min="0" step="0.01" class="mm-input"></label></div><div class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 space-y-3"><div class="font-bold text-xs text-indigo-900">Satuan pembelian dan pemakaian</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="mm-label">Satuan beli<input id="mm-purchase-unit" required class="mm-input" placeholder="batang / lembar / roll"></label><label class="mm-label">Satuan pakai / stok<input id="mm-unit" required class="mm-input" placeholder="m / lembar / pcs"></label><label class="mm-label">Faktor konversi<input id="mm-factor" required type="number" min="0.000001" step="any" class="mm-input" placeholder="6"></label></div><p class="text-[10px] text-indigo-800">Faktor konversi berarti jumlah satuan pakai yang diperoleh dari 1 satuan beli. Contoh: 1 batang hollow 6 meter = 6 m.</p></div><div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 space-y-3"><div class="font-bold text-xs text-emerald-900">Harga beli dan validasi supplier</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="mm-label">Harga beli per satuan beli (Rp)<input id="mm-purchase-price" type="number" min="0" step="1" class="mm-input" placeholder="Isi setelah ada harga supplier"></label><label class="mm-label">Supplier Master<select id="mm-supplierId" class="mm-input"><option value="">Tanpa tautan (label manual/legacy)</option></select></label><label class="mm-label">Nama supplier manual / legacy<input id="mm-supplier" class="mm-input" maxlength="180" placeholder="Nama supplier lama / tanpa tautan"></label><label class="mm-label">Sumber harga<input id="mm-price-source" class="mm-input" placeholder="Invoice / quotation / price list"></label><label class="mm-label">Tanggal harga<input id="mm-price-date" type="date" class="mm-input"></label><label class="mm-label">Waste / allowance (%)<input id="mm-waste" type="number" min="0" max="100" step="0.1" class="mm-input" value="0"></label><label class="mm-label">Batas minimum stok / reorder point<input id="mm-reorder-point" type="number" min="0" step="any" class="mm-input" placeholder="0 = tidak dipantau"></label></div><div id="mm-price-preview" class="rounded-lg bg-slate-900 text-white p-3 text-xs">Harga per satuan pakai: belum dihitung</div></div><label class="mm-label">Catatan<textarea id="mm-notes" rows="2" class="mm-input"></textarea></label><div class="flex flex-wrap justify-between items-center gap-2 border-t pt-3"><span id="mm-status-note" class="text-[10px] text-slate-500">Material akan berstatus Draft sampai harga dan sumbernya diverifikasi.</span><div class="flex gap-2"><button type="button" data-mm-action="close" class="px-4 py-2 rounded-lg border text-xs font-bold">Batal</button><button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold">Simpan Material</button></div></div></form></div>';
  modal.addEventListener('click',function(event){var b=event.target.closest('[data-mm-action]');if(!b)return;if(b.dataset.mmAction==='close')modal.classList.add('hidden');});
  modal.addEventListener('submit',function(event){event.preventDefault();saveForm();});
  modal.addEventListener('input',function(event){if(['mm-purchase-price','mm-factor','mm-waste','mm-unit'].indexOf(event.target.id)>=0)updatePricePreview();});
+ modal.addEventListener('change',function(event){if(event.target.id==='mm-supplierId')syncSupplierSelection();});
  w.document.body.appendChild(modal);
 }
 function updatePricePreview(){
@@ -41,8 +59,10 @@ function openEditor(id){
  ensureModal();
  var modal=el(modalId);modal.classList.remove('hidden');
  el('mm-title').textContent=m?'Edit Master Material':'Tambah Material CSK';
- var fields={id:m&&m.id||'',sku:m&&m.sku||'',name:m&&m.name||'',category:m&&m.category||'',subcategory:m&&m.subcategory||'',spec:m&&m.spec||'',color:m&&m.color||'',thickness:m&&m.thicknessMm||'',width:m&&m.widthMm||'',length:m&&m.lengthMm||'',rollLength:m&&m.rollLengthM||'',purchaseUnit:m&&m.purchaseUnit||m&&m.unit||'',unit:m&&m.unit||'',factor:m&&m.conversionFactor||1,purchasePrice:m&&m.purchasePrice||m&&m.unitPrice||'',supplier:m&&m.supplierName||'',priceSource:m&&m.priceSource||'',priceDate:m&&m.priceDate||'',waste:m&&m.wasteRate||0,reorderPoint:m&&m.reorderPoint||0,notes:m&&m.notes||''};
+ var fields={id:m&&m.id||'',sku:m&&m.sku||'',name:m&&m.name||'',category:m&&m.category||'',subcategory:m&&m.subcategory||'',spec:m&&m.spec||'',color:m&&m.color||'',thickness:m&&m.thicknessMm||'',width:m&&m.widthMm||'',length:m&&m.lengthMm||'',rollLength:m&&m.rollLengthM||'',purchaseUnit:m&&m.purchaseUnit||m&&m.unit||'',unit:m&&m.unit||'',factor:m&&m.conversionFactor||1,purchasePrice:m&&m.purchasePrice||m&&m.unitPrice||'',supplierId:m&&m.supplierId||'',supplier:m&&m.supplierName||'',priceSource:m&&m.priceSource||'',priceDate:m&&m.priceDate||'',waste:m&&m.wasteRate||0,reorderPoint:m&&m.reorderPoint||0,notes:m&&m.notes||''};
  Object.keys(fields).forEach(function(key){var node=el('mm-'+key);if(node)node.value=fields[key];});
+ renderSupplierOptions(fields.supplierId);syncSupplierSelection();
+ el('mm-supplierId').disabled=!!(m&&m.supplierId);
  var referenced=!!m&&isReferenced(m.id,rows);
  el('mm-sku').disabled=referenced;
  ['mm-unit','mm-purchase-unit','mm-factor'].forEach(function(field){el(field).disabled=referenced;});
@@ -58,9 +78,12 @@ function isReferenced(id,rows){
 }
 async function saveForm(){
  var b=bridge();if(!b||!b.isOwner())return notify('Pengubahan master material hanya dapat dilakukan oleh Owner.',true);
- var d=data(),rows=(d.materials||[]).slice(),id=el('mm-id').value,old=rows.find(function(x){return String(x.id)===String(id);}),sku=el('mm-sku').value.trim().toUpperCase(),name=el('mm-name').value.trim(),cat=el('mm-category').value.trim(),sub=el('mm-subcategory').value.trim(),unit=el('mm-unit').value.trim(),purchaseUnit=el('mm-purchase-unit').value.trim(),factor=n(el('mm-factor').value),price=n(el('mm-purchase-price').value),supplier=el('mm-supplier').value.trim(),source=el('mm-price-source').value.trim(),date=el('mm-price-date').value,waste=n(el('mm-waste').value),reorderPoint=n(el('mm-reorder-point').value);
+ var d=data(),rows=(d.materials||[]).slice(),id=el('mm-id').value,old=rows.find(function(x){return String(x.id)===String(id);}),sku=el('mm-sku').value.trim().toUpperCase(),name=el('mm-name').value.trim(),cat=el('mm-category').value.trim(),sub=el('mm-subcategory').value.trim(),unit=el('mm-unit').value.trim(),purchaseUnit=el('mm-purchase-unit').value.trim(),factor=n(el('mm-factor').value),price=n(el('mm-purchase-price').value),supplierId=el('mm-supplierId').value.trim(),supplierRecord=supplierId?findSupplier(supplierId):null,supplier=supplierRecord?supplierLabel(supplierRecord):el('mm-supplier').value.trim(),source=el('mm-price-source').value.trim(),date=el('mm-price-date').value,waste=n(el('mm-waste').value),reorderPoint=n(el('mm-reorder-point').value);
  if(!sku||!name||!cat||!unit||!purchaseUnit||!Number.isFinite(factor)||factor<=0||!Number.isFinite(price)||price<0||!Number.isFinite(waste)||waste<0||waste>100||!Number.isFinite(reorderPoint)||reorderPoint<0){notify('Kode, nama, kategori, satuan, faktor konversi, dan nilai harga/waste harus valid.',true);return;}
  if(rows.some(function(x){return String(x.sku||'').toUpperCase()===sku&&String(x.id)!==String(id);})){notify('Kode material sudah digunakan. Setiap SKU harus unik.',true);return;}
+ if(supplierId&&!supplierRecord){notify('Supplier ID tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia atau hapus tautannya.',true);return;}
+ if(old&&old.supplierId&&supplierId!==String(old.supplierId)){notify('Tautan supplier material yang sudah tercatat tidak dapat diganti. Buat SKU baru jika perlu mengganti pemasok.',true);return;}
+ if(supplierRecord&&(!old||String(old.supplierId||'')!==supplierId)&&String(supplierRecord.verificationStatus||'').toLowerCase()!=='verified'){notify('Material baru hanya dapat ditautkan ke supplier berstatus Verified.',true);return;}
  if(old&&old.status==='template'){notify('Kode kelompok tidak dapat diaktifkan. Buat atau pilih SKU varian dengan ukuran yang lengkap.',true);return;}
  var referenced=!!old&&isReferenced(old.id,rows);
  if(referenced&&(sku!==String(old.sku||'').toUpperCase()||unit!==String(old.unit||'')||purchaseUnit!==String(old.purchaseUnit||old.unit||'')||factor!==(Number(old.conversionFactor)||1))){notify('SKU, satuan stok, satuan beli, dan faktor konversi dikunci karena material sudah dipakai dalam transaksi. Buat SKU baru jika spesifikasinya berubah.',true);return;}
@@ -73,7 +96,7 @@ async function saveForm(){
   thicknessMm:el('mm-thickness').value===''?'':n(el('mm-thickness').value),widthMm:el('mm-width').value===''?'':n(el('mm-width').value),
   lengthMm:el('mm-length').value===''?'':n(el('mm-length').value),rollLengthM:el('mm-roll-length').value===''?'':n(el('mm-roll-length').value),
   unit:unit,purchaseUnit:purchaseUnit,conversionFactor:factor,purchasePrice:price,unitPrice:price>0?(price/factor)*(1+waste/100):0,
-  supplierName:supplier,supplierId:old&&old.supplierId||'',priceSource:source,priceDate:date,costingMethod:old&&old.costingMethod||'direct_unit',
+  supplierName:supplier,supplierId:supplierId,priceSource:source,priceDate:date,costingMethod:old&&old.costingMethod||'direct_unit',
   minimumOrder:old&&old.minimumOrder||1,wasteRate:waste,reorderPoint:reorderPoint,status:completePrice?'active':(old&&old.status==='inactive'?'inactive':'draft'),notes:el('mm-notes').value.trim(),updatedAt:now
  });
  if(old&&old.status==='inactive'&&completePrice)record.status='active';
@@ -89,10 +112,10 @@ function csvCell(value){
  return '"'+text.replace(/"/g,'""')+'"';
 }
 function buildPriceTemplateCsv(materials){
- var headers=['sku','name','purchase_unit','usage_unit','conversion_factor','purchase_price','supplier_name','price_source','price_date','waste_rate'];
+ var headers=['sku','name','purchase_unit','usage_unit','conversion_factor','purchase_price','supplier_id','supplier_name','price_source','price_date','waste_rate'];
  var rows=[headers];
  (materials||[]).filter(function(m){return m&&m.sku&&m.status!=='template';}).forEach(function(m){
-  rows.push([m.sku,m.name||'',m.purchaseUnit||m.unit||'',m.unit||'',m.conversionFactor==null?'':m.conversionFactor,'','','','',m.wasteRate==null?0:m.wasteRate]);
+  rows.push([m.sku,m.name||'',m.purchaseUnit||m.unit||'',m.unit||'',m.conversionFactor==null?'':m.conversionFactor,'',m.supplierId||'',m.supplierName||'','','',m.wasteRate==null?0:m.wasteRate]);
  });
  return '\uFEFF'+rows.map(function(row){return row.map(csvCell).join(';');}).join('\r\n')+'\r\n';
 }
@@ -132,7 +155,7 @@ function canonicalHeader(value){
  var key=normalizedHeader(value),aliases={
   kode:'sku',kode_material:'sku',kode_sku:'sku',material_sku:'sku',
   harga_beli:'purchase_price',harga_beli_rp:'purchase_price',harga_beli_per_satuan_beli:'purchase_price',
-  supplier:'supplier_name',nama_supplier:'supplier_name',
+  supplier:'supplier_name',nama_supplier:'supplier_name',id_supplier:'supplier_id',kode_supplier:'supplier_id',
   sumber_harga:'price_source',sumber:'price_source',referensi_harga:'price_source',dokumen_sumber:'price_source',
   tanggal_harga:'price_date',tanggal_harga_berlaku:'price_date',
   satuan_beli:'purchase_unit',satuan_pembelian:'purchase_unit',
@@ -168,7 +191,7 @@ function normalizePriceDate(value){
  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return '';
  return String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
 }
-function validatePriceImport(csvText,materials){
+function validatePriceImport(csvText,materials,suppliers){
  var matrix;
  try{matrix=parseCsvMatrix(csvText);}catch(error){return{validRows:[],errors:[{row:1,sku:'',reason:String(error&&error.message||error)}],totalRows:0};}
  if(matrix.length<2)return{validRows:[],errors:[{row:1,sku:'',reason:'CSV belum berisi baris harga supplier.'}],totalRows:0};
@@ -178,7 +201,8 @@ function validatePriceImport(csvText,materials){
  var missing=required.filter(function(key){return indexes[key]===undefined;});
  if(missing.length)return{validRows:[],errors:[{row:1,sku:'',reason:'Kolom wajib belum ada: '+missing.join(', ')}],totalRows:0,missingHeaders:missing};
  var records=matrix.slice(1).map(function(cells,index){return{cells:cells,rowNumber:index+2};}).filter(function(record){return record.cells.some(function(v){return String(v).trim()!=='';});});
- var counts=Object.create(null),bySku=Object.create(null),masterCounts=Object.create(null);
+ var counts=Object.create(null),bySku=Object.create(null),masterCounts=Object.create(null),suppliersById=Object.create(null);
+ (suppliers||[]).forEach(function(row){if(row&&row.id)suppliersById[String(row.id)]=row;});
  (materials||[]).forEach(function(m){
   var sku=String(m&&m.sku||'').trim().toUpperCase();
   if(!sku)return;
@@ -196,7 +220,14 @@ function validatePriceImport(csvText,materials){
   else if(masterCounts[sku]>1)reason='SKU muncul lebih dari satu kali pada Master Material; perbaiki data master sebelum impor.';
   else if(!material)reason='SKU tidak ditemukan atau merupakan kode kelompok/template.';
   else if(!Number.isSafeInteger(price)||price<=0)reason='Harga beli harus berupa Rupiah bulat positif tanpa pecahan.';
-  var supplier=cell(record,'supplier_name'),source=cell(record,'price_source'),priceDate=normalizePriceDate(cell(record,'price_date'));
+  var requestedSupplierId=cell(record,'supplier_id'),currentSupplierId=String(material.supplierId||'').trim();
+  if(!reason&&currentSupplierId&&requestedSupplierId&&requestedSupplierId!==currentSupplierId)reason='Tautan supplier material tidak dapat diganti melalui impor harga.';
+  var supplierId=currentSupplierId||requestedSupplierId;
+  var supplierRecord=supplierId?suppliersById[supplierId]:null;
+  var supplier=supplierRecord?supplierLabel(supplierRecord):cell(record,'supplier_name');
+  var source=cell(record,'price_source'),priceDate=normalizePriceDate(cell(record,'price_date'));
+  if(!reason&&supplierId&&!supplierRecord)reason='Supplier ID tidak ditemukan pada Supplier Master.';
+  if(!reason&&supplierRecord&&String(supplierRecord.verificationStatus||'candidate').toLowerCase()!=='verified'&&supplierId!==currentSupplierId)reason='Supplier baru harus berstatus Verified.';
   if(!reason&&(!supplier||supplier.length>180))reason='Nama supplier wajib diisi dan maksimal 180 karakter.';
   if(!reason&&(!source||source.length>240))reason='Sumber harga wajib diisi dan maksimal 240 karakter.';
   if(!reason&&(/^\s*[=+\-@]/.test(supplier)||/^\s*[=+\-@]/.test(source)))reason='Nama supplier dan sumber harga tidak boleh diawali karakter formula spreadsheet.';
@@ -212,11 +243,11 @@ function validatePriceImport(csvText,materials){
    if(!reason&&material.priceDate){var oldDate=normalizePriceDate(material.priceDate);if(oldDate&&priceDate<oldDate)reason='Tanggal harga lebih lama daripada harga yang sedang tersimpan.';}
   }
   if(reason)errors.push({row:record.rowNumber,sku:sku,reason:reason});
-  else validRows.push({row:record.rowNumber,materialId:material.id,sku:sku,purchasePrice:price,supplierName:supplier,priceSource:source,priceDate:priceDate,purchaseUnit:String(material.purchaseUnit||material.unit||''),usageUnit:String(material.unit||''),conversionFactor:Number(material.conversionFactor),wasteRate:Number(material.wasteRate||0),currentStatus:String(material.status||'active'),currentPriceDate:normalizePriceDate(material.priceDate)||''});
+  else validRows.push({row:record.rowNumber,materialId:material.id,sku:sku,purchasePrice:price,supplierId:supplierId,supplierName:supplier,priceSource:source,priceDate:priceDate,purchaseUnit:String(material.purchaseUnit||material.unit||''),usageUnit:String(material.unit||''),conversionFactor:Number(material.conversionFactor),wasteRate:Number(material.wasteRate||0),currentStatus:String(material.status||'active'),currentPriceDate:normalizePriceDate(material.priceDate)||''});
  });
  return{validRows:validRows,errors:errors,totalRows:records.length};
 }
-function applyPriceImport(materials,importRows,updatedAt){
+function applyPriceImport(materials,importRows,updatedAt,suppliers){
  var rows=(materials||[]).map(function(m){return Object.assign({},m);}),stamp=updatedAt||new Date().toISOString(),seenTargets=Object.create(null),seenSkus=Object.create(null);
  (importRows||[]).forEach(function(entry){
   var targetId=String(entry.materialId||''),targetSku=String(entry.sku||'').toUpperCase();
@@ -226,7 +257,12 @@ function applyPriceImport(materials,importRows,updatedAt){
   var material=rows.find(function(m){return String(m.id)===targetId;});
   if(!material||matches.length!==1||material.status==='template'||String(material.sku||'').toUpperCase()!==targetSku)throw new Error('MATERIAL_IMPORT_TARGET_INVALID:'+targetSku);
   var factor=Number(material.conversionFactor),waste=Number(material.wasteRate||0),price=Number(entry.purchasePrice);
-  var supplier=String(entry.supplierName||'').trim(),source=String(entry.priceSource||'').trim(),priceDate=normalizePriceDate(entry.priceDate);
+  var requestedSupplierId=String(entry.supplierId||'').trim(),currentSupplierId=String(material.supplierId||'').trim();
+  if(currentSupplierId&&requestedSupplierId&&requestedSupplierId!==currentSupplierId)throw new Error('MATERIAL_IMPORT_SUPPLIER_IMMUTABLE:'+targetSku);
+  var supplierId=currentSupplierId||requestedSupplierId,supplierRecord=supplierId?findSupplier(supplierId,suppliers||[]):null;
+  if(supplierId&&!supplierRecord)throw new Error('MATERIAL_IMPORT_SUPPLIER_NOT_FOUND:'+targetSku);
+  if(supplierRecord&&String(supplierRecord.verificationStatus||'candidate').toLowerCase()!=='verified'&&supplierId!==currentSupplierId)throw new Error('MATERIAL_IMPORT_SUPPLIER_NOT_VERIFIED:'+targetSku);
+  var supplier=supplierRecord?supplierLabel(supplierRecord):String(entry.supplierName||'').trim(),source=String(entry.priceSource||'').trim(),priceDate=normalizePriceDate(entry.priceDate);
   if(!Number.isFinite(factor)||factor<=0||!Number.isFinite(waste)||waste<0||waste>100||!Number.isSafeInteger(price)||price<=0)throw new Error('MATERIAL_IMPORT_VALUES_INVALID:'+targetSku);
   if(!supplier||supplier.length>180||!source||source.length>240||/^\s*[=+\-@]/.test(supplier)||/^\s*[=+\-@]/.test(source)||!priceDate)throw new Error('MATERIAL_IMPORT_TEXT_INVALID:'+targetSku);
   function sameNumber(left,right){return Math.abs(left-right)<=Math.max(0.000000001,Math.abs(right)*0.000001);}
@@ -240,6 +276,7 @@ function applyPriceImport(materials,importRows,updatedAt){
   material.purchasePrice=price;
   material.unitPrice=(price/factor)*(1+waste/100);
   material.supplierName=supplier;
+  material.supplierId=supplierId;
   material.priceSource=source;
   material.priceDate=priceDate;
   material.updatedAt=stamp;
@@ -278,7 +315,7 @@ async function handlePriceImportFile(file){
  try{
   summary.textContent='Membaca dan memeriksa '+file.name+'...';preview.innerHTML='';apply.disabled=true;apply.classList.add('opacity-50');
   if(Number(file.size)>1024*1024)throw new Error('Ukuran file CSV melebihi batas 1 MB.');
-  var text=await readPriceFile(file);stagedPriceImport={csvText:text,result:validatePriceImport(text,getRows())};
+  var text=await readPriceFile(file);stagedPriceImport={csvText:text,result:validatePriceImport(text,getRows(),getSuppliers())};
   renderPriceImportPreview(stagedPriceImport.result);
  }catch(error){stagedPriceImport=null;summary.textContent='Gagal membaca CSV: '+String(error&&error.message||error);preview.innerHTML='';}
 }
@@ -297,7 +334,7 @@ function renderPriceImportPreview(result){
 async function applyPriceImportFromModal(){
  var b=bridge();if(!b||!b.isOwner())return notify('Impor harga supplier hanya dapat dilakukan oleh Owner.',true);
  if(!stagedPriceImport||!stagedPriceImport.result||!stagedPriceImport.result.validRows.length)return notify('Tidak ada baris harga valid untuk diterapkan.',true);
- var latest=validatePriceImport(stagedPriceImport.csvText,getRows());
+ var latest=validatePriceImport(stagedPriceImport.csvText,getRows(),getSuppliers());
  if(JSON.stringify(latest)!==JSON.stringify(stagedPriceImport.result)){
   stagedPriceImport.result=latest;
   renderPriceImportPreview(latest);
@@ -306,7 +343,7 @@ async function applyPriceImportFromModal(){
  var valid=latest.validRows.length,invalid=latest.errors.length;
  if(!w.confirm('Terapkan '+valid+' harga supplier yang valid? '+invalid+' baris tidak valid akan dilewati. SKU Draft tetap Draft dan tidak diaktifkan otomatis.'))return;
  try{
-  var nextRows=applyPriceImport(getRows(),latest.validRows,new Date().toISOString());
+  var nextRows=applyPriceImport(getRows(),latest.validRows,new Date().toISOString(),getSuppliers());
   await save(nextRows);el('csk-material-price-import').classList.add('hidden');stagedPriceImport=null;render();
   notify('Impor harga selesai: '+valid+' SKU diperbarui, '+invalid+' baris dilewati. Periksa dokumen sumber sebelum mengaktifkan SKU.');
  }catch(error){notify('Impor harga gagal disimpan: '+String(error&&error.message||error),true);}
@@ -360,5 +397,5 @@ function bind(root){
  bound=true;
 }
 function init(){render();}
-w.CSKMaterialMaster={render:init,openEditor:openEditor,toggleStatus:toggleStatus,testUtils:{parseCsvMatrix:parseCsvMatrix,canonicalHeader:canonicalHeader,parseLocaleNumber:parseLocaleNumber,normalizePriceDate:normalizePriceDate,validatePriceImport:validatePriceImport,applyPriceImport:applyPriceImport,buildPriceTemplateCsv:buildPriceTemplateCsv}};
+w.CSKMaterialMaster={render:init,openEditor:openEditor,toggleStatus:toggleStatus,testUtils:{parseCsvMatrix:parseCsvMatrix,canonicalHeader:canonicalHeader,parseLocaleNumber:parseLocaleNumber,normalizePriceDate:normalizePriceDate,validatePriceImport:validatePriceImport,applyPriceImport:applyPriceImport,buildPriceTemplateCsv:buildPriceTemplateCsv,supplierLabel:supplierLabel,findSupplier:findSupplier}};
 })(typeof window!=='undefined'?window:null);
