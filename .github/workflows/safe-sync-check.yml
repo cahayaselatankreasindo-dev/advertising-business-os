@@ -156,6 +156,8 @@ jobs:
           node --check --input-type=commonjs < security/guard-erp-lab.js
           node --check sync-safe-erp.js
           node --check lab-erp-assets/material-master.js
+          node --check lab-erp-assets/material-master.test.cjs
+          node lab-erp-assets/material-master.test.cjs
           node --check lab-erp-assets/sales-order-engine.js
           node --check lab-erp-assets/sales-orders.js
           node --check lab-erp-assets/sales-order-engine.test.cjs
