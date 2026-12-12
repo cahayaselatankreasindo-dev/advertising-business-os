@@ -291,7 +291,7 @@ referenceRows.Inventory_Transactions = [
 assertDeleteBlocked('Purchase_Orders', 'QA-LAB-PO-REF-0002', 'PURCHASE_ORDER_HAS_INVENTORY_HISTORY');
 referenceRows.Inventory_Transactions = [];
 
-for (const sheet of ['Materials', 'Cost_Sheets', 'Services', 'Purchase_Orders', 'Quotations', 'Sales_Orders']) {
+for (const sheet of ['Materials', 'Cost_Sheets', 'Services', 'Suppliers', 'Purchase_Orders', 'Quotations', 'Sales_Orders']) {
   assert.throws(
     () => context.erpCskAssertPayloadAllowed_(owner, {
       action: 'insert', sheet, data: { id: 'QA-LAB-INSERT-0001' }
