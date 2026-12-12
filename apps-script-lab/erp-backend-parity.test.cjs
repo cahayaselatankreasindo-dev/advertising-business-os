@@ -94,24 +94,24 @@ assert.equal(context.ERP_INVENTORY_TRANSACTION_ID_PATTERN_.test('QA-LAB-ITX-1'),
 
 const expectedSheets = [
   'Leads','Clients','Projects','Finance','Memory','Marketing_Spend','Materials',
-  'Cost_Sheets','Services','Purchase_Orders','Sales_Orders','Inventory_Transactions',
+  'Cost_Sheets','Services','Suppliers','Purchase_Orders','Sales_Orders','Inventory_Transactions',
   'Inventory_Reservations','Quotations','Commercial_Quotations','Invoices','Invoice_Payments'
 ];
 assert.deepEqual(
   Object.keys(context.ERP_FIELD_MAP).sort(),
   expectedSheets.slice().sort(),
-  'ERP backend must map all 17 business/ledger tabs'
+  'ERP backend must map all 18 business/ledger tabs'
 );
 
 const expectedClientAreas = [
   'leads','clients','projects','finance','memory','marketingSpend','materials',
-  'costSheets','services','purchaseOrders','quotationSnapshots','quotations',
+  'costSheets','services','suppliers','purchaseOrders','quotationSnapshots','quotations',
   'invoices','salesOrders','inventoryTransactions'
 ];
 assert.deepEqual(
   Object.keys(context.ERP_SYNC_PAYLOAD_AREAS_).sort(),
   expectedClientAreas.slice().sort(),
-  'client sync must expose the 15 supported writable ERP collections'
+  'client sync must expose the 16 supported writable ERP collections'
 );
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Invoice_Payments'), false);
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Inventory_Reservations'), false);
@@ -137,8 +137,9 @@ const owner = { email: 'owner@example.test', role: 'owner' };
 const team = { email: 'team@example.test', role: 'team' };
 const goodBatch = {
   action: 'sync_all',
-  expectedRecords: { Materials: { 'QA-LAB-MAT-001': null } },
-  materials: [{ id: 'QA-LAB-MAT-001', sku: 'PVC-001', status: 'draft' }]
+  expectedRecords: { Materials: { 'QA-LAB-MAT-001': null }, Suppliers: { 'QA-LAB-SUP-001': null } },
+  materials: [{ id: 'QA-LAB-MAT-001', sku: 'PVC-001', status: 'draft' }],
+  suppliers: [{ id: 'QA-LAB-SUP-001', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board', verificationStatus: 'candidate' }]
 };
 assert.equal(context.cskLabGuardErpPost_(goodBatch, owner), true);
 assert.throws(
@@ -155,6 +156,20 @@ assert.throws(
   }),
   /FORBIDDEN_COLLECTION:materials/
 );
+assert.equal(context.erpCskFilterDataForRole_({
+  leads: [], clients: [], projects: [], suppliers: [{ id: 'QA-LAB-SUP-PRIVATE' }]
+}, 'team').suppliers.length, 0, 'Team sessions must never receive supplier data');
+assert.throws(
+  () => context.erpCskAssertPayloadAllowed_(team, {
+    action: 'sync_all', expectedRecords: { Suppliers: { 'QA-LAB-SUP-001': null } },
+    suppliers: [{ id: 'QA-LAB-SUP-001' }]
+  }),
+  /FORBIDDEN_COLLECTION:suppliers/
+);
+assert.equal(context.erpCskAssertPayloadAllowed_(owner, {
+  action: 'sync_all', expectedRecords: { Suppliers: { 'QA-LAB-SUP-001': null } },
+  suppliers: [{ id: 'QA-LAB-SUP-001' }]
+}), true, 'Owner may sync supplier records through the validated path');
 assert.throws(
   () => context.erpCskAssertPayloadAllowed_(owner, {
     action: 'sync_all', expectedRecords: {}, invoicePayments: []
@@ -215,6 +230,7 @@ const assertDeleteBlocked = (sheet, id, code) => {
     sheet + " delete must be blocked by " + code
   );
 };
+assertDeleteBlocked('Suppliers', 'QA-LAB-SUP-001', 'SUPPLIER_ARCHIVE_ONLY');
 
 assert.equal(
   context.erpAssertCommercialRecordDeletionAllowed_({}, 'Materials', 'QA-LAB-MAT-REF-001'),
@@ -327,6 +343,9 @@ setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
 setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => {
   if (preflightFailure === 'materials') throw new Error('PREFLIGHT_MATERIALS');
 });
+setBackendGlobal('erpValidateSuppliersBeforeMerge_', () => {
+  if (preflightFailure === 'suppliers') throw new Error('PREFLIGHT_SUPPLIERS');
+});
 setBackendGlobal('erpValidatePurchaseOrderReceiptStatuses_', () => {
   if (preflightFailure === 'purchaseOrders') throw new Error('PREFLIGHT_PURCHASE_ORDERS');
 });
@@ -364,6 +383,7 @@ function runPreflightFailure(area, row) {
 for (const [area, row] of [
   ['finance', { id: 'QA-LAB-FIN-PREFLIGHT' }],
   ['materials', { id: 'QA-LAB-MAT-PREFLIGHT' }],
+  ['suppliers', { id: 'QA-LAB-SUP-PREFLIGHT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
   ['purchaseOrders', { id: 'QA-LAB-PO-PREFLIGHT' }],
   ['inventoryTransactions', { id: 'QA-LAB-ITX-PREFLIGHT' }],
   ['salesOrders', { id: 'SO-QA-LAB-PREFLIGHT-01' }],
@@ -380,6 +400,7 @@ const eventOrder = [];
 preflightFailure = '';
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => eventOrder.push('validate:finance'));
 setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => eventOrder.push('validate:materials'));
+setBackendGlobal('erpValidateSuppliersBeforeMerge_', () => eventOrder.push('validate:suppliers'));
 setBackendGlobal('erpValidatePurchaseOrderReceiptStatuses_', () => eventOrder.push('validate:purchaseOrders'));
 setBackendGlobal('erpValidateInventoryTransactionsBeforeMerge_', () => eventOrder.push('validate:inventoryTransactions'));
 setBackendGlobal('erpValidateSalesOrdersBeforeMerge_', () => eventOrder.push('validate:salesOrders'));
@@ -414,6 +435,7 @@ const fullSyncPayload = {
   materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
   costSheets: [{ id: 'QA-LAB-COST-COMMIT' }],
   services: [{ id: 'QA-LAB-SVC-COMMIT' }],
+  suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
   purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
   salesOrders: [{ id: 'SO-QA-LAB-COMMIT-01' }],
   inventoryTransactions: [{ id: 'QA-LAB-ITX-COMMIT' }],
@@ -467,6 +489,34 @@ assert.throws(
   'an opening stock movement must not accept an unknown material'
 );
 
+const validSupplier = {
+  id: 'QA-LAB-SUP-VALID-001', legalName: 'PT Supplier Test', category: 'material',
+  productService: 'PVC Board', verificationStatus: 'candidate', currency: 'IDR'
+};
+assert.equal(context.erpValidateSuppliersBeforeMerge_([validSupplier]), true);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { verificationStatus: 'verified' })]),
+  /SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED/
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { legalName: '=IMPORTXML(A1)' })]),
+  /SUPPLIER_FORMULA_TEXT_INVALID:legalName/
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, {
+    quotedPrice: 125000, quoteUnit: 'lembar', currency: 'IDR', quoteDate: '2026-12-10'
+  })]),
+  /SUPPLIER_QUOTE_EVIDENCE_REQUIRED/
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { quoteDate: '2026-02-30' })]),
+  /SUPPLIER_DATE_INVALID:quoteDate/
+);
+assert.throws(
+  () => context.erpValidateSuppliersBeforeMerge_([validSupplier, validSupplier]),
+  /SUPPLIER_DUPLICATE_ID/
+);
+
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
   pin: '8251', sessionId: 'session-test'
@@ -478,4 +528,4 @@ const read = context.cskLabErpApiRequest_({
 assert.equal(read.status, 'success');
 assert.equal(read.identity.role, 'owner');
 
-console.log('CSK ERP LAB backend contract tests passed (17 schemas, 15 sync areas, private session bridge, Owner/Team RBAC, reference-safe deletes, serialized linked writes, server-owned ledgers, concurrency, batch limit, disabled triggers).');
+console.log('CSK ERP LAB backend contract tests passed (18 schemas, 16 sync areas, private session bridge, Owner/Team RBAC, supplier verification, reference-safe deletes, serialized linked writes, server-owned ledgers, concurrency, batch limit, disabled triggers).');
