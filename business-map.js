@@ -577,7 +577,7 @@
       '<div class="rounded-lg bg-amber-50/70 p-2"><div class="text-[10px] text-amber-700">8–30 hari</div><b class="block text-xs text-amber-800">' + overdueBuckets.days8to30.count + ' · ' + formatRp(overdueBuckets.days8to30.balance) + '</b></div>' +
       '<div class="rounded-lg bg-stone-50 p-2"><div class="text-[10px] text-stone-600">Lebih dari 30 hari</div><b class="block text-xs text-stone-800">' + overdueBuckets.days31Plus.count + ' · ' + formatRp(overdueBuckets.days31Plus.balance) + '</b></div></div>' +
       '<p class="mt-3 text-[10px] text-stone-400">Hanya invoice berstatus sent atau status pembayaran legacy yang dihitung. Draft dan cancelled dikecualikan. Sisa tagihan = total invoice dikurangi pembayaran pada ledger. Nilai invoice bukan kas masuk.</p>' +
-      '<button type="button" onclick="nav(\\'documents\\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Commercial Document Center</button></section>';
+      '<button type="button" onclick="nav(\'documents\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Commercial Document Center</button></section>';
 
     const content = root.document.getElementById('bm-content');
     if (!content) return metrics;
