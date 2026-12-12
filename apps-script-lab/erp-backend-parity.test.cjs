@@ -429,8 +429,12 @@ setBackendGlobal('erpAssertUniqueCommercialDocumentNumbers_', (_ss, sheetName) =
 );
 setBackendGlobal('erpAssertUniqueInvoiceQuotationSources_', () => eventOrder.push('validate:invoiceSources'));
 setBackendGlobal('erpAssertPaidInvoiceChangesAllowed_', () => eventOrder.push('validate:paidInvoices'));
+let capturedCostSheet = null;
 setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
   eventOrder.push('write:' + sheetName);
+  if (sheetName === 'Cost_Sheets' && Array.isArray(rows) && rows.length) {
+    capturedCostSheet = rows[0];
+  }
   return { total: Array.isArray(rows) ? rows.length : 0 };
 });
 let syncLockCount = 0;
@@ -450,7 +454,24 @@ const fullSyncPayload = {
   memory: [{ id: 'QA-LAB-MEM-COMMIT' }],
   marketingSpend: [{ id: 'QA-LAB-MKT-COMMIT' }],
   materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
-  costSheets: [{ id: 'QA-LAB-COST-COMMIT' }],
+  costSheets: [{
+    id: 'QA-LAB-COST-COMMIT',
+    projectId: 'QA-LAB-PROJECT-COMMIT',
+    items: [{
+      itemType: 'service',
+      serviceId: 'QA-LAB-SVC-COMMIT',
+      unitPrice: 75000,
+      serviceSnapshot: {
+        supplierId: 'QA-LAB-SUP-COMMIT',
+        supplierName: 'Supplier Test',
+        priceSource: 'Quotation Q-SVC-001',
+        priceDate: '2026-12-13',
+        catalogBasePrice: 150000,
+        catalogCostPrice: 75000,
+        unitCostUsed: 75000
+      }
+    }]
+  }],
   services: [{ id: 'QA-LAB-SVC-COMMIT', name: 'Service Test', category: 'Jasa', basePrice: 100000, costPrice: 0, unit: 'job', recordType: 'service', status: 'active' }],
   suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
   purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
@@ -563,6 +584,15 @@ const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
 }).getContent());
 assert.equal(fullSyncResult.status, 'success');
+assert.ok(capturedCostSheet && typeof capturedCostSheet.itemsJson === 'string',
+  'Cost_Sheets sync must serialize nested HPP items into ItemsJSON');
+const persistedServiceSnapshot = JSON.parse(capturedCostSheet.itemsJson)[0].serviceSnapshot;
+assert.equal(persistedServiceSnapshot.supplierId, 'QA-LAB-SUP-COMMIT');
+assert.equal(persistedServiceSnapshot.priceSource, 'Quotation Q-SVC-001');
+assert.equal(persistedServiceSnapshot.priceDate, '2026-12-13');
+assert.equal(persistedServiceSnapshot.catalogBasePrice, 150000);
+assert.equal(persistedServiceSnapshot.catalogCostPrice, 75000);
+assert.equal(persistedServiceSnapshot.unitCostUsed, 75000);
 const firstWrite = eventOrder.findIndex(item => item.startsWith('write:'));
 assert.ok(firstWrite > 0);
 assert.ok(
