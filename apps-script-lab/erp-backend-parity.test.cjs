@@ -74,6 +74,7 @@ vm.createContext(context);
 vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
 const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
+const backendServiceValidator = context.erpValidateServicesBeforeMerge_; // Keep the real service provenance validator before installing preflight spies.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
