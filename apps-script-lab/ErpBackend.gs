@@ -1411,6 +1411,8 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     if (supplierLinked && costPrice > 0) {
       if (!priceSource) throw new Error("SERVICE_PRICE_SOURCE_REQUIRED");
       if (!priceDate) throw new Error("SERVICE_PRICE_DATE_REQUIRED");
+    } else if (costPrice > 0 && ((priceSource && !priceDate) || (!priceSource && priceDate))) {
+      throw new Error("SERVICE_PRICE_PROVENANCE_INCOMPLETE");
     }
     if (!costPrice) {
       // A zero cost means no supplier price is recorded yet.
