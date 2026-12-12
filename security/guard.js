@@ -294,7 +294,7 @@
     var pin = document.getElementById('csk-login-pin').value || '';
     var urlInput = document.getElementById('csk-backend-url');
     var url = (urlInput && urlInput.value || apiUrl()).trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return status('Masukkan alamat email yang valid.', true);
+    if (!email || email.indexOf('@') <= 0 || email.indexOf('.', email.indexOf('@')) < 0) return status('Masukkan alamat email yang valid.', true);
     if (!/^\d{8,12}$/.test(pin)) return status('PIN harus 8-12 digit.', true);
     if (!validApiUrl(url)) return status('Masukkan URL Web App Google Apps Script yang valid.', true);
     safeLocalSet(URL_KEY, url);
