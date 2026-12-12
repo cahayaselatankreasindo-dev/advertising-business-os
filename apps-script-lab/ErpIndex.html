@@ -2431,7 +2431,7 @@
         const service=(db.services||[]).find(x=>x.id===id);
         if(!service || service.status==='inactive' || !Number.isFinite(Number(service.costPrice)) || Number(service.costPrice)<=0) return showToast('Produk/jasa belum aktif atau belum memiliki biaya dasar/HPP. Lengkapi katalog terlebih dahulu.',true);
         const unitPrice=Number(service.costPrice);
-        if(service.supplierId&&(!String(service.priceSource||'').trim()||!String(service.priceDate||'').trim()))return showToast('Harga biaya jasa yang terhubung ke supplier belum memiliki sumber dan tanggal harga.',true);
+        if((service.supplierId||service.supplierName)&&Number(service.costPrice)>0&&(!String(service.priceSource||'').trim()||!String(service.priceDate||'').trim()))return showToast('Harga biaya jasa yang terhubung ke supplier belum memiliki sumber dan tanggal harga.',true);
          hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice,serviceSnapshot:{supplierId:service.supplierId||'',supplierName:service.supplierName||'',priceSource:service.priceSource||'',priceDate:service.priceDate||'',basePrice:Number(service.basePrice)||0,costPrice:Number(service.costPrice)||0,updatedAt:service.updatedAt||''}});
       } else {
         const material=db.materials.find(x=>x.id===id);
