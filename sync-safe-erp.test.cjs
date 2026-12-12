@@ -74,7 +74,7 @@ function fakeLab(initial) {
 test('ERP Safe Sync maps only client-writable domains; payment and reservation ledgers remain server-owned', () => {
   assert.deepEqual(areas, [
     'leads','clients','projects','finance','memory','marketingSpend','materials',
-    'costSheets','services','purchaseOrders','quotationSnapshots','quotations',
+    'costSheets','services','suppliers','purchaseOrders','quotationSnapshots','quotations',
     'invoices','salesOrders','inventoryTransactions'
   ]);
   assert.equal(Object.values(DATA).some(item => item.sheet === 'Invoice_Payments'), false);
@@ -101,6 +101,7 @@ test('ERP Safe Sync verifies nested HPP, quotation, invoice, Sales Order and inv
       materialSnapshot: { unit: 'm2', purchaseUnit: 'sheet', factor: 2.9768 } }]
   });
   db.services.push({ id: 'QA-LAB-SVC-001', sku: 'SVC-001', name: 'Fabrication', basePrice: 250000 });
+  db.suppliers.push({ id: 'QA-LAB-SUP-001', name: 'Synthetic Supplier', category: 'material', verificationStatus: 'candidate' });
   db.purchaseOrders.push({
     id: 'QA-LAB-PO-001', supplier: 'Supplier TEST',
     items: [{ materialId: 'QA-LAB-MAT-PVC-001', qty: 1, unit: 'sheet', conversionFactor: 2.9768 }],
@@ -134,7 +135,7 @@ test('ERP Safe Sync verifies nested HPP, quotation, invoice, Sales Order and inv
   });
 
   engine.track(db);
-  assert.equal(engine.countPending(), 9);
+  assert.equal(engine.countPending(), 10);
   const result = await engine.flush(endpoint, '');
   assert.equal(result.status, 'verified');
   assert.equal(engine.countPending(), 0);
@@ -142,9 +143,10 @@ test('ERP Safe Sync verifies nested HPP, quotation, invoice, Sales Order and inv
   const writtenAreas = Object.keys(lab.writes[0]).filter(key => Array.isArray(lab.writes[0][key])).sort();
   assert.deepEqual(writtenAreas, [
     'costSheets','inventoryTransactions','invoices','materials','purchaseOrders',
-    'quotationSnapshots','quotations','salesOrders','services'
+    'quotationSnapshots','quotations','salesOrders','services','suppliers'
   ]);
   assert.deepEqual(lab.rows.costSheets[0].items, db.costSheets[0].items);
+  assert.deepEqual(lab.rows.suppliers[0], db.suppliers[0]);
   assert.deepEqual(lab.rows.quotations[0].sourceCostSheetSnapshot, db.quotations[0].sourceCostSheetSnapshot);
   assert.deepEqual(lab.rows.salesOrders[0].history, db.salesOrders[0].history);
   assert.equal(Object.prototype.hasOwnProperty.call(lab.writes[0], 'invoicePayments'), false);
