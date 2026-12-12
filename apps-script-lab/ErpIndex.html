@@ -388,6 +388,7 @@
       </button>
       <button onclick="nav('services')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-cubes w-5 text-violet-400"></i> Layanan CSK</button>
       <button onclick="nav('purchasing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-shopping-cart w-5 text-orange-400"></i> Purchasing & PO</button>
+      <button onclick="nav('suppliers')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-truck w-5 text-amber-500"></i> Supplier Register</button>
       <button onclick="nav('hpp')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-calculator w-5 text-cyan-400"></i> HPP & Material
       </button>
@@ -700,6 +701,37 @@
       </section>
 
       <!-- HPP & MATERIAL CALCULATOR -->
+      <!-- OWNER-ONLY SUPPLIER REGISTER -->
+      <section id="page-suppliers" class="page-content hidden space-y-6 pillar-finance">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3"><div><span class="inline-flex px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Master Data · Owner</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Supplier & Procurement Register</h1><p class="text-sm text-slate-500">Kelola identitas, kemampuan, kontak, ketentuan, dan bukti verifikasi supplier CSK.</p></div><span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700"><i class="fa fa-lock"></i> Owner-only · Safe Sync</span></div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Catat hanya informasi supplier yang benar-benar diterima CSK. Tidak ada data contoh. Harga per item dan riwayat harga tetap berada pada Master Bahan Baku atau Layanan, bukan pada master supplier.</div>
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+          <section class="xl:col-span-2 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div><h2 id="supplier-form-title" class="font-bold text-sm text-slate-900">Tambah Supplier</h2><p class="text-[11px] text-slate-500 mt-1">ID sintetis QA-LAB dibuat otomatis.</p></div>
+            <input id="supplier-edit-id" type="hidden">
+            <div><label for="supplier-name" class="block text-xs font-semibold mb-1">Nama usaha *</label><input id="supplier-name" maxlength="160" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm" placeholder="Nama sesuai sumber yang diterima"></div>
+            <div><label for="supplier-category" class="block text-xs font-semibold mb-1">Kategori *</label><select id="supplier-category" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"><option value="">Pilih kategori</option><option value="material">Bahan baku / material</option><option value="fabrication">Fabrikasi / maklon</option><option value="printing">Printing</option><option value="transport">Transportasi / logistik</option><option value="installation">Instalasi</option><option value="other">Lainnya</option></select></div>
+            <div><label for="supplier-products-services" class="block text-xs font-semibold mb-1">Produk / jasa</label><textarea id="supplier-products-services" rows="2" maxlength="500" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div><label for="supplier-specification" class="block text-xs font-semibold mb-1">Spesifikasi teknis</label><textarea id="supplier-specification" rows="2" maxlength="500" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label for="supplier-contact-person" class="block text-xs font-semibold mb-1">Nama kontak</label><input id="supplier-contact-person" maxlength="120" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div><div><label for="supplier-phone" class="block text-xs font-semibold mb-1">Telepon / WhatsApp</label><input id="supplier-phone" type="tel" maxlength="60" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm" placeholder="+62..."></div></div>
+            <div><label for="supplier-email" class="block text-xs font-semibold mb-1">Email usaha</label><input id="supplier-email" type="email" maxlength="160" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div>
+            <div><label for="supplier-source-contact" class="block text-xs font-semibold mb-1">Sumber kontak</label><input id="supplier-source-contact" maxlength="240" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label for="supplier-location" class="block text-xs font-semibold mb-1">Lokasi</label><input id="supplier-location" maxlength="240" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div><div><label for="supplier-delivery-coverage" class="block text-xs font-semibold mb-1">Cakupan pengiriman</label><input id="supplier-delivery-coverage" maxlength="240" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label for="supplier-minimum-order" class="block text-xs font-semibold mb-1">MOQ / minimum order</label><input id="supplier-minimum-order" type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div><div><label for="supplier-lead-time-days" class="block text-xs font-semibold mb-1">Lead time (hari)</label><input id="supplier-lead-time-days" type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div></div>
+            <div><label for="supplier-payment-terms" class="block text-xs font-semibold mb-1">Syarat pembayaran</label><textarea id="supplier-payment-terms" rows="2" maxlength="240" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div><label for="supplier-freight-terms" class="block text-xs font-semibold mb-1">Ketentuan ongkir / pengiriman</label><textarea id="supplier-freight-terms" rows="2" maxlength="240" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div><label for="supplier-quality-notes" class="block text-xs font-semibold mb-1">Catatan kualitas</label><textarea id="supplier-quality-notes" rows="2" maxlength="500" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div><label for="supplier-reliability-notes" class="block text-xs font-semibold mb-1">Catatan reliabilitas</label><textarea id="supplier-reliability-notes" rows="2" maxlength="500" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div><label for="supplier-verification-status" class="block text-xs font-semibold mb-1">Status verifikasi *</label><select id="supplier-verification-status" onchange="toggleSupplierVerificationFields()" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"><option value="candidate">Kandidat</option><option value="contacted">Sudah dihubungi</option><option value="quote_received">Penawaran diterima</option><option value="verified">Terverifikasi</option><option value="inactive">Tidak aktif</option></select></div>
+            <div id="supplier-verification-fields" class="hidden rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2"><p class="text-[11px] font-semibold text-emerald-800">Bukti wajib untuk status Terverifikasi.</p><div><label for="supplier-verification-source" class="block text-xs font-semibold mb-1">Sumber verifikasi *</label><input id="supplier-verification-source" maxlength="400" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div><div><label for="supplier-verified-by" class="block text-xs font-semibold mb-1">Diverifikasi oleh *</label><input id="supplier-verified-by" maxlength="120" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div><div><label for="supplier-last-verified" class="block text-xs font-semibold mb-1">Tanggal verifikasi terakhir *</label><input id="supplier-last-verified" type="date" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div></div>
+            <div><label for="supplier-next-review" class="block text-xs font-semibold mb-1">Review berikutnya</label><input id="supplier-next-review" type="date" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></div>
+            <div><label for="supplier-notes" class="block text-xs font-semibold mb-1">Catatan</label><textarea id="supplier-notes" rows="2" maxlength="1000" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm"></textarea></div>
+            <div class="flex flex-wrap gap-2 pt-1"><button id="supplier-submit-btn" type="button" onclick="saveSupplier()" class="min-h-10 flex-1 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white">Simpan Supplier</button><button type="button" onclick="cancelSupplierEdit()" class="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-600">Reset</button></div>
+          </section>
+          <section class="xl:col-span-3 space-y-3"><div class="rounded-xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="supplier-search" oninput="renderSuppliers()" class="rounded-lg border border-slate-300 p-2.5 text-sm sm:col-span-2" placeholder="Cari nama, produk, kontak, lokasi"><select id="supplier-filter-status" onchange="renderSuppliers()" class="rounded-lg border border-slate-300 p-2.5 text-sm"><option value="">Semua status</option><option value="candidate">Kandidat</option><option value="contacted">Sudah dihubungi</option><option value="quote_received">Penawaran diterima</option><option value="verified">Terverifikasi</option><option value="inactive">Tidak aktif</option></select></div><div class="mt-3 flex items-center justify-between gap-2"><span id="supplier-count" class="text-xs text-slate-500">0 supplier</span><span class="text-[10px] text-slate-400">Data cloud · read-back verified</span></div></div><div id="supplier-list" class="space-y-3"></div></section>
+        </div>
+      </section>
+
       <section id="page-hpp" class="page-content hidden space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-3"><div><span class="inline-flex px-2 py-1 rounded bg-cyan-100 text-cyan-800 text-[10px] font-bold uppercase">Kalkulasi Produksi</span>
           <h1 class="text-2xl font-bold text-slate-900 mt-2">HPP & Material Calculator</h1>
@@ -974,6 +1006,7 @@
           <button onclick="mobileGo('inventory')"><i class="fa fa-archive"></i>Inventory & Stok</button>
           <button onclick="mobileGo('services')"><i class="fa fa-cubes"></i>Layanan CSK</button>
           <button onclick="mobileGo('purchasing')"><i class="fa fa-shopping-cart"></i>Purchasing & PO</button>
+          <button onclick="mobileGo('suppliers')" class="pillar-finance"><i class="fa fa-truck"></i>Supplier Register</button>
           <button onclick="mobileGo('clients')"><i class="fa fa-users"></i>Klien</button>
           <button onclick="mobileGo('finance')" class="pillar-finance"><i class="fa fa-line-chart"></i>Keuangan</button>
           <button onclick="mobileGo('marketing')" class="pillar-marketing-mob"><i class="fa fa-bullhorn"></i>Iklan</button>
@@ -1490,7 +1523,8 @@
       quotations: [],
       invoices: [],
       invoicePayments: [],
-      salesOrders: [],
+      suppliers: [],
+      salesOrders: []
       inventoryTransactions: [],
       inventoryReservations: [],
       settings: {
@@ -1525,6 +1559,7 @@
           db.quotations = parsed.quotations || [];
           db.invoices = parsed.invoices || [];
           db.invoicePayments = parsed.invoicePayments || [];
+          db.suppliers = parsed.suppliers || [];
           db.salesOrders = parsed.salesOrders || [];
           db.inventoryTransactions = parsed.inventoryTransactions || [];
           db.inventoryReservations = parsed.inventoryReservations || [];
@@ -1676,6 +1711,7 @@
         if (page === 'hpp') renderHpp();
         if (page === 'services') renderServices();
         if (page === 'purchasing') renderPurchasing();
+        if (page === 'suppliers') renderSuppliers();
         if (page === 'sales-orders' && typeof window.renderSalesOrders === 'function') window.renderSalesOrders();
         if (page === 'inventory' && typeof window.renderInventory === 'function') window.renderInventory();
       } catch (error) {
@@ -1795,6 +1831,7 @@
       renderProjects();
       renderProjectProfitability();
       renderPurchasing();
+      renderSuppliers();
       if (window.renderSalesOrders) window.renderSalesOrders();
       if (window.renderInventory) window.renderInventory();
       renderFinance();
@@ -3834,5 +3871,6 @@
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@c632bced3b97cea17e86ed843dc3d16ccb71a924/lab-erp-assets/inventory-engine.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@36576c6156dc11627b9c47a05467f86b8a558365/lab-erp-assets/inventory.js"></script>
   <script src="./crm-upgrade.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@2c0909f85fe6a5c619581943085f0b2791ecf7dd/lab-erp-assets/supplier-registry.js"></script>
 </body>
 </html>
