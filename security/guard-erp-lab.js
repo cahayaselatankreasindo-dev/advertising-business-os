@@ -130,7 +130,7 @@
   }
   function resetDb() {
     if (typeof db === 'undefined') return;
-    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments','salesOrders','inventoryTransactions','inventoryReservations'].forEach(function (key) { db[key] = []; });
+    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','suppliers','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments','salesOrders','inventoryTransactions','inventoryReservations'].forEach(function (key) { db[key] = []; });
     db.settings = { googleSheetUrl: apiUrl(), lastSync: '', lastSyncError: '' };
     db.role = 'team';
   }
@@ -284,7 +284,7 @@
     document.querySelectorAll('.pillar-finance,.pillar-marketing,.pillar-riset,.pillar-marketing-mob').forEach(function (el) {
       el.style.display = isTeam ? 'none' : '';
     });
-    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','sales-orders','inventory'];
+    var ownerPages = ['finance','marketing','analysis','memory','settings','services','suppliers','purchasing','hpp','documents','sales-orders','inventory'];
     document.querySelectorAll('[onclick]').forEach(function (el) {
       var source = el.getAttribute('onclick') || '';
       var match = source.match(/(?:nav|mobileGo)\(['"]([^'"]+)['"]\)/);
@@ -421,7 +421,7 @@
     if (url) safeLocalSet(URL_KEY, url);
     if (hasLegacy || hasOwner) {
       var merged = Object.assign({}, legacy, owner);
-      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices'].forEach(function (key) {
+      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','suppliers','purchaseOrders','quotationSnapshots','quotations','invoices'].forEach(function (key) {
         merged[key] = mergeById(legacy[key], owner[key]);
       });
       merged.settings = Object.assign({}, legacy.settings || {}, owner.settings || {});
@@ -451,7 +451,7 @@
       status('Login diperlukan.');
       return false;
     }
-    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents'].indexOf(page) >= 0) {
+    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','suppliers','purchasing','hpp','documents'].indexOf(page) >= 0) {
       if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
       return false;
     }
