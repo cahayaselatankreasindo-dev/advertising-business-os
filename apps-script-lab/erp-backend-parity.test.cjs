@@ -730,7 +730,22 @@ assert.throws(
 );
 assert.throws(
   () => validateService([{
-    id: 'QA-LAB-SVC-TEAM-PRICE-CHANGE',
+    id: 'QA-LAB-SVC-TEAM-001',
+    name: 'Team source change',
+    category: 'Fabrikasi',
+    basePrice: 260000,
+    costPrice: 150000,
+    supplierId: 'QA-LAB-SUP-SVC-001',
+    supplierName: 'Supplier Services',
+    priceSource: 'Different quotation',
+    priceDate: '2026-12-10',
+    status: 'active'
+  }], [], { email: 'team@example.test', role: 'team' }),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+);
+assert.throws(
+  () => validateService([{
+    id: 'QA-LAB-SVC-TEAM-001',
     name: 'Team price change',
     category: 'Fabrikasi',
     basePrice: 260000,
