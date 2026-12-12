@@ -1275,22 +1275,77 @@ function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, in
 
 // Validate the Material Master before any cloud upsert. Draft templates may carry no price,
 // while active purchasable SKUs must have a traceable supplier price and a consistent conversion.
-function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
+function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials, supplierRows) {
   if (!Array.isArray(incomingMaterials)) return true;
-  var seenSku = {};
-  var existingSkuOwner = {};
+  var seenSku = Object.create(null);
+  var existingSkuOwner = Object.create(null);
+  var existingById = Object.create(null);
+  var suppliersById = Object.create(null);
   erpReadSheetData_(ss, "Materials").forEach(function(existingMaterial) {
+    if (!existingMaterial) return;
+    var existingId = String(existingMaterial.id || "").trim();
     var existingSku = String(existingMaterial.sku || "").trim().toUpperCase();
-    if (existingSku) existingSkuOwner[existingSku] = String(existingMaterial.id || "");
+    if (existingId) existingById[existingId] = existingMaterial;
+    if (existingSku) existingSkuOwner[existingSku] = existingId;
+  });
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
   });
   incomingMaterials.forEach(function(material) {
-    if (!material || !String(material.id || "").trim()) throw new Error("MATERIAL_ID_REQUIRED");
+    if (!material || typeof material !== "object" || Array.isArray(material)) {
+      throw new Error("INVALID_MATERIAL");
+    }
+    var id = String(material.id || "").trim();
+    if (!id || id.length > 120 || /^\\s*[=+\\-@]/.test(id)) throw new Error("MATERIAL_ID_REQUIRED");
     var sku = String(material.sku || "").trim().toUpperCase();
     if (sku) {
       if (seenSku[sku]) throw new Error("DUPLICATE_MATERIAL_SKU");
-      if (existingSkuOwner[sku] && existingSkuOwner[sku] !== String(material.id)) throw new Error("DUPLICATE_MATERIAL_SKU");
+      if (existingSkuOwner[sku] && existingSkuOwner[sku] !== id) throw new Error("DUPLICATE_MATERIAL_SKU");
       seenSku[sku] = true;
     }
+
+    var supplierId = String(material.supplierId || "").trim();
+    if (supplierId.length > 120 || /^\\s*[=+\\-@]/.test(supplierId)) {
+      throw new Error("MATERIAL_SUPPLIER_ID_INVALID");
+    }
+    var supplierName = String(material.supplierName || "").trim();
+    var priceSource = String(material.priceSource || "").trim();
+    if (supplierName.length > 180 || /^\\s*[=+\\-@]/.test(supplierName)) {
+      throw new Error("MATERIAL_SUPPLIER_NAME_INVALID");
+    }
+    if (priceSource.length > 500 || /^\\s*[=+\\-@]/.test(priceSource)) {
+      throw new Error("MATERIAL_PRICE_SOURCE_INVALID");
+    }
+
+    var prior = existingById[id];
+    var supplier = supplierId ? suppliersById[supplierId] : null;
+    if (supplierId && !supplier) throw new Error("MATERIAL_SUPPLIER_NOT_FOUND");
+    if (supplier && String(supplier.verificationStatus || "").toLowerCase() === "inactive") {
+      if (!prior || String(prior.supplierId || "") !== supplierId) {
+        throw new Error("MATERIAL_SUPPLIER_INACTIVE");
+      }
+    }
+    var canonicalSupplierName = supplier
+      ? String(supplier.displayName || supplier.legalName || "").trim()
+      : supplierName;
+    if (supplierId && !canonicalSupplierName) throw new Error("MATERIAL_SUPPLIER_NAME_INVALID");
+    material.supplierId = supplierId;
+    material.supplierName = canonicalSupplierName;
+
+    var priceDate = String(material.priceDate || "").trim();
+    if ((priceSource && !priceDate) || (!priceSource && priceDate)) {
+      throw new Error("MATERIAL_PRICE_PROVENANCE_INCOMPLETE");
+    }
+    if (priceDate) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(priceDate)) {
+        throw new Error("ACTIVE_MATERIAL_PRICE_DATE_INVALID");
+      }
+      var parsedPriceDate = new Date(priceDate + "T00:00:00Z");
+      if (isNaN(parsedPriceDate.getTime()) || parsedPriceDate.toISOString().slice(0, 10) !== priceDate) {
+        throw new Error("ACTIVE_MATERIAL_PRICE_DATE_INVALID");
+      }
+    }
+
     var status = String(material.status || "").toLowerCase();
     if (status !== "active" || !sku || sku.indexOf("MAT-MANUAL-") === 0 || !String(material.purchaseUnit || "").trim()) return;
     var unit = String(material.unit || "").trim();
@@ -1305,14 +1360,13 @@ function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
     if (!Number.isFinite(wasteRate) || wasteRate < 0 || wasteRate > 100) throw new Error("ACTIVE_MATERIAL_WASTE_RATE_INVALID");
     var expectedUsagePrice = (purchasePrice / factor) * (1 + wasteRate / 100);
     if (Math.abs(usagePrice - expectedUsagePrice) > Math.max(0.01, expectedUsagePrice * 0.000001)) throw new Error("ACTIVE_MATERIAL_USAGE_PRICE_MISMATCH");
-    if (!String(material.supplierName || "").trim() || !String(material.priceSource || "").trim()) throw new Error("ACTIVE_MATERIAL_PRICE_SOURCE_REQUIRED");
-    var priceDate = String(material.priceDate || "");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)) throw new Error("ACTIVE_MATERIAL_PRICE_DATE_REQUIRED");
-    var parsedDate = new Date(priceDate + "T00:00:00Z");
-    if (isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== priceDate) throw new Error("ACTIVE_MATERIAL_PRICE_DATE_INVALID");
+    if (!canonicalSupplierName || !priceSource) throw new Error("ACTIVE_MATERIAL_PRICE_SOURCE_REQUIRED");
+    if (!priceDate) throw new Error("ACTIVE_MATERIAL_PRICE_DATE_REQUIRED");
   });
   return true;
 }
+
+
 
 // Atomic stock reservation: all material lines succeed or none are written.
 function erpReserveSalesOrderStock_(ss, salesOrderId, identity) {
@@ -2003,7 +2057,7 @@ function erpDoPost_(e) {
           // Preflight every submitted domain while the complete-batch mutation lock is held.
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
-          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
+          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials, erpReadSheetData_(ss, "Suppliers").concat(payload.suppliers || []));
           if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
           if (payload.services) erpValidateServicesBeforeMerge_(payload.services, erpReadSheetData_(ss, "Suppliers").concat(payload.suppliers || []), erpReadSheetData_(ss, "Services"), identity);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
