@@ -1,7 +1,50 @@
 (function (root) {
   'use strict';
 
+  var activeSessionId = '';
+  var activeResumeTicket = '';
+  var sessionExpiryTimer = null;
+  var RESUME_STORAGE_KEY = 'csk_lab_resume_ticket_v1';
+
+  function makeSessionId() {
+    if (!root.crypto || typeof root.crypto.getRandomValues !== 'function') {
+      throw new Error('Browser tidak menyediakan generator sesi yang aman. Perbarui browser lalu coba lagi.');
+    }
+    var bytes = new Uint8Array(32);
+    root.crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (value) {
+      return ('0' + value.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  function readResumeTicket() {
+    try {
+      return root.sessionStorage ? String(root.sessionStorage.getItem(RESUME_STORAGE_KEY) || '') : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function writeResumeTicket(ticket) {
+    try {
+      if (!root.sessionStorage) return false;
+      root.sessionStorage.setItem(RESUME_STORAGE_KEY, String(ticket || ''));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearResumeTicket() {
+    activeResumeTicket = '';
+    try {
+      if (root.sessionStorage) root.sessionStorage.removeItem(RESUME_STORAGE_KEY);
+    } catch (_) {}
+  }
+
   function callPrivateApi(payload) {
+    payload = Object.assign({}, payload || {});
+    payload.clientMode = root.CSK_ERP_MODE === true ? 'erp' : 'legacy';
     return new Promise(function (resolve, reject) {
       if (!root.google || !root.google.script || !root.google.script.run) {
         reject(new Error('Google Apps Script private bridge is unavailable.'));
@@ -16,15 +59,136 @@
     });
   }
 
+  async function login(email, pin) {
+    var candidateSessionId = makeSessionId();
+    var candidateResumeTicket = makeSessionId();
+    var result = await callPrivateApi({
+      action: 'login',
+      email: String(email || '').trim(),
+      pin: String(pin || ''),
+      sessionId: candidateSessionId,
+      resumeTicket: candidateResumeTicket
+    });
+    if (!result || result.status !== 'success' || !result.identity) {
+      throw new Error(result && result.message ? result.message : 'Login CSK LAB gagal.');
+    }
+    activeSessionId = candidateSessionId;
+    activeResumeTicket = candidateResumeTicket;
+    writeResumeTicket(candidateResumeTicket);
+    armSessionExpiry();
+    return result;
+  }
+
+  /**
+   * Restore after a same-tab refresh. The server consumes the old ticket and
+   * returns a new access session while rotating the ticket exactly once.
+   */
+  async function restore() {
+    var previousTicket = readResumeTicket();
+    if (!previousTicket) return null;
+
+    var candidateSessionId = makeSessionId();
+    var nextResumeTicket = makeSessionId();
+    var result;
+    try {
+      result = await callPrivateApi({
+        action: 'resume',
+        resumeTicket: previousTicket,
+        sessionId: candidateSessionId,
+        nextResumeTicket: nextResumeTicket
+      });
+    } catch (error) {
+      // Network/bridge errors are not proof that the stored ticket is invalid.
+      // Preserve it so a retry after connectivity returns remains possible.
+      throw error;
+    }
+
+    if (!result || result.status !== 'success' || !result.identity) {
+      var code = result && result.code ? String(result.code) : '';
+      if (['RESUME_INVALID', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) !== -1) {
+        clearResumeTicket();
+      }
+      return result || { status: 'error', code: 'RESUME_INVALID', message: 'Sesi tersimpan tidak dapat dipulihkan.' };
+    }
+
+    activeSessionId = candidateSessionId;
+    activeResumeTicket = nextResumeTicket;
+    writeResumeTicket(nextResumeTicket);
+    armSessionExpiry();
+    return result;
+  }
+
+  async function logout() {
+    var sessionId = activeSessionId;
+    var resumeTicket = activeResumeTicket || readResumeTicket();
+    try {
+      if (sessionId || resumeTicket) {
+        return await callPrivateApi({
+          action: 'logout',
+          sessionId: sessionId,
+          resumeTicket: resumeTicket
+        });
+      }
+      return { status: 'success' };
+    } finally {
+      activeSessionId = '';
+      clearResumeTicket();
+      clearSessionExpiry();
+    }
+  }
+
+  function clearSessionExpiry() {
+    if (sessionExpiryTimer !== null) clearTimeout(sessionExpiryTimer);
+    sessionExpiryTimer = null;
+  }
+
+  function armSessionExpiry() {
+    clearSessionExpiry();
+    if (!activeSessionId) return;
+    sessionExpiryTimer = setTimeout(function () {
+      // Idle expiry must require a fresh PIN; do not silently resume an idle tab.
+      activeSessionId = '';
+      clearResumeTicket();
+      clearSessionExpiry();
+      notifyAuthFailure({ status: 'error', code: 'SESSION_EXPIRED' });
+    }, 30 * 60 * 1000);
+  }
+
+  function notifyAuthFailure(result) {
+    var code = result && result.status === 'error' ? String(result.code || '') : '';
+    if (['AUTH_REQUIRED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'SESSION_INVALID', 'AUTH_EMAIL_NOT_ALLOWED'].indexOf(code) === -1) return result;
+    activeSessionId = '';
+    clearSessionExpiry();
+    if (code === 'SESSION_REVOKED' || code === 'AUTH_EMAIL_NOT_ALLOWED') clearResumeTicket();
+    if (typeof root.CSKHandleSessionExpired === 'function') root.CSKHandleSessionExpired(code);
+    return result;
+  }
+
   function createTransport() {
     return async function (_url, init) {
+      if (!activeSessionId) throw new Error('Sesi login diperlukan sebelum sinkronisasi.');
       var payload;
       try {
         payload = JSON.parse(init && init.body ? init.body : '{}');
       } catch (_) {
         throw new Error('Payload sinkronisasi privat tidak valid.');
       }
-      var result = await callPrivateApi(payload);
+      delete payload.role;
+      payload.sessionId = activeSessionId;
+      var result = notifyAuthFailure(await callPrivateApi(payload));
+      if (!result || result.status !== 'success') {
+        var code = result && result.code ? String(result.code) : '';
+        if (code === 'SYNC_CONFLICT' || code === 'EXPECTED_VERSION_REQUIRED' ||
+            code === 'EXPECTED_VERSION_MISSING' || code === 'SYNC_BATCH_LIMIT') {
+          return {
+            ok: true,
+            type: 'basic',
+            json: function () { return Promise.resolve(result); }
+          };
+        }
+        throw new Error(result && result.message ? result.message : (code || 'Permintaan privat ditolak.'));
+      }
+      armSessionExpiry();
       return {
         ok: true,
         type: 'basic',
@@ -35,21 +199,35 @@
 
   function callTinyFish(payload) {
     return new Promise(function (resolve, reject) {
+      if (!activeSessionId) {
+        reject(new Error('Sesi login diperlukan.'));
+        return;
+      }
       if (!root.google || !root.google.script || !root.google.script.run) {
         reject(new Error('Google Apps Script private bridge is unavailable.'));
         return;
       }
+      var request = Object.assign({}, payload || {}, { sessionId: activeSessionId });
       var runner = root.google.script.run
-        .withSuccessHandler(resolve)
+        .withSuccessHandler(function (result) {
+          result = notifyAuthFailure(result);
+          if (result && result.status === 'success') armSessionExpiry();
+          resolve(result);
+        })
         .withFailureHandler(function (error) {
           reject(new Error(error && error.message ? error.message : String(error)));
         });
-      runner.cskLabTinyFishRequest(payload);
+      runner.cskLabTinyFishRequest(request);
     });
   }
 
   root.CSKAppsScriptTransport = {
+    login: login,
+    restore: restore,
+    logout: logout,
     createTransport: createTransport,
-    callTinyFish: callTinyFish
+    callTinyFish: callTinyFish,
+    hasSession: function () { return !!activeSessionId; },
+    hasResumeTicket: function () { return !!(activeResumeTicket || readResumeTicket()); }
   };
 })(window);

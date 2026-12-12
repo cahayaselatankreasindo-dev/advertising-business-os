@@ -33,7 +33,8 @@ function buildPersonaEmailTemplate(persona){
   body:'Halo {{pic}},\n\nPerkenalkan, saya dari Cahaya Selatan Kreasindo (CSK), production partner untuk brand dan bisnis.\n\n'+info[1]+'\n\nJika ada kebutuhan yang sedang direncanakan di {{brand}}, bolehkah saya mengirimkan contoh portofolio dan mendiskusikan spesifikasi, jumlah, serta jadwalnya?\n\nTerima kasih,\nTim Cahaya Selatan Kreasindo\n\nJika tidak ingin menerima email layanan CSK lagi, silakan balas dengan \"Berhenti\".'
  };
 }
-function mount(el,readLeads,engine){
+function mount(el,readLeads,engine,storage){
+ storage=storage||root.localStorage;
  if(!el||typeof readLeads!=='function'||!engine||el.dataset.emInit==='1')return;
  el.dataset.emInit='1';
  var ledger={},draft={template:'',subject:'',body:''};
@@ -42,7 +43,7 @@ function mount(el,readLeads,engine){
  personaData.forEach(function(p){var template=buildPersonaEmailTemplate(p);if(template)allTemplates['persona-'+p.id]=template;});
  var filters={search:'',status:'',industry:'',permission:''},highlight='';
  try{
-  var state=JSON.parse(localStorage.getItem(STORE)||'null');
+  var state=JSON.parse(storage.getItem(STORE)||'null');
   if(state&&typeof state==='object'){
    if(state.ledger&&typeof state.ledger==='object'&&!Array.isArray(state.ledger))ledger=state.ledger;
    if(state.draft&&typeof state.draft==='object'){
@@ -96,7 +97,7 @@ function mount(el,readLeads,engine){
  function $(s){return el.querySelector(s)}
  function message(text,error){var n=$('#em-message');n.textContent=text;n.dataset.error=error?'true':'false'}
  function save(){
-  try{localStorage.setItem(STORE,JSON.stringify({ledger:ledger,draft:draft}))}
+  try{storage.setItem(STORE,JSON.stringify({ledger:ledger,draft:draft}))}
   catch(e){message('Penyimpanan lokal diblokir. Bukti izin tidak akan bertahan setelah halaman ditutup.',true)}
  }
  function audience(){return engine.audience(readLeads(),ledger,filters)}

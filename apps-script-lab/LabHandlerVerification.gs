@@ -3,7 +3,7 @@
  * Non-mutating real doPost rejection test; no email actions and no writes.
  * DO NOT use in production Apps Script.
  */
-function cskLabVerifyActiveHandlers() {
+function cskLabVerifyActiveHandlers_() {
   var ss = cskLabGuardRead_();
   // Check the actual functions compiled in this Apps Script project,
   // not merely that the helper functions are defined.
@@ -18,7 +18,7 @@ function cskLabVerifyActiveHandlers() {
     );
   }
 
-  var token = getApiToken();
+  var token = getApiToken_();
   if (!token || token.length < 20) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: token LAB belum siap.");
   }
@@ -26,7 +26,7 @@ function cskLabVerifyActiveHandlers() {
   var table = ss.getSheetByName("Leads");
   var impossibleId = "GUARD-NEGATIVE-NOT-DUMMY";
   // Strictly ensure an unguarded backend would not delete anything.
-  if (findRowById(table, impossibleId) !== -1) {
+  if (findRowById_(table, impossibleId) !== -1) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: sentinel ID ternyata ada.");
   }
   var beforeRows = table.getLastRow();
@@ -54,7 +54,7 @@ function cskLabVerifyActiveHandlers() {
   }
 
   if (table.getLastRow() !== beforeRows ||
-      findRowById(table, impossibleId) !== -1) {
+      findRowById_(table, impossibleId) !== -1) {
     throw new Error("LAB_HANDLER_GUARD_FAIL: data Leads berubah.");
   }
 

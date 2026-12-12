@@ -1,26 +1,33 @@
 /**
  * CSK BUSINESS OS — LAB ONLY integration smoke test.
- * Paste this file only into the container-bound Apps Script project for
+ * Install this file only in the private Apps Script project configured for
  * "TEST ONLY - CSK BUSINESS OS - DATA DUMMY - JANGAN PAKAI PRODUKSI".
  *
  * This file MUST NOT be deployed or copied into the production script.
  * No web app is created. No email is sent. No production data is accessed.
  */
-var CSK_LAB_SHEET_ID = "19le34ltpZCMIHmjw2n_JbEvrtZBWNTKd61U-xEAoR5Y";
+var CSK_LAB_SHEET_ID = "1HLqHoCR2S3JGWzxi4C2VIGAIqhPez3uGgtcF8eEnFrg";
 var CSK_LAB_TABLES = [
   "Leads", "Clients", "Projects", "Finance", "Memory", "Marketing_Spend",
-  "Costings", "Project_Costs"
+  "Costings", "Project_Costs", "Materials", "Cost_Sheets", "Services",
+  "Purchase_Orders", "Sales_Orders", "Inventory_Transactions",
+  "Inventory_Reservations", "Quotations", "Commercial_Quotations",
+  "Invoices", "Invoice_Payments"
 ];
 
-function cskLabRequireDummySheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+function cskLabOpenDummySpreadsheet_() {
+  var ss = SpreadsheetApp.openById(CSK_LAB_SHEET_ID);
   if (!ss || ss.getId() !== CSK_LAB_SHEET_ID) {
-    throw new Error("DIBATALKAN: Bukan spreadsheet LAB CSK yang benar.");
+    throw new Error("DIBATALKAN: bukan spreadsheet LAB CSK yang benar.");
   }
-  var title = ss.getName();
-  if (title.indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
+  if (String(ss.getName() || "").indexOf("TEST ONLY - CSK BUSINESS OS") !== 0) {
     throw new Error("DIBATALKAN: nama database uji tidak cocok.");
   }
+  return ss;
+}
+
+function cskLabRequireDummySheet_() {
+  var ss = cskLabOpenDummySpreadsheet_();
   CSK_LAB_TABLES.forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet) throw new Error("DIBATALKAN: tab LAB tidak ada: " + name);
@@ -38,8 +45,8 @@ function cskLabRequireDummySheet_() {
     }
   });
   // Sync_all calls autoTriggerPillars; refuse to run if ANY won leads exist.
-  var leads = typeof readSheetData === "function"
-    ? readSheetData(ss, "Leads") : [];
+  var leads = typeof readSheetData_ === "function"
+    ? readSheetData_(ss, "Leads") : [];
   if (leads.some(function (l) {
     var status = String(l.status || "").toLowerCase().replace(/[\s_-]/g, "");
     return status === "won" || status === "dealmenang" || status === "dealwin";
@@ -50,25 +57,46 @@ function cskLabRequireDummySheet_() {
 }
 
 /** Read-only preflight; never prints or changes an API token. */
-function cskLabCheckReadiness() {
+/**
+ * Public, read-only entry point for the LAB readiness check.
+ * Safe to select from the Apps Script editor function dropdown.
+ * Returns status flags only; never returns PINs, hashes, or API tokens.
+ */
+function cskLabReadinessCheck() {
+  return cskLabCheckReadiness_();
+}
+
+function cskLabCheckReadiness_() {
   var ss = cskLabRequireDummySheet_();
   if (typeof doGet !== "function" || typeof doPost !== "function" ||
-      typeof getApiToken !== "function" ||
-      typeof isAuthorized !== "function" ||
-      typeof findRowById !== "function") {
+      typeof getApiToken_ !== "function" ||
+      typeof isAuthorized_ !== "function" ||
+      typeof findRowById_ !== "function") {
     throw new Error("Handler backend wajib tidak ditemukan di Code.gs.");
   }
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   var ownerSecure = !!tokens.owner && tokens.owner.length >= 20 &&
     tokens.owner !== "GANTI-DENGAN-TOKEN-RAHASIA-ANDA";
   var teamSecure = !!tokens.team && tokens.team.length >= 20 &&
     tokens.team !== "GANTI-DENGAN-TOKEN-RAHASIA-ANDA";
+  var props = PropertiesService.getScriptProperties();
+  var pinCredentialsConfigured = !!(
+    props.getProperty("CSK_OWNER_EMAIL") &&
+    props.getProperty("CSK_OWNER_PIN_SALT") &&
+    props.getProperty("CSK_OWNER_PIN_HASH") &&
+    props.getProperty("CSK_TEAM_EMAILS") &&
+    props.getProperty("CSK_TEAM_PIN_SALT") &&
+    props.getProperty("CSK_TEAM_PIN_HASH")
+  );
   var status = {
     labIdVerified: ss.getId() === CSK_LAB_SHEET_ID,
     backendPresent: true,
     apiTokenConfigured: ownerSecure,
     ownerApiTokenConfigured: ownerSecure,
     teamApiTokenConfigured: teamSecure,
+    sessionAuthModulePresent: typeof cskLabLogin_ === "function" &&
+      typeof cskLabRequireSession_ === "function" && typeof cskLabLogout_ === "function",
+    pinCredentialsConfigured: pinCredentialsConfigured,
     externalWebAppRequired: false
   };
   Logger.log(JSON.stringify(status));
@@ -114,6 +142,29 @@ function cskLabEnsurePrivateToken_() {
   };
 }
 
+
+/**
+ * Public Apps Script editor entry point for LAB-only token provisioning.
+ * Preserves an existing Owner token, creates only missing LAB tokens, and
+ * returns configuration flags only. Never returns secret values.
+ */
+function cskLabProvisionTokens() {
+  var provisioned = cskLabEnsurePrivateToken_();
+  var tokens = getApiTokens_();
+  if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
+    throw new Error("LAB_TOKEN_PROVISIONING_FAILED");
+  }
+  var status = {
+    status: "success",
+    ownerApiTokenConfigured: true,
+    teamApiTokenConfigured: true,
+    createdOwner: !!provisioned.createdOwner,
+    createdTeam: !!provisioned.createdTeam
+  };
+  Logger.log(JSON.stringify(status));
+  return status;
+}
+
 function cskLabParseOutput_(output) {
   if (!output || typeof output.getContent !== "function") {
     throw new Error("Apps Script tidak mengembalikan respons TextOutput.");
@@ -141,22 +192,24 @@ function cskLabReadPost_(token) {
 /**
  * Runs real POST read/write handlers against TEST-ONLY spreadsheet, then cleans up.
  * - Ensure LAB-bound spreadsheet + all IDs dummy.
- * - Generate secret Script Property on LAB ONLY if needed.
+ * - Requires Owner and Team API tokens to be provisioned beforehand; does not mutate Script Properties.
  * - Reject unauthenticated requests.
  * - Insert, read back, update, read back, delete, read back.
  * - Finally cleanup a single QA-LAB- temporary ID even after an exception.
  * No deployment and no real client data.
  */
-function cskLabRunIsolatedSmokeTest() {
+function cskLabRunIsolatedSmokeTest_() {
   var ss = cskLabRequireDummySheet_();
-  cskLabCheckReadiness();
-  var tokenResult = cskLabEnsurePrivateToken_();
-  var tokens = getApiTokens();
+  cskLabCheckReadiness_();
+  var tokens = getApiTokens_();
+  if (!tokens.owner || !tokens.team) {
+    throw new Error("LAB API token properties must be explicitly provisioned before running the smoke test.");
+  }
   var token = tokens.owner;
   var teamToken = tokens.team;
   if (!token || !teamToken || token === teamToken ||
-      !isAuthorized({token:token}) || !isAuthorized({token:teamToken}) ||
-      isAuthorized({token:""}) || isAuthorized({token:"INVALID-TEST-TOKEN"})) {
+      !isAuthorized_({token:token}) || !isAuthorized_({token:teamToken}) ||
+      isAuthorized_({token:""}) || isAuthorized_({token:"INVALID-TEST-TOKEN"})) {
     throw new Error("DIBATALKAN: autentikasi API LAB Owner/Tim belum aman.");
   }
 
@@ -182,7 +235,7 @@ function cskLabRunIsolatedSmokeTest() {
       throw new Error("DIBATALKAN: Team menerima data privat " + area + ".");
     }
   });
-  if (getRequestRole({token:teamToken,role:"owner"}) !== "team") {
+  if (getRequestRole_({token:teamToken,role:"owner"}) !== "team") {
     throw new Error("DIBATALKAN: payload role browser dapat menaikkan hak akses.");
   }
 
@@ -244,7 +297,7 @@ function cskLabRunIsolatedSmokeTest() {
     Logger.log(JSON.stringify({
       status:"LAB_TEST_PASS", labSheet:CSK_LAB_SHEET_ID,
       authenticationRequired:true, ownerAndTeamTokensConfigured:true,
-      teamPrivateReadFiltered:true, tokenCreated:tokenResult.created,
+      teamPrivateReadFiltered:true,
       test:done
     }));
     return done;
@@ -252,7 +305,7 @@ function cskLabRunIsolatedSmokeTest() {
     // Cleanup ONLY the newly-generated dummy ID in THIS verified LAB sheet.
     // Never delete any TEST- leads already present before the test.
     var labSheet = ss.getSheetByName("Leads");
-    var rowToRemove = findRowById(labSheet, id);
+    var rowToRemove = findRowById_(labSheet, id);
     if (rowToRemove > 1) labSheet.deleteRow(rowToRemove);
   }
 }
@@ -262,71 +315,99 @@ function cskLabRunIsolatedSmokeTest() {
  * Non-mutating Owner/Team isolation test against the actual guarded LAB handlers.
  * It checks Team read filtering and rejects Team writes/deletes to private sheets.
  */
-function cskLabRunRoleIsolationTests() {
+function cskLabRunRoleIsolationTests_() {
   var ss = cskLabRequireDummySheet_();
-  var tokens = getApiTokens();
+  var tokens = getApiTokens_();
   if (!tokens.owner || !tokens.team || tokens.owner === tokens.team) {
     throw new Error("LAB_ROLE_TEST_FAIL: separate Owner/Team tokens are required.");
   }
-  var privateSheets = ["Finance","Memory","Marketing_Spend","Costings","Project_Costs"];
+
+  var privateCases = [
+    {sheet:"Finance", key:"finance"},
+    {sheet:"Memory", key:"memory"},
+    {sheet:"Marketing_Spend", key:"marketingSpend"},
+    {sheet:"Costings", key:"costings"},
+    {sheet:"Project_Costs", key:"projectCosts"}
+  ];
+  var publicAreas = ["leads", "clients", "projects"];
   var beforeRows = {};
-  privateSheets.forEach(function(name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) throw new Error("LAB_ROLE_TEST_FAIL: missing sheet " + name);
-    beforeRows[name] = sheet.getLastRow();
+  privateCases.forEach(function(testCase) {
+    var sheet = ss.getSheetByName(testCase.sheet);
+    if (!sheet) throw new Error("LAB_ROLE_TEST_FAIL: missing sheet " + testCase.sheet);
+    beforeRows[testCase.sheet] = sheet.getLastRow();
   });
 
   var ownerRead = JSON.parse(cskLabReadPost_(tokens.owner).getContent());
-  if (ownerRead.status !== "success" || ownerRead.data.role !== "owner") {
+  if (ownerRead.status !== "success" || !ownerRead.data || ownerRead.data.role !== "owner") {
     throw new Error("LAB_ROLE_TEST_FAIL: Owner read was not authorized.");
   }
+  publicAreas.concat(privateCases.map(function(testCase) { return testCase.key; }))
+    .forEach(function(area) {
+      if (!Array.isArray(ownerRead.data[area])) {
+        throw new Error("LAB_ROLE_TEST_FAIL: Owner response missing array " + area + ".");
+      }
+    });
 
   var teamRead = JSON.parse(cskLabReadPost_(tokens.team).getContent());
-  if (teamRead.status !== "success" || teamRead.data.role !== "team") {
+  if (teamRead.status !== "success" || !teamRead.data || teamRead.data.role !== "team") {
     throw new Error("LAB_ROLE_TEST_FAIL: Team read was not authorized.");
   }
-  privateSheets.forEach(function(name) {
-    var area = ({
-      Finance:"finance", Memory:"memory", Marketing_Spend:"marketingSpend",
-      Costings:"costings", Project_Costs:"projectCosts"
-    })[name];
-    if (!Array.isArray(teamRead.data[area]) || teamRead.data[area].length !== 0) {
-      throw new Error("LAB_ROLE_TEST_FAIL: Team read exposed " + name + ".");
+  publicAreas.forEach(function(area) {
+    if (!Array.isArray(teamRead.data[area])) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team response missing permitted area " + area + ".");
+    }
+  });
+  privateCases.forEach(function(testCase) {
+    if (!Array.isArray(teamRead.data[testCase.key]) || teamRead.data[testCase.key].length !== 0) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team read exposed " + testCase.sheet + ".");
+    }
+  });
+  if (getRequestRole_({token:tokens.team,role:"owner"}) !== "team") {
+    throw new Error("LAB_ROLE_TEST_FAIL: browser-supplied role elevated Team privileges.");
+  }
+
+  // Every Team write test supplies a valid synthetic ID and expected version.
+  // This ensures the request guard passes and the live doPost role check is tested.
+  privateCases.forEach(function(testCase) {
+    var id = "QA-LAB-ROLE-DENY-" + testCase.key.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var versions = {};
+    versions[testCase.sheet] = {};
+    versions[testCase.sheet][id] = null;
+    var payload = {
+      action:"sync_all",
+      token:tokens.team,
+      protocolVersion:2,
+      expectedRecords:versions
+    };
+    var row = {id:id, description:"MUST NOT WRITE - synthetic role test"};
+    payload[testCase.key] = [row];
+    var response = JSON.parse(doPost({postData:{contents:JSON.stringify(payload)}}).getContent());
+    var expectedMessage = "Role team tidak boleh menyinkronkan " + testCase.sheet + ".";
+    if (response.status === "success" ||
+        String(response.message || "").indexOf(expectedMessage) === -1) {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team sync restriction was not reached for " + testCase.sheet + ".");
     }
   });
 
-  var financeId = "QA-LAB-ROLE-DENY-FINANCE";
-  var financeSync = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"sync_all",token:tokens.team,protocolVersion:2,
-    expectedRecords:{Finance:{}},
-    finance:[{id:financeId,date:"2026-11-03",type:"income",category:"LAB",amount:1,description:"MUST NOT WRITE"}]
-  })}}).getContent());
-  if (financeSync.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team sync_all wrote Finance.");
-  }
+  // Team deletion is denied by the live handler before any row lookup or mutation.
+  privateCases.forEach(function(testCase) {
+    var id = "QA-LAB-ROLE-DENY-DELETE-" + testCase.key.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var response = JSON.parse(doPost({postData:{contents:JSON.stringify({
+      action:"delete",
+      token:tokens.team,
+      protocolVersion:2,
+      sheet:testCase.sheet,
+      id:id,
+      expectedFingerprint:"LAB-NEGATIVE-TEST-FINGERPRINT"
+    })}}).getContent());
+    if (response.status !== "error" || response.code !== "FORBIDDEN") {
+      throw new Error("LAB_ROLE_TEST_FAIL: Team delete restriction was not enforced for " + testCase.sheet + ".");
+    }
+  });
 
-  var costId = "QA-LAB-ROLE-DENY-COSTING";
-  var costingSync = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"sync_all",token:tokens.team,protocolVersion:2,
-    expectedRecords:{Costings:{}},
-    costings:[{id:costId,client:"LAB",title:"MUST NOT WRITE",hpp:1}]
-  })}}).getContent());
-  if (costingSync.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team sync_all wrote Costings.");
-  }
-
-  var financeDelete = JSON.parse(doPost({postData:{contents:JSON.stringify({
-    action:"delete",token:tokens.team,protocolVersion:2,
-    sheet:"Finance",id:"QA-LAB-ROLE-DENY-DELETE",
-    expectedFingerprint:"LAB-NEGATIVE-TEST-FINGERPRINT"
-  })}}).getContent());
-  if (financeDelete.status === "success") {
-    throw new Error("LAB_ROLE_TEST_FAIL: Team deleted Finance.");
-  }
-
-  privateSheets.forEach(function(name) {
-    if (ss.getSheetByName(name).getLastRow() !== beforeRows[name]) {
-      throw new Error("LAB_ROLE_TEST_FAIL: private sheet row count changed: " + name);
+  privateCases.forEach(function(testCase) {
+    if (ss.getSheetByName(testCase.sheet).getLastRow() !== beforeRows[testCase.sheet]) {
+      throw new Error("LAB_ROLE_TEST_FAIL: private sheet row count changed: " + testCase.sheet);
     }
   });
 
@@ -335,10 +416,10 @@ function cskLabRunRoleIsolationTests() {
     labIdVerified:ss.getId() === CSK_LAB_SHEET_ID,
     ownerReadAllowed:true,
     teamReadAllowed:true,
-    teamPrivateAreasFiltered:privateSheets.length,
-    teamFinanceWriteRejected:true,
-    teamCostingsWriteRejected:true,
-    teamFinanceDeleteRejected:true,
+    teamPrivateAreasFiltered:privateCases.length,
+    teamPrivateSyncRejected:privateCases.length,
+    teamPrivateDeleteRejected:privateCases.length,
+    forgedTeamRoleRejected:true,
     privateSheetRowsUnchanged:true
   };
   Logger.log(JSON.stringify(result));
