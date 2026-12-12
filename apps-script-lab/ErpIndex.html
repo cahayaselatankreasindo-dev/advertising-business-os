@@ -2483,7 +2483,7 @@
         const material=db.materials.find(x=>x.id===id);
         if(!isMaterialSelectable(material)) return showToast('Material belum aktif atau data supplier, harga, dan konversinya belum terverifikasi.',true);
         const unitPrice=Number(material.unitPrice);
-        hppLines.push({itemType:'material',materialId:material.id,name:material.name,unit:material.unit,qty,unitPrice,subtotal:qty*unitPrice,materialSnapshot:{sku:material.sku||'',name:material.name,category:material.category||'',spec:material.spec||'',color:material.color||'',thicknessMm:material.thicknessMm||'',unit:material.unit,purchaseUnit:material.purchaseUnit||'',purchasePrice:Number(material.purchasePrice)||0,conversionFactor:Number(material.conversionFactor)||0,wasteRate:Number(material.wasteRate)||0,supplierName:material.supplierName||'',priceSource:material.priceSource||'',priceDate:material.priceDate||'',unitPrice,updatedAt:material.updatedAt||''}});
+        hppLines.push({itemType:'material',materialId:material.id,name:material.name,unit:material.unit,qty,unitPrice,subtotal:qty*unitPrice,materialSnapshot:{sku:material.sku||'',name:material.name,category:material.category||'',spec:material.spec||'',color:material.color||'',thicknessMm:material.thicknessMm||'',unit:material.unit,purchaseUnit:material.purchaseUnit||'',purchasePrice:Number(material.purchasePrice)||0,conversionFactor:Number(material.conversionFactor)||0,wasteRate:Number(material.wasteRate)||0,supplierId:material.supplierId||'',supplierName:material.supplierName||'',priceSource:material.priceSource||'',priceDate:material.priceDate||'',unitPrice,updatedAt:material.updatedAt||''}});
       }
       renderHppEstimate();
     }
@@ -3876,7 +3876,7 @@
     });
 
     window.CSKMaterialMasterBridge = {
-      getData: function () { return { materials: db.materials || [], costSheets: db.costSheets || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] }; },
+      getData: function () { return { materials: db.materials || [], suppliers: db.suppliers || [], costSheets: db.costSheets || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] }; },
       isOwner: function () { return isOwnerSession(); },
       save: async function () {
         saveDB(true);
@@ -3989,7 +3989,7 @@
   </script>
   <script src="./csk-pdf.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@fc10e8d6b1efc6bd8435d2dc7a473e61a928fddd/lab-erp-assets/material-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@5ad8b8e30648bc919ec497c3e37943883db7a3d4/lab-erp-assets/material-master.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@9813254e7f44f6f2063ec93bd6e3651985060243/lab-erp-assets/supplier-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
