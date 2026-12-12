@@ -121,6 +121,7 @@ frontendContext.db.projects.push({
 frontendContext.db.clients[0].projectsCount = 0;
 frontendContext.db.clients[0].totalSpend = 0;
 frontendContext.convertLeadToWon('lead-43');
+assert.equal(frontendContext.saveCount, 3, 'each successful conversion persists once');
 assert.equal(frontendContext.db.projects.length, 2, 'linked project is reused');
 assert.equal(frontendContext.db.clients.length, 1, 'normalized existing client is reused');
 assert.equal(frontendContext.db.clients[0].projectsCount, 2);
