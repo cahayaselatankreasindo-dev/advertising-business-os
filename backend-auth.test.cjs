@@ -140,8 +140,11 @@ assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', quotations: [], invoices: []
 }), true, 'Owner may sync commercial quotations and invoices');
 assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
-  action: 'sync_all', suppliers: []
-}), true, 'Owner may sync supplier master records');
+  action: 'sync_all', sessionId: 'session_test_1234567890123456789012345678901234567890', suppliers: []
+}), true, 'Owner may sync supplier master records with session metadata');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', leads: [], supplierz: []
+}), /UNKNOWN_COLLECTION:supplierz/, 'Owner typo in collection name is rejected instead of silently succeeding');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', suppliers: []
 }), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
