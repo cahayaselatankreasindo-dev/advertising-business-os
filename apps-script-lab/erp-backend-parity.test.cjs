@@ -116,6 +116,24 @@ assert.deepEqual(
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Invoice_Payments'), false);
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Inventory_Reservations'), false);
 
+const serviceFields = Array.from(context.ERP_FIELD_MAP.Services.fields);
+const serviceHeaders = Array.from(context.ERP_FIELD_MAP.Services.headers);
+assert.equal(serviceFields.includes('supplierId'), true);
+assert.equal(serviceFields.includes('supplierName'), true);
+assert.equal(serviceFields.includes('priceSource'), true);
+assert.equal(serviceFields.includes('priceDate'), true);
+assert.equal(serviceFields.length, serviceHeaders.length, 'Services headers and fields must align');
+assert.deepEqual(serviceFields.slice(0, 15), [
+  'id','name','category','spec','basePrice','updatedAt','sku','unit',
+  'costingMethod','costPrice','supplierId','supplierName','status','notes','recordType'
+], 'Existing Services column order must remain unchanged');
+assert.match(erpIndex, /id="svc-supplier"/);
+assert.match(erpIndex, /id="svc-price-source"/);
+assert.match(erpIndex, /id="svc-price-date"/);
+assert.match(erpIndex, /serviceSnapshot:\{supplierId:service\.supplierId\|\|''/);
+assert.match(erpIndex, /basePrice,costPrice/);
+assert.match(backend, /if \(payload\.services\) erpValidateServicesBeforeMerge_\(/);
+
 assert.equal(manifest.webapp.access, 'MYSELF');
 assert.equal(manifest.webapp.executeAs, 'USER_DEPLOYING');
 assert.match(labSelfTest, /function cskLabOpenDummySpreadsheet_\(\)/);
@@ -507,6 +525,95 @@ const validSupplier = {
   email: 'owner+supplier@example.test', verificationStatus: 'candidate'
 };
 assert.equal(validateSuppliers([validSupplier], ownerIdentity, []), true);
+
+referenceRows.Suppliers = [{
+  id: 'QA-LAB-SUP-SVC-001',
+  legalName: 'PT Supplier Services',
+  displayName: 'Supplier Services',
+  verificationStatus: 'verified'
+}];
+referenceRows.Services = [];
+context.erpReadSheetData_ = (_ss, sheetName) => referenceRows[sheetName] || [];
+const validService = {
+  id: 'QA-LAB-SVC-PRICE-001',
+  name: 'Fabrication',
+  category: 'Fabrikasi',
+  basePrice: 250000,
+  costPrice: 150000,
+  supplierId: 'QA-LAB-SUP-SVC-001',
+  supplierName: 'Forged Supplier Name',
+  priceSource: 'Quotation QT-SVC-001',
+  priceDate: '2026-12-10',
+  status: 'active'
+};
+assert.equal(context.erpValidateServicesBeforeMerge_({}, [validService], []), true);
+assert.equal(validService.supplierName, 'Supplier Services', 'Supplier name must be derived from the linked Supplier Master record');
+assert.equal(validService.basePrice, 250000, 'basePrice must remain the CSK selling price');
+assert.equal(validService.costPrice, 150000, 'costPrice must remain the service cost used by HPP');
+
+assert.equal(context.erpValidateServicesBeforeMerge_({}, [{
+  id: 'QA-LAB-SVC-NO-COST-001',
+  name: 'Internal service',
+  basePrice: 100000,
+  costPrice: 0,
+  supplierId: 'QA-LAB-SUP-SVC-001',
+  supplierName: 'Supplier Services',
+  priceSource: '',
+  priceDate: '',
+  status: 'active'
+}], []), true, 'A linked supplier with no recorded cost may have blank price provenance');
+
+assert.equal(context.erpValidateServicesBeforeMerge_({}, [{
+  id: 'QA-LAB-SVC-INTERNAL-001',
+  name: 'Internal labor',
+  basePrice: 100000,
+  costPrice: 50000,
+  supplierId: '',
+  supplierName: '',
+  priceSource: '',
+  priceDate: '',
+  status: 'active'
+}], []), true, 'Non-supplier internal costs do not require supplier price provenance');
+
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-REF', supplierId: 'QA-LAB-SUP-MISSING' })], []),
+  /SERVICE_SUPPLIER_REFERENCE_INVALID/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-SOURCE', priceSource: '' })], []),
+  /SERVICE_PRICE_SOURCE_REQUIRED/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-DATE', priceDate: '' })], []),
+  /SERVICE_PRICE_DATE_REQUIRED/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-DATE', priceDate: '2026-02-30' })], []),
+  /SERVICE_PRICE_DATE_INVALID/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-FORMULA-SOURCE', priceSource: '=IMPORTXML(A1)' })], []),
+  /SERVICE_PRICE_SOURCE_INVALID/
+);
+referenceRows.Suppliers = [{
+  id: 'QA-LAB-SUP-SVC-INACTIVE',
+  legalName: 'Inactive Supplier',
+  verificationStatus: 'inactive'
+}];
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, {
+    id: 'QA-LAB-SVC-INACTIVE-REF',
+    supplierId: 'QA-LAB-SUP-SVC-INACTIVE'
+  })], []),
+  /SERVICE_SUPPLIER_INACTIVE/
+);
+referenceRows.Suppliers = [{
+  id: 'QA-LAB-SUP-SVC-001',
+  legalName: 'PT Supplier Services',
+  displayName: 'Supplier Services',
+  verificationStatus: 'verified'
+}];
+
 assert.equal(validateSupplierDate('2026-12-10T00:00:00.000Z'), true);
 const isoSupplier = Object.assign({}, validSupplier, { lastVerifiedAt: '2026-12-10T00:00:00.000Z' });
 assert.equal(validateSuppliers([isoSupplier], ownerIdentity, []), true);
