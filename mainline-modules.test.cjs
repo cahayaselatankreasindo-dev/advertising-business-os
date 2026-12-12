@@ -58,5 +58,9 @@ test('owner-only modules are guarded and all added assets are cached by the PWA'
  const shell=fs.readFileSync('./index.html','utf8');
  const sw=fs.readFileSync('./sw.js','utf8');
  assert.match(shell,/\['operations', 'email-center', 'personas'\]\.includes\(page\) && db\.role !== 'owner'/);
+ assert.match(shell,/CSKOperationsUI\.mount\(document\.getElementById\('csk-operations-root'\), window\.CSKOperations, \(\) => db, window\.CSKHPP\)/);
+ assert.ok(shell.indexOf('operations-core.js') < shell.indexOf('operations-ui.js'),'Operations engine must load before UI');
+ assert.ok(shell.indexOf('email-marketing.js') < shell.indexOf('email-marketing-ui.js'),'Email engine must load before UI');
+ assert.match(shell,/CSKHPPUI\.init\(document\.getElementById\('csk-hpp-local-root'\), window\.CSKHPP\)/);
  for(const asset of ['csk-modules.css','hpp-calculator.js','hpp-ui.js','operations-core.js','operations-ui.js','email-marketing.js','email-marketing-ui.js','persona-leads.js']) assert.ok(sw.includes('./'+asset),'PWA cache missing '+asset);
 });
