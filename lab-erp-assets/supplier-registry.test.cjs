@@ -11,31 +11,35 @@ assert.deepEqual(
 
 const candidate = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000001',
-  businessName: 'Supplier Uji',
+  name: 'Supplier Uji',
   category: 'material',
   productsServices: 'Bahan lembaran',
-  technicalSpec: 'Spesifikasi berdasarkan dokumen penawaran',
+  specification: 'Spesifikasi berdasarkan dokumen penawaran',
   contactPerson: 'PIC Uji',
-  businessPhone: '+62 800 0000 0000',
-  businessEmail: 'SUPPLIER@example.test',
-  contactSource: 'Kartu nama yang diterima Owner',
+  phone: '+62 800 0000 0000',
+  email: 'SUPPLIER@example.test',
+  sourceOfContact: 'Kartu nama yang diterima Owner',
   location: 'Jakarta',
   deliveryCoverage: 'Jabodetabek',
-  moq: '10 unit',
-  leadTime: '3-5 hari kerja',
+  minimumOrder: '10',
+  leadTimeDays: '5',
   paymentTerms: 'DP sesuai penawaran',
   freightTerms: 'Ongkir sesuai alamat',
   qualityNotes: 'Belum ada riwayat evaluasi',
+  reliabilityNotes: 'Belum ada riwayat pesanan',
   verificationStatus: 'candidate',
   verificationSource: '',
   verifiedBy: '',
   lastVerifiedAt: '',
-  nextReviewDate: '2027-01-15',
+  nextReviewAt: '2027-01-15',
   notes: 'Data sintetis untuk pengujian'
 }, '2026-12-13T08:00:00.000Z');
 
 assert.equal(candidate.valid, true);
-assert.equal(candidate.record.businessEmail, 'supplier@example.test');
+assert.equal(candidate.record.email, 'supplier@example.test');
+assert.equal(candidate.record.phone, '+62 800 0000 0000');
+assert.equal(candidate.record.minimumOrder, 10);
+assert.equal(candidate.record.leadTimeDays, 5);
 assert.equal(candidate.record.createdAt, '2026-12-13T08:00:00.000Z');
 assert.equal(candidate.record.updatedAt, '2026-12-13T08:00:00.000Z');
 assert.equal(Object.prototype.hasOwnProperty.call(candidate.record, 'price'), false);
@@ -43,7 +47,7 @@ assert.equal(Object.prototype.hasOwnProperty.call(candidate.record, 'priceHistor
 
 const missingEvidence = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000002',
-  businessName: 'Supplier Belum Terverifikasi',
+  name: 'Supplier Belum Terverifikasi',
   category: 'printing',
   verificationStatus: 'verified'
 }, '2026-12-13T08:00:00.000Z');
@@ -54,19 +58,19 @@ assert.match(missingEvidence.errors.join(' '), /Tanggal verifikasi terakhir yang
 
 const verified = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000003',
-  businessName: 'Supplier Terverifikasi',
+  name: 'Supplier Terverifikasi',
   category: 'fabrication',
   verificationStatus: 'verified',
   verificationSource: 'Quotation Q-TEST-001 tanggal 2026-12-10',
   verifiedBy: 'owner@example.test',
   lastVerifiedAt: '2026-12-10',
-  nextReviewDate: '2027-03-10'
+  nextReviewAt: '2027-03-10'
 }, '2026-12-13T08:00:00.000Z');
 assert.equal(verified.valid, true);
 
 const invalidDate = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000004',
-  businessName: 'Supplier Tanggal Salah',
+  name: 'Supplier Tanggal Salah',
   category: 'transport',
   verificationStatus: 'verified',
   verificationSource: 'Dokumen uji',
@@ -78,9 +82,9 @@ assert.match(invalidDate.errors.join(' '), /Tanggal verifikasi terakhir/);
 
 const invalidEmail = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000005',
-  businessName: 'Supplier Email Salah',
+  name: 'Supplier Email Salah',
   category: 'other',
-  businessEmail: 'bukan-email',
+  email: 'bukan-email',
   verificationStatus: 'contacted'
 }, '2026-12-13T08:00:00.000Z');
 assert.equal(invalidEmail.valid, false);
@@ -88,7 +92,7 @@ assert.match(invalidEmail.errors.join(' '), /Format email usaha tidak valid/);
 
 const invalidStatus = SupplierRegistry.buildRecord(null, {
   id: 'QA-LAB-SUP-00000006',
-  businessName: 'Supplier Status Salah',
+  name: 'Supplier Status Salah',
   category: 'other',
   verificationStatus: 'approved'
 }, '2026-12-13T08:00:00.000Z');
@@ -97,18 +101,56 @@ assert.match(invalidStatus.errors.join(' '), /Status verifikasi supplier belum v
 
 const invalidId = SupplierRegistry.buildRecord(null, {
   id: 'SUP-REAL-001',
-  businessName: 'Supplier ID Tidak Diizinkan',
+  name: 'Supplier ID Tidak Diizinkan',
   category: 'other',
   verificationStatus: 'candidate'
 }, '2026-12-13T08:00:00.000Z');
 assert.equal(invalidId.valid, false);
 assert.match(invalidId.errors.join(' '), /prefix QA-LAB- atau TEST-/);
 
+const invalidMoq = SupplierRegistry.buildRecord(null, {
+  id: 'QA-LAB-SUP-00000007',
+  name: 'Supplier MOQ Salah',
+  category: 'material',
+  minimumOrder: '-2',
+  verificationStatus: 'candidate'
+}, '2026-12-13T08:00:00.000Z');
+assert.equal(invalidMoq.valid, false);
+assert.match(invalidMoq.errors.join(' '), /MOQ harus berupa angka nol atau lebih/);
+
+const formulaName = SupplierRegistry.buildRecord(null, {
+  id: 'QA-LAB-SUP-00000008',
+  name: '=HYPERLINK("https://example.test")',
+  category: 'other',
+  verificationStatus: 'candidate'
+}, '2026-12-13T08:00:00.000Z');
+assert.equal(formulaName.valid, false);
+assert.match(formulaName.errors.join(' '), /formula spreadsheet/);
+
 const existing = Object.assign({}, candidate.record);
 const edited = SupplierRegistry.buildRecord(existing, {
-  businessName: 'Supplier Uji Diperbarui',
+  name: 'Supplier Uji Diperbarui',
   category: 'material',
-  verificationStatus: 'contacted'
+  productsServices: existing.productsServices,
+  specification: existing.specification,
+  contactPerson: existing.contactPerson,
+  phone: existing.phone,
+  email: existing.email,
+  sourceOfContact: existing.sourceOfContact,
+  location: existing.location,
+  deliveryCoverage: existing.deliveryCoverage,
+  minimumOrder: existing.minimumOrder,
+  leadTimeDays: existing.leadTimeDays,
+  paymentTerms: existing.paymentTerms,
+  freightTerms: existing.freightTerms,
+  qualityNotes: existing.qualityNotes,
+  reliabilityNotes: existing.reliabilityNotes,
+  verificationStatus: 'contacted',
+  verificationSource: '',
+  verifiedBy: '',
+  lastVerifiedAt: '',
+  nextReviewAt: existing.nextReviewAt,
+  notes: existing.notes
 }, '2026-12-14T08:00:00.000Z');
 assert.equal(edited.valid, true);
 assert.equal(edited.record.id, existing.id);
@@ -117,7 +159,7 @@ assert.equal(edited.record.updatedAt, '2026-12-14T08:00:00.000Z');
 
 const html = SupplierRegistry.renderList([
   Object.assign({}, candidate.record, {
-    businessName: '<img src=x onerror=alert(1)>',
+    name: '<img src=x onerror=alert(1)>',
     productsServices: '<script>alert(1)</script>'
   }),
   verified.record
@@ -129,6 +171,8 @@ assert.ok(html.includes('data-supplier-edit='));
 assert.ok(html.includes('data-supplier-inactivate='));
 assert.ok(!html.includes('data-supplier-delete='));
 assert.ok(html.includes('Terverifikasi'));
+assert.ok(html.includes('MOQ 10'));
+assert.ok(html.includes('Lead time 5 hari'));
 
 const filtered = SupplierRegistry.renderList([candidate.record, verified.record], {
   search: '',
@@ -141,4 +185,4 @@ assert.equal(SupplierRegistry.validIsoDate('2026-12-13'), true);
 assert.equal(SupplierRegistry.validIsoDate('2026-02-30'), false);
 assert.equal(SupplierRegistry.validIsoDate('13-12-2026'), false);
 
-console.log('CSK ERP LAB supplier registry tests passed (synthetic IDs, statuses, verification evidence, valid dates, email validation, edit identity, XSS-safe rendering, filtering, non-destructive inactive state).');
+console.log('CSK ERP LAB supplier registry tests passed (synthetic IDs, statuses, verification evidence, valid dates, email/MOQ validation, international phone prefixes, edit identity, XSS-safe rendering, filtering, non-destructive inactive state).');
