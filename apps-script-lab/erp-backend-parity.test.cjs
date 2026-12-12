@@ -133,6 +133,123 @@ assert.match(labCode, /payload\.clientMode === ["']erp["']/);
 assert.match(labCode, /delete clean\.clientMode/);
 assert.match(labBridge, /root\.CSK_ERP_MODE === true \? ['"]erp['"] : ['"]legacy['"]/);
 
+/* Sales Order production gate: only unique, valid ledger rows can satisfy DP.
+ * Draft invoices remain payable under the existing commercial workflow.
+ */
+const ledgerQuote = {
+  id: 'QA-LAB-QUO-LEDGER-00000001',
+  convertedInvoiceId: 'QA-LAB-INV-LEDGER-00000001'
+};
+const ledgerInvoice = {
+  id: ledgerQuote.convertedInvoiceId,
+  sourceQuotationId: ledgerQuote.id,
+  status: 'draft',
+  total: 1000000
+};
+const validLedgerPayment = {
+  id: 'QA-LAB-PAY-LEDGER-00000001',
+  invoiceId: ledgerInvoice.id,
+  amount: 300000
+};
+const validLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote, [ledgerInvoice], [validLedgerPayment]
+);
+assert.equal(validLedger.ledgerVerified, true, 'a valid draft invoice payment remains payable');
+assert.equal(validLedger.paid, 300000);
+assert.equal(validLedger.invoiceTotal, 1000000);
+
+const duplicateLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote, [ledgerInvoice], [validLedgerPayment, { ...validLedgerPayment }]
+);
+assert.equal(duplicateLedger.paid, 0, 'duplicate payment IDs must not inflate DP');
+assert.equal(duplicateLedger.duplicatePaymentCount, 2);
+assert.equal(duplicateLedger.ledgerVerified, false);
+
+const invalidAmountLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote, [ledgerInvoice], [
+    { id: 'QA-LAB-PAY-LEDGER-DECIMAL', invoiceId: ledgerInvoice.id, amount: 300000.5 }
+  ]
+);
+assert.equal(invalidAmountLedger.paid, 0);
+assert.equal(invalidAmountLedger.invalidPaymentCount, 1);
+assert.equal(invalidAmountLedger.ledgerVerified, false);
+
+const cancelledLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote, [{ ...ledgerInvoice, status: 'cancelled' }], [validLedgerPayment]
+);
+assert.equal(cancelledLedger.paid, 0);
+assert.equal(cancelledLedger.nonPayableInvoicePaymentCount, 1);
+assert.equal(cancelledLedger.ledgerVerified, false);
+
+const unknownStatusLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote, [{ ...ledgerInvoice, status: 'approved' }], []
+);
+assert.equal(unknownStatusLedger.unknownInvoiceStatusCount, 1);
+assert.equal(unknownStatusLedger.ledgerVerified, false);
+
+const savedReadSheetData = context.erpReadSheetData_;
+const savedEnsureSheet = context.erpEnsureSheet_;
+const savedParseSnapshot = context.erpParseCostSheetSnapshotValue_;
+const savedSnapshotJson = context.erpCostSheetSnapshotJson_;
+const savedSnapshotFromRow = context.erpCostSheetSnapshotFromRow_;
+try {
+  const quoteItems = [{ id: 'QA-LAB-LINE-00000001', name: 'Booth', qty: 1, unit: 'Lot', unitPrice: 1000000 }];
+  const serverQuote = {
+    id: ledgerQuote.id, docNo: 'Q-CSK-2026-00001', status: 'approved',
+    total: 1000000, dpPercent: 30, projectId: 'QA-LAB-PROJECT-00000001',
+    linesJson: JSON.stringify(quoteItems), convertedInvoiceId: ledgerInvoice.id
+  };
+  const serverProject = { id: serverQuote.projectId };
+  const existingOrder = {
+    id: 'SO-QA-LAB-LEDGER-00000001', orderNo: 'SO-CSK-2026-00001',
+    quotationId: serverQuote.id, projectId: serverProject.id,
+    total: 1000000, dpPercent: 30, dpRequiredAmount: 300000,
+    orderDate: '2026-12-13', itemsJson: JSON.stringify(quoteItems),
+    sourceCostSheetSnapshotJson: '', status: 'awaiting_dp'
+  };
+  const incomingOrder = {
+    ...existingOrder, status: 'ready_production',
+    items: quoteItems, sourceCostSheetSnapshot: null
+  };
+  let serverPayments = [validLedgerPayment];
+  const rows = {
+    Sales_Orders: [existingOrder],
+    Cost_Sheets: [],
+    Commercial_Quotations: [serverQuote],
+    Invoices: [ledgerInvoice],
+    Invoice_Payments: serverPayments,
+    Projects: [serverProject]
+  };
+  context.erpReadSheetData_ = (_ss, name) => rows[name] || [];
+  context.erpEnsureSheet_ = () => {};
+  context.erpParseCostSheetSnapshotValue_ = () => null;
+  context.erpCostSheetSnapshotJson_ = value => JSON.stringify(value || null);
+  context.erpCostSheetSnapshotFromRow_ = () => null;
+
+  assert.equal(
+    context.erpValidateSalesOrdersBeforeMerge_({}, [incomingOrder], [], [], [], []),
+    true,
+    'server accepts a unique, valid DP on a draft invoice'
+  );
+  serverPayments = [validLedgerPayment, { ...validLedgerPayment }];
+  rows.Invoice_Payments = serverPayments;
+  assert.throws(
+    () => context.erpValidateSalesOrdersBeforeMerge_({}, [incomingOrder], [], [], [], []),
+    /SALES_ORDER_PAYMENT_LEDGER_INVALID/,
+    'server blocks production when duplicate payment IDs make the ledger ambiguous'
+  );
+} finally {
+  context.erpReadSheetData_ = savedReadSheetData;
+  context.erpEnsureSheet_ = savedEnsureSheet;
+  context.erpParseCostSheetSnapshotValue_ = savedParseSnapshot;
+  context.erpCostSheetSnapshotJson_ = savedSnapshotJson;
+  context.erpCostSheetSnapshotFromRow_ = savedSnapshotFromRow;
+}
+
+assert.match(backend, /DUPLICATE_PAYMENT_ID_IN_LEDGER/);
+assert.match(backend, /INVOICE_STATUS_NOT_PAYABLE/);
+assert.match(backend, /INVOICE_PAYMENT_LEDGER_INVALID/);
+
 const owner = { email: 'owner@example.test', role: 'owner' };
 const team = { email: 'team@example.test', role: 'team' };
 const goodBatch = {
