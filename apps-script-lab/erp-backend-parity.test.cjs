@@ -493,11 +493,37 @@ assert.throws(
 );
 
 const supplierFields = context.ERP_FIELD_MAP.Suppliers.fields;
+const supplierHeaders = context.ERP_FIELD_MAP.Suppliers.headers;
 for (const field of ['quotedPrice','quoteUnit','currency','quoteDate','quoteValidUntil','freightCost','installationCost']) {
-  assert.equal(supplierFields.includes(field), false, field + ' must not be stored in Supplier Master');
+  assert.equal(supplierFields.includes(field), true, field + ' must remain available for existing supplier quotation data');
 }
 for (const field of ['freightTerms','verificationSource','verifiedBy','lastVerifiedAt','evidenceReference']) {
   assert.equal(supplierFields.includes(field), true, field + ' must be part of Supplier Master');
+}
+assert.equal(supplierFields.length, supplierHeaders.length, 'Supplier headers and fields must remain aligned');
+assert.deepEqual(
+  supplierFields.slice(0, 34),
+  ['id','legalName','displayName','category','productService','technicalSpec','contactPerson','phone','email','contactSource','location','deliveryCoverage','quotedPrice','quoteUnit','currency','quoteDate','quoteValidUntil','moq','leadTimeDays','paymentTerms','freightCost','installationCost','qualityNotes','defectHistory','lastOrderDate','projectReference','internalOwner','verificationStatus','lastVerifiedAt','nextReviewDate','evidenceReference','notes','createdAt','updatedAt'],
+  'Existing Supplier Master column order must remain unchanged'
+);
+const supplierRoundTrip = context.erpRowToRecord_(
+  'Suppliers',
+  context.erpRecordToRow_('Suppliers', {
+    id: 'QA-LAB-SUP-ROUNDTRIP-001', quotedPrice: 125000, quoteUnit: 'lembar',
+    currency: 'IDR', quoteDate: '2026-12-10', quoteValidUntil: '2026-12-31',
+    freightCost: 10000, installationCost: 20000, freightTerms: 'Delivery included',
+    verificationSource: 'Official quotation', verifiedBy: 'owner@example.test'
+  }),
+  supplierHeaders
+);
+for (const [field, value] of Object.entries({
+  quotedPrice: 125000, quoteUnit: 'lembar', currency: 'IDR',
+  quoteDate: '2026-12-10', quoteValidUntil: '2026-12-31',
+  freightCost: 10000, installationCost: 20000,
+  freightTerms: 'Delivery included', verificationSource: 'Official quotation',
+  verifiedBy: 'owner@example.test'
+})) {
+  assert.equal(supplierRoundTrip[field], value, field + ' must survive Supplier sheet mapping');
 }
 
 const ownerIdentity = { email: 'owner@example.test', role: 'owner' };
@@ -507,6 +533,16 @@ const validSupplier = {
   email: 'owner+supplier@example.test', verificationStatus: 'candidate'
 };
 assert.equal(validateSuppliers([validSupplier], ownerIdentity, []), true);
+const validQuote = Object.assign({}, validSupplier, {
+  quotedPrice: 125000, quoteUnit: 'lembar', currency: 'IDR',
+  quoteDate: '2026-12-10', quoteValidUntil: '2026-12-31',
+  freightCost: 10000, installationCost: 20000, evidenceReference: 'DOC-QUOTE-001'
+});
+assert.equal(validateSuppliers([validQuote], ownerIdentity, []), true, 'Complete supplier quotation data must remain valid');
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validQuote, { quoteUnit: '' })], ownerIdentity, []),
+  /SUPPLIER_QUOTE_EVIDENCE_REQUIRED/
+);
 assert.equal(validateSupplierDate('2026-12-10T00:00:00.000Z'), true);
 const isoSupplier = Object.assign({}, validSupplier, { lastVerifiedAt: '2026-12-10T00:00:00.000Z' });
 assert.equal(validateSuppliers([isoSupplier], ownerIdentity, []), true);
