@@ -193,6 +193,68 @@ const missingInvoiceLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(missingInvoiceLedger.missingLinkedInvoiceCount, 1);
 assert.equal(missingInvoiceLedger.ledgerVerified, false);
 
+const savedPaymentRead = context.erpReadSheetData_;
+const savedPaymentEnsure = context.erpEnsureSheet_;
+const savedPaymentInsert = context.erpInsertRecord_;
+const savedLockService = context.LockService;
+try {
+  let paymentInvoice = {
+    id: 'QA-LAB-INV-PAYMENT-0001',
+    docNo: 'INV-CSK-2026-00001',
+    status: 'draft',
+    total: 1000000
+  };
+  let paymentRowsForTest = [];
+  const insertedPaymentRows = [];
+  context.erpReadSheetData_ = (_ss, name) => {
+    if (name === 'Invoices') return [paymentInvoice];
+    if (name === 'Invoice_Payments') return paymentRowsForTest;
+    if (name === 'Finance') return [];
+    return [];
+  };
+  context.erpEnsureSheet_ = () => {};
+  context.erpInsertRecord_ = (_ss, name, row) => insertedPaymentRows.push({ name, row });
+  context.LockService = {
+    getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+  };
+  const paymentPayload = {
+    id: 'QA-LAB-PAYMENT-00000001',
+    invoiceId: paymentInvoice.id,
+    paymentDate: '2026-12-13',
+    paymentType: 'dp',
+    method: 'transfer',
+    amount: 300000,
+    reference: '',
+    notes: ''
+  };
+  const draftPayment = context.erpRecordInvoicePayment_({}, paymentPayload, { email: 'owner@example.test' });
+  assert.equal(draftPayment.duplicate, false, 'confirmed DP against a Draft invoice remains supported');
+  assert.equal(insertedPaymentRows.length, 2, 'one payment ledger row and one Finance row are written');
+
+  paymentInvoice = { ...paymentInvoice, status: 'approved' };
+  assert.throws(
+    () => context.erpRecordInvoicePayment_({}, { ...paymentPayload, id: 'QA-LAB-PAYMENT-00000002' }, { email: 'owner@example.test' }),
+    /INVOICE_STATUS_NOT_PAYABLE/,
+    'unsupported invoice statuses cannot accept new payments'
+  );
+
+  paymentInvoice = { ...paymentInvoice, status: 'draft' };
+  paymentRowsForTest = [
+    { id: 'QA-LAB-PAYMENT-DUPLICATE', invoiceId: paymentInvoice.id, amount: 100000 },
+    { id: 'QA-LAB-PAYMENT-DUPLICATE', invoiceId: paymentInvoice.id, amount: 100000 }
+  ];
+  assert.throws(
+    () => context.erpRecordInvoicePayment_({}, { ...paymentPayload, id: 'QA-LAB-PAYMENT-00000003' }, { email: 'owner@example.test' }),
+    /INVOICE_PAYMENT_LEDGER_INVALID/,
+    'a malformed existing ledger blocks new payment recording'
+  );
+} finally {
+  context.erpReadSheetData_ = savedPaymentRead;
+  context.erpEnsureSheet_ = savedPaymentEnsure;
+  context.erpInsertRecord_ = savedPaymentInsert;
+  context.LockService = savedLockService;
+}
+
 const savedReadSheetData = context.erpReadSheetData_;
 const savedEnsureSheet = context.erpEnsureSheet_;
 const savedParseSnapshot = context.erpParseCostSheetSnapshotValue_;
