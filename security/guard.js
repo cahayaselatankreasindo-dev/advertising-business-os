@@ -244,7 +244,7 @@
     document.querySelectorAll('.pillar-finance,.pillar-marketing,.pillar-riset,.pillar-marketing-mob').forEach(function (el) {
       el.style.display = isTeam ? 'none' : '';
     });
-    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents'];
+    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'];
     document.querySelectorAll('[onclick]').forEach(function (el) {
       var source = el.getAttribute('onclick') || '';
       var match = source.match(/(?:nav|mobileGo)\(['"]([^'"]+)['"]\)/);
@@ -407,7 +407,7 @@
       status('Login diperlukan.');
       return false;
     }
-    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents'].indexOf(page) >= 0) {
+    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'].indexOf(page) >= 0) {
       if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
       return false;
     }
