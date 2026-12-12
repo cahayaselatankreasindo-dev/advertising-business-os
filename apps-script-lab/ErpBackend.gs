@@ -1346,6 +1346,13 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     var supplierName = String(service.supplierName || "").trim();
     var priceSource = String(service.priceSource || "").trim();
     var priceDate = String(service.priceDate || "").trim();
+    if (service.priceDate instanceof Date && !isNaN(service.priceDate.getTime())) {
+      priceDate = service.priceDate.toISOString().slice(0, 10);
+      service.priceDate = priceDate;
+    } else if (/^\d{4}-\d{2}-\d{2}T/.test(priceDate)) {
+      priceDate = priceDate.slice(0, 10);
+      service.priceDate = priceDate;
+    }
     var priorService = existingServicesById[id];
     var priorSupplierId = String(priorService && priorService.supplierId || "").trim();
     var priorSupplierName = String(priorService && priorService.supplierName || "").trim();
