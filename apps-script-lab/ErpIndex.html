@@ -337,7 +337,7 @@
     try { localStorage.setItem('csk_gas_url', window.CSK_GAS_API_URL); } catch (e) {}
   </script>
   <script><?!= cskPrivateInclude_('AppsScriptBridge'); ?></script>
-  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@18d8d505d8b0ace2d02dc4ec1f67333c731e2d12/sync-safe-erp.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@402ec5f3e89b8efe7861b1124839bddd6270f7ad/sync-safe-erp.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@d0aba8ade30081344e2d1ce4eea4edc843a32e8f/security/guard-erp-lab.js" defer></script>
   <script src="./project-profitability-engine.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@099819e07b05f10ee216f4d161d3ba16e9bc4be5/lab-erp-assets/finance-engine.js"></script>
@@ -388,6 +388,7 @@
       </button>
       <button onclick="nav('services')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-cubes w-5 text-violet-400"></i> Layanan CSK</button>
       <button onclick="nav('purchasing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-shopping-cart w-5 text-orange-400"></i> Purchasing & PO</button>
+      <button onclick="nav('suppliers')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-truck w-5 text-amber-500"></i> Supplier Master</button>
       <button onclick="nav('hpp')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-calculator w-5 text-cyan-400"></i> HPP & Material
       </button>
@@ -699,6 +700,12 @@
         <div id="po-list" class="space-y-3"></div>
       </section>
 
+      <!-- SUPPLIER MASTER -->
+      <section id="page-suppliers" class="page-content hidden space-y-6 pillar-finance">
+        <div><span class="inline-flex px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Procurement Master Data</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Supplier Master CSK</h1><p class="text-sm text-slate-500">Kelola data pemasok, penawaran, kualitas, dan bukti verifikasi. Hanya Owner yang dapat melihat atau mengubah direktori ini.</p></div>
+        <div id="supplier-master-app" class="space-y-5"><div class="bg-white border rounded-xl p-6 text-sm text-slate-500">Memuat Supplier Master...</div></div>
+      </section>
+
       <!-- HPP & MATERIAL CALCULATOR -->
       <section id="page-hpp" class="page-content hidden space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-3"><div><span class="inline-flex px-2 py-1 rounded bg-cyan-100 text-cyan-800 text-[10px] font-bold uppercase">Kalkulasi Produksi</span>
@@ -974,6 +981,7 @@
           <button onclick="mobileGo('inventory')"><i class="fa fa-archive"></i>Inventory & Stok</button>
           <button onclick="mobileGo('services')"><i class="fa fa-cubes"></i>Layanan CSK</button>
           <button onclick="mobileGo('purchasing')"><i class="fa fa-shopping-cart"></i>Purchasing & PO</button>
+          <button onclick="mobileGo('suppliers')" class="pillar-finance"><i class="fa fa-truck"></i>Supplier Master</button>
           <button onclick="mobileGo('clients')"><i class="fa fa-users"></i>Klien</button>
           <button onclick="mobileGo('finance')" class="pillar-finance"><i class="fa fa-line-chart"></i>Keuangan</button>
           <button onclick="mobileGo('marketing')" class="pillar-marketing-mob"><i class="fa fa-bullhorn"></i>Iklan</button>
@@ -1485,6 +1493,7 @@
       legacyCostings: [],
       projectCosts: [],
       services: [],
+      suppliers: [],
       purchaseOrders: [],
       quotationSnapshots: [],
       quotations: [],
@@ -1520,6 +1529,7 @@
           db.legacyCostings = parsed.legacyCostings || [];
           db.projectCosts = parsed.projectCosts || [];
           db.services = parsed.services || [];
+          db.suppliers = parsed.suppliers || [];
           db.purchaseOrders = parsed.purchaseOrders || [];
           db.quotationSnapshots = parsed.quotationSnapshots || [];
           db.quotations = parsed.quotations || [];
@@ -1676,6 +1686,7 @@
         if (page === 'hpp') renderHpp();
         if (page === 'services') renderServices();
         if (page === 'purchasing') renderPurchasing();
+        if (page === 'suppliers' && window.CSKSupplierMaster) window.CSKSupplierMaster.render();
         if (page === 'sales-orders' && typeof window.renderSalesOrders === 'function') window.renderSalesOrders();
         if (page === 'inventory' && typeof window.renderInventory === 'function') window.renderInventory();
       } catch (error) {
@@ -1795,6 +1806,7 @@
       renderProjects();
       renderProjectProfitability();
       renderPurchasing();
+      if (window.CSKSupplierMaster) window.CSKSupplierMaster.render();
       if (window.renderSalesOrders) window.renderSalesOrders();
       if (window.renderInventory) window.renderInventory();
       renderFinance();
@@ -3753,6 +3765,27 @@
       toast: function (message, isError) { showToast(message, !!isError); }
     };
 
+    window.CSKSupplierMasterBridge = {
+      getData: function () { return { suppliers: db.suppliers || [] }; },
+      isOwner: function () { return isOwnerSession(); },
+      save: async function () {
+        if (!isOwnerSession()) throw new Error('FORBIDDEN_SUPPLIER_WRITE');
+        saveDB(true);
+        if (!window.CSKAuth || !window.CSKAuth.isReady || !window.CSKAuth.isReady()) {
+          throw new Error('Login dan koneksi Google Sheets harus aktif sebelum menyimpan Supplier Master.');
+        }
+        var verified = await window.CSKAuth.sync(true);
+        if (!verified) throw new Error('Supplier Master belum terverifikasi di Google Sheets.');
+        return true;
+      },
+      replaceSuppliers: function (rows) {
+        if (!isOwnerSession()) throw new Error('FORBIDDEN_SUPPLIER_WRITE');
+        db.suppliers = Array.isArray(rows) ? rows : [];
+        saveDB(true);
+      },
+      toast: function (message, isError) { showToast(message, !!isError); }
+    };
+
     window.CSKInventoryBridge = {
       getData: function () {
         return { materials: db.materials || [], projects: db.projects || [], costSheets: db.costSheets || [], salesOrders: db.salesOrders || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] };
@@ -3826,6 +3859,7 @@
   <script src="./csk-pdf.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@fc10e8d6b1efc6bd8435d2dc7a473e61a928fddd/lab-erp-assets/material-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@f0ccc673b07568feb7236104a131780aff240d22/lab-erp-assets/supplier-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@a539c6f4ce579ce58aa795b3274273a719392b38/lab-erp-assets/commercial-documents.js"></script>
