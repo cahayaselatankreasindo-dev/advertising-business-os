@@ -440,7 +440,7 @@ assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must ex
 assert.match(erpIndex, /@8032c8029cd3067f9705fb4c686d61ea1ff2d453\\/lab-erp-assets\\/material-master\\.js/, 'Material Master UI must load from an immutable CDN commit');
 assert.match(erpIndex, /materialSnapshot:\\{[^}]*supplierId:material\\.supplierId/, 'HPP material snapshot must preserve Supplier Master identity');
 assert.match(erpIndex, /suppliers: db\\.suppliers \\|\\| \\[\\]/, 'Material Master bridge must expose Supplier Master rows');
-assert.match(materialMasterUi, /id=\"mm-supplierId\"/, 'Material Master must expose the Supplier Master selector');
+assert.match(materialMasterUi, /id=\"mm-supplier-id\"/, 'Material Master must expose the Supplier Master selector');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
 for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', 'tinyfish-service.test.cjs']) {
