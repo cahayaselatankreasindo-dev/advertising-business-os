@@ -1344,6 +1344,9 @@ function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRow
     if (!material || typeof material !== "object" || Array.isArray(material)) throw new Error("INVALID_MATERIAL");
     var id = String(material.id || "").trim();
     if (!id) throw new Error("MATERIAL_ID_REQUIRED");
+    var priceSource = String(material.priceSource || "").trim();
+    if (priceSource.length > 500 || /^\\s*[=+\\-@]/.test(priceSource)) throw new Error("MATERIAL_PRICE_SOURCE_INVALID");
+    material.priceSource = priceSource;
     var existing = existingById[id];
     var supplierId = String(material.supplierId || "").trim();
     var priorSupplierId = String(existing && existing.supplierId || "").trim();
