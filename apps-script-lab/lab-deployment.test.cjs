@@ -137,6 +137,11 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
   assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
     'private LAB must load the pinned, versioned ' + asset + ' asset');
 }
+const salesOrderAssetCommit = '5a4833a963ea74e332f379f5a1542752e8f01f57';
+for (const asset of ['sales-order-engine.js', 'sales-orders.js']) {
+  assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrderAssetCommit + '/lab-erp-assets/' + asset),
+    'private LAB must load the verified Sales Order ' + asset + ' asset');
+}
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
 assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?height:\s*24px/,
