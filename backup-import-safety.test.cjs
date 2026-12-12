@@ -128,4 +128,102 @@ assert.ok(html.includes('saveDB(true);') && html.includes('await window.CSKAuth.
 assert.ok(html.includes('Jangan muat ulang aplikasi; periksa status lalu coba lagi.'),
   'a failed cloud verification must not be presented as a successful restore');
 
-process.stdout.write('Backup import safety: schema, IDs, server-managed ledgers, backend URL and authenticated restore checks passed.\n');
+async function runImportFlowRegression() {
+  const restoreSource = constants[0] +
+    extractFunction('validateBusinessOsBackup') +
+    extractFunction('importData') +
+    '\nglobalThis.importData = importData;';
+
+  function makeHarness({ syncResult = true, syncError = null, auth = undefined } = {}) {
+    const events = [];
+    const readers = [];
+    const authBridge = auth === undefined
+      ? {
+          getIdentity: () => ({ email: 'owner@example.test', role: 'owner' }),
+          async sync() {
+            events.push({ type: 'sync' });
+            if (syncError) throw new Error(syncError);
+            return syncResult;
+          }
+        }
+      : auth;
+    const context = {
+      window: { CSKAuth: authBridge },
+      FileReader: class {
+        constructor() { readers.push(this); }
+        readAsText(file) { this.file = file; }
+      },
+      db: JSON.parse(JSON.stringify(current)),
+      saveDB(skipCloudSync) { events.push({ type: 'save', skipCloudSync }); },
+      showToast(message, isError) {
+        events.push({ type: 'toast', message: String(message), isError: !!isError });
+      }
+    };
+    vm.createContext(context);
+    vm.runInContext(restoreSource, context);
+    const input = { files: [{ name: 'backup.json' }], value: 'backup.json' };
+    context.importData({ target: input });
+    assert.equal(readers.length, 1, 'import must create one FileReader');
+    return { events, reader: readers[0], input };
+  }
+
+  const success = makeHarness({ syncResult: true });
+  await success.reader.onload({ target: { result: JSON.stringify(backup) } });
+  const successToastIndex = success.events.findIndex(event =>
+    event.type === 'toast' && !event.isError && /Backup dipulihkan dan sinkronisasi cloud terverifikasi/.test(event.message)
+  );
+  const syncIndex = success.events.findIndex(event => event.type === 'sync');
+  assert.ok(syncIndex >= 0, 'valid restore must request authenticated cloud sync');
+  assert.ok(successToastIndex > syncIndex, 'success must be reported only after sync verification returns true');
+  assert.equal(success.events.filter(event => event.type === 'save').length, 1);
+  assert.equal(success.events.find(event => event.type === 'save').skipCloudSync, true);
+  assert.equal(success.input.value, '', 'file input resets after successful restore');
+
+  const rejected = makeHarness({ syncResult: false });
+  await rejected.reader.onload({ target: { result: JSON.stringify(backup) } });
+  assert.ok(rejected.events.some(event =>
+    event.type === 'toast' && event.isError && /sinkronisasi cloud belum terverifikasi/i.test(event.message)
+  ), 'false read-back must show an explicit verification warning');
+  assert.ok(!rejected.events.some(event =>
+    event.type === 'toast' && /Backup dipulihkan dan sinkronisasi cloud terverifikasi/.test(event.message)
+  ), 'false read-back must never report restore success');
+  assert.equal(rejected.input.value, '', 'file input resets after failed verification');
+
+  const thrown = makeHarness({ syncError: 'read-back unavailable' });
+  await thrown.reader.onload({ target: { result: JSON.stringify(backup) } });
+  assert.ok(thrown.events.some(event =>
+    event.type === 'toast' && event.isError && /read-back unavailable/.test(event.message)
+  ), 'a rejected sync promise must surface as a restore error');
+  assert.ok(!thrown.events.some(event =>
+    event.type === 'toast' && /Backup dipulihkan dan sinkronisasi cloud terverifikasi/.test(event.message)
+  ), 'a rejected sync promise must never report restore success');
+  assert.equal(thrown.input.value, '', 'file input resets after a rejected sync promise');
+
+  const invalid = makeHarness();
+  await invalid.reader.onload({ target: { result: JSON.stringify({ format: 'unknown' }) } });
+  assert.equal(invalid.events.filter(event => event.type === 'save').length, 0,
+    'invalid backup must not replace or save the local database');
+  assert.equal(invalid.events.filter(event => event.type === 'sync').length, 0,
+    'invalid backup must not call cloud sync');
+  assert.ok(invalid.events.some(event => event.type === 'toast' && event.isError),
+    'invalid backup must report an error');
+  assert.equal(invalid.input.value, '', 'file input resets after invalid backup');
+
+  const noSession = makeHarness({ auth: null });
+  await noSession.reader.onload({ target: { result: JSON.stringify(backup) } });
+  assert.equal(noSession.events.filter(event => event.type === 'save').length, 0,
+    'missing session bridge must not save restored data');
+  assert.equal(noSession.events.filter(event => event.type === 'sync').length, 0,
+    'missing session bridge must not attempt cloud sync');
+  assert.ok(noSession.events.some(event =>
+    event.type === 'toast' && event.isError && /Sesi cloud belum siap/.test(event.message)
+  ), 'missing session bridge must report that restore did not start');
+  assert.equal(noSession.input.value, '', 'file input resets when the session bridge is unavailable');
+
+  process.stdout.write('Backup import safety: schema, IDs, server-managed ledgers, and async authenticated restore verification passed.\n');
+}
+
+runImportFlowRegression().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
