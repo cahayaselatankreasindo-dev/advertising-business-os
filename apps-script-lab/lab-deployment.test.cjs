@@ -430,7 +430,7 @@ assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
 assert.match(erpIndex, /id="page-suppliers"/, 'private ERP shell must include the Supplier Master page');
 assert.match(erpIndex, /window\.CSKSupplierMasterBridge/, 'Supplier Master must use the ERP bridge');
-assert.match(erpIndex, /supplier-master\.js/, 'Supplier Master UI must load as a pinned static asset');
+assert.match(erpIndex, /@[0-9a-f]{40}\/lab-erp-assets\/supplier-master\.js/, 'Supplier Master UI must load from an immutable CDN commit');
 assert.match(erpIndex, /402ec5f3e89b8efe7861b1124839bddd6270f7ad\/sync-safe-erp\.js/, 'ERP shell must load the supplier-aware Safe Sync contract');
 assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers sheet');
 assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
