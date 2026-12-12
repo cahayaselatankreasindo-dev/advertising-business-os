@@ -79,9 +79,9 @@
   }
   function ensureNavigation() {
     const desktop = root.document.querySelector('aside nav');
-    if (desktop && !root.document.getElementById('nav-suppliers')) desktop.insertAdjacentHTML('beforeend', '<button id="nav-suppliers" onclick="nav(\\'suppliers\\')" class="nav-btn pillar-supplier w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-truck w-5 text-orange-400"></i> Supplier Master</button>');
+    if (desktop && !root.document.getElementById('nav-suppliers')) desktop.insertAdjacentHTML('beforeend', '<button id="nav-suppliers" onclick="nav(\'suppliers\')" class="nav-btn pillar-supplier w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-truck w-5 text-orange-400"></i> Supplier Master</button>');
     const mobile = root.document.querySelector('.csk-mobile-more-grid');
-    if (mobile && !root.document.getElementById('mobile-nav-suppliers')) mobile.insertAdjacentHTML('beforeend', '<button id="mobile-nav-suppliers" onclick="mobileGo(\\'suppliers\\')" class="pillar-supplier"><i class="fa fa-truck"></i>Supplier Master</button>');
+    if (mobile && !root.document.getElementById('mobile-nav-suppliers')) mobile.insertAdjacentHTML('beforeend', '<button id="mobile-nav-suppliers" onclick="mobileGo(\'suppliers\')" class="pillar-supplier"><i class="fa fa-truck"></i>Supplier Master</button>');
   }
   function openEditor(item) {
     const page = root.document.getElementById('supplier-editor');
