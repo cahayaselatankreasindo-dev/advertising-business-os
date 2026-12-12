@@ -210,7 +210,7 @@ assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lea
 } }), /PRIVACY_CONSENT_REQUIRED/);
 [
   '=1+1',
-  '+HYPERLINK("https://evil.example","click")',
+  '+SUM(A1)',
   '-1+1',
   '@SUM(1,1)',
   '  =1+1',
