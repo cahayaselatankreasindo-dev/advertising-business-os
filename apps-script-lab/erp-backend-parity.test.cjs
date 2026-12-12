@@ -344,7 +344,9 @@ setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
 });
 const validateSuppliers = context.erpValidateSuppliersBeforeMerge_;
 const validateSupplierDate = context.erpSupplierIsValidDate_;
-const validateServices = context.erpValidateServicesBeforeMerge_;
+const ownerIdentity = { email: 'owner@example.test', role: 'owner' };
+const validateServices = (rows, suppliers, existing, identity) =>
+  backendServiceValidator(rows, suppliers || [], existing || [], identity || ownerIdentity);
 
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
@@ -549,6 +551,48 @@ assert.equal(
   validateServices([Object.assign({}, validService)], [inactiveServiceSupplier], [{ id: validService.id, supplierId: serviceSupplier.id }]),
   true,
   'Existing historical links to archived suppliers must remain valid'
+);
+
+const teamIdentity = { email: 'team@example.test', role: 'team' };
+const existingLinkedService = Object.assign({}, validService);
+const teamUnchangedService = Object.assign({}, validService, { basePrice: 175000 });
+assert.equal(
+  validateServices([teamUnchangedService], [serviceSupplier], [existingLinkedService], teamIdentity),
+  true,
+  'Team may sync unchanged supplier provenance while editing the selling price'
+);
+for (const change of [
+  { costPrice: 80000 },
+  { supplierId: '' },
+  { priceSource: 'Changed by Team' },
+  { priceDate: '2026-12-14' }
+]) {
+  assert.throws(
+    () => validateServices([Object.assign({}, validService, change)], [serviceSupplier], [existingLinkedService], teamIdentity),
+    /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+  );
+}
+assert.throws(
+  () => validateServices([Object.assign({}, validService, { id: 'QA-LAB-SVC-TEAM-NEW' })], [serviceSupplier], [], teamIdentity),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/,
+  'Team cannot create a new supplier-linked service'
+);
+assert.equal(
+  validateServices([{
+    id: 'QA-LAB-SVC-TEAM-INTERNAL',
+    name: 'Internal Labor',
+    category: 'Internal',
+    basePrice: 100000,
+    costPrice: 50000,
+    supplierId: '',
+    supplierName: '',
+    priceSource: '',
+    priceDate: '',
+    status: 'active',
+    recordType: 'service'
+  }], [], [], teamIdentity),
+  true,
+  'Team may create non-supplier internal services'
 );
 const noRecordedSupplierPrice = Object.assign({}, validService, {
   id: 'QA-LAB-SVC-VALID-002',
