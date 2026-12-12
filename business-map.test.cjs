@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const businessMap = require('./business-map.js');
 const appHtml = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
 const businessMapSource = fs.readFileSync(require('node:path').join(__dirname, 'business-map.js'), 'utf8');
+const serviceWorker = fs.readFileSync(require('node:path').join(__dirname, 'sw.js'), 'utf8');
 
 const sample = {
   leads: [
@@ -304,6 +305,143 @@ test('Business Map exposes invoice aging with source and cash distinction labels
   assert.ok(businessMapSource.includes('Piutang Invoice & Aging'));
   assert.ok(businessMapSource.includes('Sumber: Invoices + Invoice_Payments'));
   assert.ok(businessMapSource.includes('Nilai invoice bukan kas masuk.'));
+});
+
+
+test('project profitability separates saved HPP, recorded legacy costs, and verified invoice cash', function () {
+  const result = businessMap.buildProjectProfitability(
+    [
+      { id: 'P-1', title: 'Booth Alpha', client: 'PT Alpha', value: 100000000 },
+      { id: 'P-2', title: 'Signage Beta', value: 0 }
+    ],
+    [
+      { id: 'HPP-1', projectId: 'P-1', materialTotal: 30000000, labor: 20000000, other: 10000000, total: 60000000, updatedAt: '2026-12-01' }
+    ],
+    [
+      { id: 'C-1', projectId: 'P-1', category: 'Tenaga kerja', amount: 12000000 },
+      { id: 'C-2', projectId: 'P-1', category: 'Vendor', qty: 2, unitPrice: 3000000 }
+    ],
+    [
+      { id: 'INV-1', projectId: 'P-1', status: 'sent', total: 100000000 },
+      { id: 'INV-DRAFT', projectId: 'P-1', status: 'draft', total: 5000000 },
+      { id: 'INV-2', projectId: 'P-2', status: 'sent', total: 20000000 }
+    ],
+    [
+      { id: 'PAY-1', invoiceId: 'INV-1', amount: 25000000 },
+      { id: 'PAY-DRAFT', invoiceId: 'INV-DRAFT', amount: 9000000 },
+      { id: 'PAY-2', invoiceId: 'INV-2', amount: 5000000 }
+    ]
+  );
+  const alpha = result.projects.find(row => row.projectId === 'P-1');
+  assert.equal(alpha.contractValue, 100000000);
+  assert.equal(alpha.revenueSource, 'project_value');
+  assert.equal(alpha.hpp.total, 60000000);
+  assert.equal(alpha.estimatedProfit, 40000000);
+  assert.equal(alpha.estimatedMarginPct, 40);
+  assert.equal(alpha.recordedCost, 18000000);
+  assert.equal(alpha.recordedCostBalance, 82000000);
+  assert.equal(alpha.cashReceived, 25000000);
+  assert.equal(alpha.nonIssuedPaymentCount, 1);
+  const beta = result.projects.find(row => row.projectId === 'P-2');
+  assert.equal(beta.contractValue, 20000000);
+  assert.equal(beta.revenueSource, 'issued_invoices');
+  assert.equal(beta.hpp, null);
+  assert.equal(beta.estimatedProfit, null);
+  assert.equal(beta.cashReceived, 5000000);
+  assert.equal(result.totals.projectCount, 2);
+  assert.equal(result.totals.analyzableCount, 1);
+  assert.equal(result.totals.contractValue, 100000000);
+  assert.equal(result.totals.estimatedHpp, 60000000);
+  assert.equal(result.totals.estimatedProfit, 40000000);
+  assert.equal(result.totals.cashReceived, 30000000);
+});
+
+test('project profitability excludes duplicate and invalid legacy costs and duplicate payments', function () {
+  const result = businessMap.buildProjectProfitability(
+    [{ id: 'P-1', title: 'Project', value: 50000000 }],
+    [{ id: 'HPP-1', projectId: 'P-1', materialTotal: 10000000, labor: 5000000, other: 0, total: 15000000 }],
+    [
+      { id: 'C-DUP', projectId: 'P-1', amount: 10000000 },
+      { id: 'C-DUP', projectId: 'P-1', amount: 10000000 },
+      { id: 'C-BAD', projectId: 'P-1', amount: 'invalid', qty: 2, unitPrice: 10000 },
+      { id: '', projectId: 'P-1', amount: 5000000 }
+    ],
+    [{ id: 'INV-1', projectId: 'P-1', status: 'sent', total: 50000000 }],
+    [
+      { id: 'PAY-DUP', invoiceId: 'INV-1', amount: 5000000 },
+      { id: 'PAY-DUP', invoiceId: 'INV-1', amount: 5000000 },
+      { id: 'PAY-OK', invoiceId: 'INV-1', amount: 10000000.5 }
+    ]
+  );
+  const row = result.projects[0];
+  assert.equal(row.recordedCost, 0, 'duplicate cost IDs are excluded instead of counted twice');
+  assert.equal(row.duplicateCostCount, 1);
+  assert.equal(row.invalidCostCount, 2);
+  assert.equal(row.cashReceived, 0, 'duplicate and fractional payment rows are excluded');
+  assert.equal(row.duplicatePaymentCount, 1);
+  assert.equal(row.invalidPaymentCount, 1);
+  assert.equal(result.totals.costAnomalyCount, 3);
+  assert.equal(result.totals.invoiceAnomalyCount, 2);
+});
+
+test('project profitability does not mutate frozen source collections', function () {
+  const input = {
+    projects: Object.freeze([Object.freeze({ id: 'P-1', title: 'Frozen', value: 100000 })]),
+    costSheets: Object.freeze([Object.freeze({ id: 'H-1', projectId: 'P-1', materialTotal: 20000, labor: 10000, other: 0, total: 30000 })]),
+    projectCosts: Object.freeze([Object.freeze({ id: 'C-1', projectId: 'P-1', amount: 10000 })]),
+    invoices: Object.freeze([Object.freeze({ id: 'I-1', projectId: 'P-1', status: 'sent', total: 100000 })]),
+    invoicePayments: Object.freeze([Object.freeze({ id: 'PAY-1', invoiceId: 'I-1', amount: 50000 })])
+  };
+  const before = JSON.stringify(input);
+  businessMap.buildProjectProfitability(input.projects, input.costSheets, input.projectCosts, input.invoices, input.invoicePayments);
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('Business Map exposes project profitability with source and estimate limitations', function () {
+  assert.ok(businessMapSource.includes('buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments)'));
+  assert.ok(businessMapSource.includes('Profitabilitas Proyek'));
+  assert.ok(businessMapSource.includes('Laba estimasi HPP'));
+  assert.ok(businessMapSource.includes('Purchase Order tidak dianggap sebagai biaya aktual'));
+});
+
+
+test('project profitability flags duplicate invoices and invoice-level overpayments without offsetting them', function () {
+  const result = businessMap.buildProjectProfitability(
+    [{ id: 'P-1', title: 'Project Integrity', value: 500000 }],
+    [],
+    [],
+    [
+      { id: 'INV-DUP', projectId: 'P-1', status: 'sent', total: 100000 },
+      { id: 'INV-DUP', projectId: 'P-1', status: 'sent', total: 100000 },
+      { id: 'INV-OVER', projectId: 'P-1', status: 'sent', total: 100000 }
+    ],
+    [{ id: 'PAY-OVER', invoiceId: 'INV-OVER', amount: 150000 }]
+  );
+  const row = result.projects[0];
+  assert.equal(row.duplicateInvoiceCount, 1);
+  assert.equal(row.invoiceCount, 1);
+  assert.equal(row.cashReceived, 150000);
+  assert.equal(row.overpaidInvoiceCount, 1);
+  assert.equal(result.totals.invoiceAnomalyCount, 2);
+});
+
+test('ordinary draft invoices are disclosed but do not count as ledger anomalies without draft payments', function () {
+  const result = businessMap.buildProjectProfitability(
+    [{ id: 'P-1', title: 'Project', value: 100000 }],
+    [],
+    [],
+    [{ id: 'INV-DRAFT', projectId: 'P-1', status: 'draft', total: 100000 }],
+    []
+  );
+  assert.equal(result.projects[0].nonIssuedInvoiceCount, 1);
+  assert.equal(result.totals.nonIssuedInvoiceCount, 1);
+  assert.equal(result.totals.invoiceAnomalyCount, 0);
+});
+
+
+test('PWA cache is versioned for the new Business Map asset', function () {
+  assert.ok(serviceWorker.includes("csk-business-os-v3.2.8"));
+  assert.ok(serviceWorker.includes("'./business-map.js'"));
 });
 
 console.log('Business Map v1 tests completed.');
