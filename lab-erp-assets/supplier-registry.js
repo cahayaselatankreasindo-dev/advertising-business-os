@@ -163,7 +163,10 @@
       if (item.minimumOrder !== '' && item.minimumOrder !== null && item.minimumOrder !== undefined) commercial.push('MOQ ' + text(item.minimumOrder));
       if (item.leadTimeDays !== '' && item.leadTimeDays !== null && item.leadTimeDays !== undefined) commercial.push('Lead time ' + text(item.leadTimeDays) + ' hari');
       const verification = status === 'verified'
-        ? '<p class="mt-2 text-[11px] text-emerald-700">Diverifikasi oleh ' + escapeHtml(item.verifiedBy) + ' · ' + escapeHtml(item.lastVerifiedAt) + '</p>'
+        ? '<p class="mt-2 text-[11px] text-emerald-700">Diverifikasi oleh ' + escapeHtml(item.verifiedBy) + ' · ' + escapeHtml(item.lastVerifiedAt) + '</p><p class="mt-1 text-[11px] text-emerald-700 break-words">Sumber verifikasi: ' + escapeHtml(item.verificationSource) + '</p>'
+        : '';
+      const contactSource = item.sourceOfContact
+        ? '<p class="mt-1 text-[11px] text-slate-400 break-words">Sumber kontak: ' + escapeHtml(item.sourceOfContact) + '</p>'
         : '';
       const review = item.nextReviewAt
         ? '<p class="mt-1 text-[11px] text-slate-500">Review berikutnya: ' + escapeHtml(item.nextReviewAt) + '</p>'
@@ -180,7 +183,7 @@
           (item.location || item.deliveryCoverage ? '<p class="mt-1 text-[11px] text-slate-500 break-words">' + escapeHtml([item.location, item.deliveryCoverage].filter(Boolean).join(' · ')) + '</p>' : '') +
           (commercial.length ? '<p class="mt-1 text-[11px] text-slate-600">' + escapeHtml(commercial.join(' · ')) + '</p>' : '') +
           (item.qualityNotes || item.reliabilityNotes ? '<p class="mt-1 text-[11px] text-slate-500 break-words">' + escapeHtml([item.qualityNotes, item.reliabilityNotes].filter(Boolean).join(' · ')) + '</p>' : '') +
-          verification + review + '</div>' +
+          contactSource + verification + review + '</div>' +
           '<div class="flex sm:flex-col gap-2 shrink-0"><button type="button" data-supplier-edit="' + id + '" class="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white">Edit</button>' + deactivate + '</div>' +
         '</div></article>';
     }).join('');
