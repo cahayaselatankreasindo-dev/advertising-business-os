@@ -71,6 +71,7 @@ assert.equal(backendContext.autoTriggerPillars(ss).disabled, true, 'automation r
 
 // Frontend conversion: stable project/client IDs, repair on repeat, and client totals.
 const frontendContext = {
+  serverRole: 'owner',
   db: {
     leads: [{
       id: 'lead-42', name: 'PT Contoh Klien', phone: '628123456789',
@@ -87,6 +88,8 @@ const frontendContext = {
 };
 vm.createContext(frontendContext);
 const frontendFunctions = [
+  extractFunction(html, 'isOwnerSession'),
+  extractFunction(html, 'requireOwnerAction'),
   extractFunction(html, 'stableLeadEntityId'),
   extractFunction(html, 'normalizedClientName'),
   extractFunction(html, 'convertLeadToWon')
@@ -127,4 +130,29 @@ assert.equal(frontendContext.db.clients.length, 1, 'normalized existing client i
 assert.equal(frontendContext.db.clients[0].projectsCount, 2);
 assert.equal(frontendContext.db.clients[0].totalSpend, 9000000);
 
-console.log('CSK Deal Won idempotency and cash-accounting checks passed.');
+
+
+// Team cannot invoke the Owner-only conversion action.
+let teamSaveCount = 0;
+let teamToast = '';
+const teamContext = {
+  serverRole: 'team',
+  db: {
+    leads: [{ id: 'team-lead-1', name: 'PT Team', phone: '628111', value: 3000000, status: 'new' }],
+    clients: [],
+    projects: [],
+    finance: []
+  },
+  saveDB: () => { teamSaveCount++; },
+  showToast: message => { teamToast = message; }
+};
+vm.createContext(teamContext);
+vm.runInContext(frontendFunctions, teamContext);
+teamContext.convertLeadToWon('team-lead-1');
+assert.equal(teamContext.db.leads[0].status, 'new', 'Team cannot promote a Lead through Deal conversion');
+assert.equal(teamContext.db.projects.length, 0, 'Team conversion creates no project');
+assert.equal(teamContext.db.clients.length, 0, 'Team conversion creates no client');
+assert.equal(teamSaveCount, 0, 'blocked Team conversion is not persisted');
+assert.match(teamToast, /Owner/i, 'Team receives an Owner-only explanation');
+
+console.log('CSK Deal Won idempotency, Owner-only conversion and cash-accounting checks passed.');
