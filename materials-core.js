@@ -6,15 +6,15 @@ const UNITS=['lembar','batang','meter','m2','m²','kg','gram','liter','ml','pcs'
 const MAX=1e12;
 const str=(v,max=160)=>String(v==null?'':v).trim().slice(0,max);
 function finite(v,label,min=0,max=MAX){if(typeof v==='string'&&v.trim()==='')throw Error(label+' wajib berupa angka.');const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(label+' tidak valid.');return n;}
-function isoDate(v,label){const s=str(v,30);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error(label+' harus berformat YYYY-MM-DD.');return s;}
+function isoDate(v,label){const s=str(v,30);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error(label+' harus berformat YYYY-MM-DD.');return s;}
 function normalizeMaterialCode(value){
- const raw=str(value,60).toUpperCase().replace(/[×X]/g,'X').replace(/\\s+/g,' ').trim();
+ const raw=str(value,60).toUpperCase().replace(/[×X]/g,'X').replace(/\s+/g,' ').trim();
  if(!raw)throw Error('Kode material wajib diisi.');
  const prefix=CODE_PREFIXES.find(p=>raw===p||raw.startsWith(p+' '));
  if(!prefix)throw Error('Prefix kode material tidak dikenal.');
  const suffix=raw.slice(prefix.length).trim();
  if(suffix&&!/^[A-Z0-9][A-Z0-9 ._/-]{0,35}$/.test(suffix))throw Error('Suffix kode material tidak valid.');
- return prefix+(suffix?' '+suffix.replace(/\\s+/g,' '):'');
+ return prefix+(suffix?' '+suffix.replace(/\s+/g,' '):'');
 }
 function validateMaterial(input,options={}){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Data material tidak valid.');
