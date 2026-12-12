@@ -965,11 +965,16 @@ test('legacy insert and update_status enforce expected versions and Owner-only a
     action:'update_status',token:teamToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:originalFingerprint
   });
-  assert.equal(teamUpdate.status,'success');
+  assert.equal(teamUpdate.status,'error');
+  assert.equal(teamUpdate.code,'FORBIDDEN',
+    'Team cannot promote a lead to Deal Won; this action is Owner-only');
   assert.equal(api.tables.Projects.getLastRow(),1,
-    'Team must not trigger Owner-only won-lead automation');
+    'a Team Deal Won attempt must be rejected before Owner automation');
+  const unchangedLead = readOwner().leads.find(row=>row.id===lead.id);
+  assert.equal(unchangedLead.status,'new',
+    'a rejected Team Deal Won attempt must not change the stored lead');
 
-  const updatedLead = readOwner().leads.find(row=>row.id===lead.id);
+  const updatedLead = unchangedLead;
   const ownerUpdate = api.post({
     action:'update_status',token:ownerToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:api.sandbox.stableRecordFingerprint_(updatedLead)
