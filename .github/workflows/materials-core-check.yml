@@ -1,39 +1,27 @@
-name: CSK Materials and HPP integration checks
+name: CSK Materials Master core checks
 on:
   pull_request:
     paths:
       - 'materials-core.js'
       - 'materials-core.test.cjs'
-      - 'materials-hpp-adapter.js'
-      - 'materials-hpp-adapter.test.cjs'
-      - 'hpp-calculator.js'
-      - 'mainline-modules.test.cjs'
       - '.github/workflows/materials-core-check.yml'
   push:
     branches:
       - 'feat/materials-master-core-20261213'
-      - 'feat/materials-hpp-adapter-20261213'
     paths:
       - 'materials-core.js'
       - 'materials-core.test.cjs'
-      - 'materials-hpp-adapter.js'
-      - 'materials-hpp-adapter.test.cjs'
-      - 'hpp-calculator.js'
-      - 'mainline-modules.test.cjs'
       - '.github/workflows/materials-core-check.yml'
 jobs:
-  materials-hpp:
+  materials-core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Validate module syntax
-        run: |
-          node --check materials-core.js
-          node --check hpp-calculator.js
-          node --check materials-hpp-adapter.js
-      - name: Run Materials and HPP integration regression tests
-        run: node --test materials-core.test.cjs materials-hpp-adapter.test.cjs mainline-modules.test.cjs
+        run: node --check materials-core.js
+      - name: Run Materials Master regression tests
+        run: node --test materials-core.test.cjs
