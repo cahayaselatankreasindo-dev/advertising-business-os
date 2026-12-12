@@ -265,7 +265,7 @@ async function main() {
       'let poLines = [];',
       'let qaRole = "owner";',
       'function isOwnerSession() { return qaRole === "owner"; }',
-      'function escapeInvoiceHtml(value) { return String(value == null ? "" : value).replace(/[&<>"\\']/g, function(ch) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\\"":"&quot;", "\\'":"&#39;" })[ch]; }); }',
+      'function escapeInvoiceHtml(value) { const text = String(value == null ? "" : value); return text.replace(/[&<>"]/g, function(ch) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\\"":"&quot;" })[ch]; }).split(String.fromCharCode(39)).join("&#39;"); }',
       'function formatRp(value) { return "Rp " + Number(value || 0).toLocaleString("id-ID"); }',
       'function showToast(message, isError) { window.__qaToast = { message, isError: !!isError }; const el = document.getElementById("toast-msg"); if (el) el.textContent = message; }',
       'function saveDB() { window.__qaSaveCount = (window.__qaSaveCount || 0) + 1; }',
@@ -331,11 +331,8 @@ async function main() {
     assert.match((await page.evaluate(() => window.__qaToast.message)), /sumber dan tanggal harga/i);
 
     // Team may edit unrelated service fields but cannot change supplier cost provenance.
+    await page.evaluate(() => window.__qaSetRole('team'));
     await page.locator('#services-list').getByRole('button', { name: 'Edit layanan' }).click();
-    await page.evaluate(() => {
-      window.__qaSetRole('team');
-      renderServiceSupplierOptions('QA-LAB-SUP-001');
-    });
     await page.locator('#svc-cost').evaluate(el => { if (!el.disabled) throw new Error('Team linked cost control must be disabled'); });
     for (const id of ['svc-supplierId', 'svc-supplierName', 'svc-price-source', 'svc-price-date']) {
       await page.locator('#' + id).evaluate(el => { if (!el.disabled) throw new Error('Team supplier provenance control must be disabled: ' + el.id); });
