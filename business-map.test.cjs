@@ -362,7 +362,7 @@ test('project profitability excludes duplicate and invalid legacy costs and dupl
     [
       { id: 'C-DUP', projectId: 'P-1', amount: 10000000 },
       { id: 'C-DUP', projectId: 'P-1', amount: 10000000 },
-      { id: 'C-BAD', projectId: 'P-1', amount: 'invalid' },
+      { id: 'C-BAD', projectId: 'P-1', amount: 'invalid', qty: 2, unitPrice: 10000 },
       { id: '', projectId: 'P-1', amount: 5000000 }
     ],
     [{ id: 'INV-1', projectId: 'P-1', status: 'sent', total: 50000000 }],
@@ -401,6 +401,40 @@ test('Business Map exposes project profitability with source and estimate limita
   assert.ok(businessMapSource.includes('Profitabilitas Proyek'));
   assert.ok(businessMapSource.includes('Laba estimasi HPP'));
   assert.ok(businessMapSource.includes('Purchase Order tidak dianggap sebagai biaya aktual'));
+});
+
+
+test('project profitability flags duplicate invoices and invoice-level overpayments without offsetting them', function () {
+  const result = businessMap.buildProjectProfitability(
+    [{ id: 'P-1', title: 'Project Integrity', value: 500000 }],
+    [],
+    [],
+    [
+      { id: 'INV-DUP', projectId: 'P-1', status: 'sent', total: 100000 },
+      { id: 'INV-DUP', projectId: 'P-1', status: 'sent', total: 100000 },
+      { id: 'INV-OVER', projectId: 'P-1', status: 'sent', total: 100000 }
+    ],
+    [{ id: 'PAY-OVER', invoiceId: 'INV-OVER', amount: 150000 }]
+  );
+  const row = result.projects[0];
+  assert.equal(row.duplicateInvoiceCount, 1);
+  assert.equal(row.invoiceCount, 1);
+  assert.equal(row.cashReceived, 150000);
+  assert.equal(row.overpaidInvoiceCount, 1);
+  assert.equal(result.totals.invoiceAnomalyCount, 2);
+});
+
+test('ordinary draft invoices are disclosed but do not count as ledger anomalies without draft payments', function () {
+  const result = businessMap.buildProjectProfitability(
+    [{ id: 'P-1', title: 'Project', value: 100000 }],
+    [],
+    [],
+    [{ id: 'INV-DRAFT', projectId: 'P-1', status: 'draft', total: 100000 }],
+    []
+  );
+  assert.equal(result.projects[0].nonIssuedInvoiceCount, 1);
+  assert.equal(result.totals.nonIssuedInvoiceCount, 1);
+  assert.equal(result.totals.invoiceAnomalyCount, 0);
 });
 
 console.log('Business Map v1 tests completed.');
