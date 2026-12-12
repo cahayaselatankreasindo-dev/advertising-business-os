@@ -12,8 +12,8 @@ function el(id){return w.document.getElementById(id);}
 function bridge(){return w.CSKSupplierMasterBridge||null;}
 function currentIdentity(){var b=bridge();return b&&typeof b.getIdentity==='function'?b.getIdentity():null;}
 function todayLocal(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function validPhone(value){var phone=String(value||'');var digits=phone.match(/\\d/g)||[];return !phone||(phone===phone.trim()&&/^\\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone)&&digits.length>=7&&digits.length<=15);}
-function validEmail(value){var email=String(value||'');return !email||(email===email.trim()&&/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email));}
+function validPhone(value){var phone=String(value||'');var digits=phone.match(/\d/g)||[];return !phone||(phone===phone.trim()&&/^\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone)&&digits.length>=7&&digits.length<=15);}
+function validEmail(value){var email=String(value||'');return !email||(email===email.trim()&&/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email));}
 function esc(value){
   return String(value==null?'':value).replace(/[&<>"']/g,function(ch){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
