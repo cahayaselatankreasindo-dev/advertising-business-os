@@ -68,7 +68,7 @@
     document.head.appendChild(style);
     gate = document.createElement('div');
     gate.id = 'csk-auth-gate';
-    gate.innerHTML = "<div id=\"csk-auth-card\"><div style=\"font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em\">CSK BUSINESS OS</div><p style=\"font-size:13px;color:#64748b;margin:7px 0 20px\">Masuk dengan email terdaftar dan PIN pribadi.</p><label for=\"csk-login-email\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px\">Email akun</label><input id=\"csk-login-email\" type=\"email\" autocomplete=\"username\" placeholder=\"nama@email.com\"><label for=\"csk-login-pin\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">PIN (8-12 digit)</label><input id=\"csk-login-pin\" type=\"password\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"12\" autocomplete=\"current-password\" placeholder=\"Masukkan PIN\"><label for=\"csk-backend-url\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">Google Apps Script Web App URL</label><input id=\"csk-backend-url\" type=\"url\" autocomplete=\"url\" placeholder=\"https://script.google.com/macros/s/.../exec\" style=\"font-size:11px\"><button id=\"csk-auth-save-url\" type=\"button\" style=\"margin-top:8px\">Simpan URL Backend</button><button id=\"csk-auth-login\" type=\"button\" style=\"margin-top:12px\">Masuk</button><p id=\"csk-auth-status\" style=\"margin:12px 0 0\">Siapkan URL backend dan masukkan email serta PIN.</p><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0\">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p><div style=\"border-top:1px solid #e2e8f0;margin-top:16px;padding-top:12px\"><button id=\"csk-auth-private\" type=\"button\" style=\"background:#fff;color:#334155;border:1px solid #cbd5e1;width:100%;font-size:12px\">Buka Aplikasi Privat LAB</button><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:7px 0 0\">Khusus deployment LAB privat yang telah ditetapkan. Untuk Production, gunakan tombol Masuk.</p></div></div>";
+    gate.innerHTML = "<div id=\"csk-auth-card\"><div style=\"font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em\">CSK BUSINESS OS</div><p style=\"font-size:13px;color:#64748b;margin:7px 0 20px\">Masuk dengan email terdaftar dan PIN pribadi.</p><label for=\"csk-login-email\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px\">Email akun</label><input id=\"csk-login-email\" type=\"email\" autocomplete=\"username\" placeholder=\"nama@email.com\"><label for=\"csk-login-pin\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">PIN (8-12 digit)</label><input id=\"csk-login-pin\" type=\"password\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"12\" autocomplete=\"current-password\" placeholder=\"Masukkan PIN\"><label for=\"csk-backend-url\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">Google Apps Script Web App URL</label><input id=\"csk-backend-url\" type=\"url\" autocomplete=\"url\" placeholder=\"https://script.google.com/macros/s/.../exec\" style=\"font-size:11px\"><button id=\"csk-auth-save-url\" type=\"button\" style=\"margin-top:8px\">Simpan URL Backend</button><button id=\"csk-auth-login\" type=\"button\" style=\"margin-top:12px\">Masuk</button><p id=\"csk-auth-status\" style=\"margin:12px 0 0\">Siapkan URL backend dan masukkan email serta PIN.</p><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0\">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p><div style=\"border-top:1px solid #e2e8f0;margin-top:16px;padding-top:12px\"><button id=\"csk-auth-private\" type=\"button\" style=\"background:#fff;color:#334155;border:1px solid #cbd5e1;width:100%;font-size:12px\">Buka Aplikasi Privat LAB</button><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:7px 0 0\">Akses hanya ke deployment LAB yang ditetapkan. URL Production tidak diubah; untuk Production, gunakan tombol Masuk.</p></div></div>";
     document.body.appendChild(gate);
     var save = document.getElementById('csk-auth-save-url');
     if (save) save.addEventListener('click', function () {
@@ -360,26 +360,18 @@
     }
   }
   function openPrivateApp() {
-    var urlInput = document.getElementById('csk-backend-url');
-    var url = (urlInput && urlInput.value || apiUrl()).trim();
-    if (!validApiUrl(url)) return status('Masukkan URL Web App Apps Script yang valid.', true);
+    // The private LAB URL is pinned here. Never reuse or overwrite the Production URL setting.
+    var url = 'https://script.google.com/macros/s/' + PRIVATE_LAB_DEPLOYMENT_ID + '/exec';
     if (!isPrivateLabUrl(url)) {
-      return status('Mode privat hanya tersedia untuk deployment LAB yang ditetapkan. Untuk Production, gunakan tombol Masuk.', true);
-    }
-    safeLocalSet(URL_KEY, url);
-    if (typeof db !== 'undefined') {
-      db.settings = db.settings || {};
-      db.settings.googleSheetUrl = url;
+      return status('Konfigurasi deployment LAB tidak valid. Untuk Production, gunakan tombol Masuk.', true);
     }
     try {
       var target = new URL(url);
-      ['sessionId', 'action', 'view'].forEach(function (key) { target.searchParams.delete(key); });
       target.searchParams.set('view', 'app');
-      target.hash = '';
       status('Membuka aplikasi privat LAB…');
       window.location.assign(target.toString());
     } catch (error) {
-      status('URL backend tidak dapat dibuka. Periksa kembali alamat Web App.', true);
+      status('URL deployment LAB tidak dapat dibuka. Hubungi Owner.', true);
     }
   }
 
