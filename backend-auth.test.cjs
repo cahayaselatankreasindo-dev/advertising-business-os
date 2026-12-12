@@ -121,7 +121,7 @@ function extractBackendFunction(name) {
 }
 const roleSandbox = {
   FIELD_MAP: {
-    Leads: {}, Clients: {}, Projects: {}, Invoices: {},
+    Leads: {}, Clients: {}, Projects: {}, Invoices: {}, Suppliers: {},
     Commercial_Quotations: {}, Finance: {}, Invoice_Payments: {}
   }
 };
@@ -139,6 +139,12 @@ vm.runInNewContext(
 assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', quotations: [], invoices: []
 }), true, 'Owner may sync commercial quotations and invoices');
+assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', suppliers: []
+}), true, 'Owner may sync supplier master records');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
+  action: 'sync_all', suppliers: []
+}), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
 assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', leads: [], clients: [], projects: []
 }), true, 'Team retains operational CRM sync access');
