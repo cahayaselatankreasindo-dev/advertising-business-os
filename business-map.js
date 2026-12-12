@@ -371,9 +371,9 @@
       });
       if (!rows.length) return null;
       const row = rows[rows.length - 1];
-      const materialTotal = safeNonNegativeMoney(row.materialTotal);
-      const labor = safeNonNegativeMoney(row.labor);
-      const other = safeNonNegativeMoney(row.other);
+      const materialTotal = safeNonNegativeMoney(row.materialTotal == null || row.materialTotal === '' ? 0 : row.materialTotal);
+      const labor = safeNonNegativeMoney(row.labor == null || row.labor === '' ? 0 : row.labor);
+      const other = safeNonNegativeMoney(row.other == null || row.other === '' ? 0 : row.other);
       if (materialTotal === null || labor === null || other === null) return null;
       let total = safePositiveMoney(row.total);
       if (total === null) {
@@ -413,13 +413,14 @@
           return;
         }
         if (duplicateIds.has(id)) return;
-        let value = row.amount === '' || row.amount === null || row.amount === undefined
-          ? null : safePositiveMoney(row.amount);
-        if (value === null) {
+        let value = null;
+        if (row.amount === '' || row.amount === null || row.amount === undefined) {
           const qty = safePositiveMoney(row.qty);
           const unitPrice = safePositiveMoney(row.unitPrice);
           const calculated = qty !== null && unitPrice !== null ? qty * unitPrice : null;
           value = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+        } else {
+          value = safePositiveMoney(row.amount);
         }
         if (value === null || !Number.isSafeInteger(total + value)) {
           invalidCount += 1;
@@ -449,8 +450,8 @@
       const validInvoices = new Map();
       let invoiceTotal = 0;
       let invalidInvoiceCount = 0;
-      let duplicateInvoiceCount = 0;
       let nonIssuedInvoiceCount = 0;
+      const duplicateInvoiceIds = new Set();
       matching.forEach(function (invoice) {
         const id = String(invoice.id || '').trim();
         const status = normalizeStatus(invoice.status);
@@ -465,7 +466,7 @@
           return;
         }
         if (invoiceIdCounts.get(id) > 1) {
-          duplicateInvoiceCount = Math.max(duplicateInvoiceCount, 1);
+          duplicateInvoiceIds.add(id);
           return;
         }
         if (!Number.isSafeInteger(invoiceTotal + total)) {
@@ -520,7 +521,7 @@
         invoiceCount: validInvoices.size,
         cashReceived: cashReceived,
         invalidInvoiceCount: invalidInvoiceCount,
-        duplicateInvoiceCount: duplicateInvoiceCount,
+        duplicateInvoiceCount: duplicateInvoiceIds.size,
         nonIssuedInvoiceCount: nonIssuedInvoiceCount,
         invalidPaymentCount: invalidPaymentCount,
         duplicatePaymentCount: duplicatePaymentCount,
@@ -607,8 +608,9 @@
         return total + (row.recordedCostBalance === null ? 0 : row.recordedCostBalance);
       }, 0),
       cashReceived: projectsWithMetrics.reduce(function (total, row) { return total + row.cashReceived; }, 0),
+      nonIssuedInvoiceCount: projectsWithMetrics.reduce(function (total, row) { return total + row.nonIssuedInvoiceCount; }, 0),
       invoiceAnomalyCount: projectsWithMetrics.reduce(function (total, row) {
-        return total + row.invalidInvoiceCount + row.duplicateInvoiceCount + row.nonIssuedInvoiceCount +
+        return total + row.invalidInvoiceCount + row.duplicateInvoiceCount +
           row.invalidPaymentCount + row.duplicatePaymentCount + row.nonIssuedPaymentCount + row.overpaidInvoiceCount;
       }, 0),
       costAnomalyCount: projectsWithMetrics.reduce(function (total, row) {
