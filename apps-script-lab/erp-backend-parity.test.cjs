@@ -565,7 +565,7 @@ const validService = {
   priceDate: '2026-12-10',
   status: 'active'
 };
-assert.equal(context.erpValidateServicesBeforeMerge_({}, [validService], []), true);
+assert.equal(context.erpValidateServicesBeforeMerge_({}, [validService], ownerIdentity), true);
 assert.equal(validService.supplierName, 'Supplier Services', 'Supplier name must be derived from the linked Supplier Master record');
 assert.equal(validService.basePrice, 250000, 'basePrice must remain the CSK selling price');
 assert.equal(validService.costPrice, 150000, 'costPrice must remain the service cost used by HPP');
@@ -580,7 +580,7 @@ assert.equal(context.erpValidateServicesBeforeMerge_({}, [{
   priceSource: '',
   priceDate: '',
   status: 'active'
-}], []), true, 'A linked supplier with no recorded cost may have blank price provenance');
+}], ownerIdentity), true, 'A linked supplier with no recorded cost may have blank price provenance');
 
 assert.equal(context.erpValidateServicesBeforeMerge_({}, [{
   id: 'QA-LAB-SVC-INTERNAL-001',
@@ -592,26 +592,26 @@ assert.equal(context.erpValidateServicesBeforeMerge_({}, [{
   priceSource: '',
   priceDate: '',
   status: 'active'
-}], []), true, 'Non-supplier internal costs do not require supplier price provenance');
+}], ownerIdentity), true, 'Non-supplier internal costs do not require supplier price provenance');
 
 assert.throws(
-  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-REF', supplierId: 'QA-LAB-SUP-MISSING' })], []),
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-REF', supplierId: 'QA-LAB-SUP-MISSING' })], ownerIdentity),
   /SERVICE_SUPPLIER_REFERENCE_INVALID/
 );
 assert.throws(
-  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-SOURCE', priceSource: '' })], []),
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-SOURCE', priceSource: '' })], ownerIdentity),
   /SERVICE_PRICE_SOURCE_REQUIRED/
 );
 assert.throws(
-  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-DATE', priceDate: '' })], []),
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-NO-DATE', priceDate: '' })], ownerIdentity),
   /SERVICE_PRICE_DATE_REQUIRED/
 );
 assert.throws(
-  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-DATE', priceDate: '2026-02-30' })], []),
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-BAD-DATE', priceDate: '2026-02-30' })], ownerIdentity),
   /SERVICE_PRICE_DATE_INVALID/
 );
 assert.throws(
-  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-FORMULA-SOURCE', priceSource: '=IMPORTXML(A1)' })], []),
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, { id: 'QA-LAB-SVC-FORMULA-SOURCE', priceSource: '=IMPORTXML(A1)' })], ownerIdentity),
   /SERVICE_PRICE_SOURCE_INVALID/
 );
 referenceRows.Suppliers = [{
@@ -623,7 +623,7 @@ assert.throws(
   () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, validService, {
     id: 'QA-LAB-SVC-INACTIVE-REF',
     supplierId: 'QA-LAB-SUP-SVC-INACTIVE'
-  })], []),
+  })], ownerIdentity),
   /SERVICE_SUPPLIER_INACTIVE/
 );
 referenceRows.Suppliers = [{
@@ -632,6 +632,70 @@ referenceRows.Suppliers = [{
   displayName: 'Supplier Services',
   verificationStatus: 'verified'
 }];
+referenceRows.Services = [{
+  id: 'QA-LAB-SVC-TEAM-001',
+  basePrice: 250000,
+  costPrice: 150000,
+  supplierId: 'QA-LAB-SUP-SVC-001',
+  supplierName: 'Supplier Services',
+  priceSource: 'Quotation QT-SVC-001',
+  priceDate: '2026-12-10'
+}];
+const teamIdentity = { email: 'team@example.test', role: 'team' };
+const unchangedTeamService = {
+  id: 'QA-LAB-SVC-TEAM-001',
+  name: 'Fabrication',
+  basePrice: 275000,
+  costPrice: 150000,
+  supplierId: 'QA-LAB-SUP-SVC-001',
+  supplierName: 'Supplier Services',
+  priceSource: 'Quotation QT-SVC-001',
+  priceDate: '2026-12-10',
+  status: 'active'
+};
+assert.equal(
+  context.erpValidateServicesBeforeMerge_({}, [unchangedTeamService], [], teamIdentity),
+  true,
+  'Team may sync unchanged supplier provenance while editing non-supplier service fields'
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, unchangedTeamService, { priceSource: 'Forged source' })], [], teamIdentity),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, unchangedTeamService, { costPrice: 160000 })], [], teamIdentity),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [Object.assign({}, unchangedTeamService, { supplierId: '' })], [], teamIdentity),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+);
+assert.throws(
+  () => context.erpValidateServicesBeforeMerge_({}, [{
+    id: 'QA-LAB-SVC-TEAM-NEW',
+    basePrice: 100000,
+    costPrice: 50000,
+    supplierId: 'QA-LAB-SUP-SVC-001',
+    supplierName: 'Supplier Services',
+    priceSource: 'Quotation',
+    priceDate: '2026-12-10'
+  }], [], teamIdentity),
+  /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/
+);
+assert.equal(
+  context.erpValidateServicesBeforeMerge_({}, [{
+    id: 'QA-LAB-SVC-TEAM-INTERNAL',
+    basePrice: 100000,
+    costPrice: 50000,
+    supplierId: '',
+    supplierName: '',
+    priceSource: '',
+    priceDate: ''
+  }], [], teamIdentity),
+  true,
+  'Team may still create non-supplier internal service records'
+);
+referenceRows.Services = [];
 
 assert.equal(validateSupplierDate('2026-12-10T00:00:00.000Z'), true);
 const isoSupplier = Object.assign({}, validSupplier, { lastVerifiedAt: '2026-12-10T00:00:00.000Z' });
