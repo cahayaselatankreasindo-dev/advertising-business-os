@@ -85,7 +85,7 @@
     Object.keys(limits).forEach(function (key) {
       const value = text(item[key]);
       if (value.length > limits[key]) errors.push(key + ' melebihi batas ' + limits[key] + ' karakter.');
-      if (/^\s*=/.test(value)) errors.push(key + ' tidak boleh berisi formula spreadsheet.');
+      if (/^[\s]*[=+\-@]/.test(value) && !(key === 'phone' && /^\+[\d\s().-]+$/.test(value))) errors.push(key + ' tidak boleh berisi formula spreadsheet.');
     });
     return { valid: errors.length === 0, errors: errors };
   }
