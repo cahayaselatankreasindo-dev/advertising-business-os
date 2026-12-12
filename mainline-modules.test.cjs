@@ -52,3 +52,11 @@ test('B2B persona reference exposes read-only persona catalogue and safe outreac
  assert.ok(draft.length>30);
  assert.deepEqual(personas.filter(personas.DATA,{tier:'T1'}).every(x=>x.tier==='T1'),true);
 });
+
+test('owner-only modules are guarded and all added assets are cached by the PWA',()=>{
+ const fs=require('node:fs');
+ const shell=fs.readFileSync('./index.html','utf8');
+ const sw=fs.readFileSync('./sw.js','utf8');
+ assert.match(shell,/\['operations', 'email-center', 'personas'\]\.includes\(page\) && db\.role !== 'owner'/);
+ for(const asset of ['csk-modules.css','hpp-calculator.js','hpp-ui.js','operations-core.js','operations-ui.js','email-marketing.js','email-marketing-ui.js','persona-leads.js']) assert.ok(sw.includes('./'+asset),'PWA cache missing '+asset);
+});
