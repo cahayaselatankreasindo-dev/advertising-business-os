@@ -2323,7 +2323,161 @@
       }).join('')||'<div class="text-sm text-stone-400 bg-white border border-stone-200 rounded-2xl p-6 text-center">Belum ada Purchase Order.</div>';
     }
 
-    // ============== HPP & MATERIAL CALCULATOR ==============
+         // ============== OWNER-ONLY SUPPLIER REGISTER ==============
+     function supplierInputValue(id) {
+       const el = document.getElementById(id);
+       return el ? el.value : '';
+     }
+     function toggleSupplierVerificationFields() {
+       const verified = supplierInputValue('supplier-verification-status') === 'verified';
+       const panel = document.getElementById('supplier-verification-fields');
+       if (panel) panel.classList.toggle('hidden', !verified);
+       ['supplier-verification-source','supplier-verified-by','supplier-last-verified'].forEach(function (id) {
+         const el = document.getElementById(id);
+         if (el) el.required = verified;
+       });
+     }
+     function bindSupplierListEvents() {
+       const list = document.getElementById('supplier-list');
+       if (!list || list.dataset.supplierEventsBound === '1') return;
+       list.dataset.supplierEventsBound = '1';
+       list.addEventListener('click', function (event) {
+         const edit = event.target.closest('[data-supplier-edit]');
+         if (edit) return editSupplier(edit.getAttribute('data-supplier-edit'));
+         const inactive = event.target.closest('[data-supplier-inactivate]');
+         if (inactive) deactivateSupplier(inactive.getAttribute('data-supplier-inactivate'));
+       });
+     }
+     function renderSuppliers() {
+       const list = document.getElementById('supplier-list');
+       if (!list) return;
+       if (!isOwnerSession()) {
+         list.innerHTML = '<div class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Modul supplier hanya tersedia untuk Owner.</div>';
+         return;
+       }
+       if (!window.CSKSupplierRegistry || typeof window.CSKSupplierRegistry.renderList !== 'function') {
+         list.innerHTML = '<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Supplier Register gagal dimuat. Muat ulang LAB atau periksa asset registry.</div>';
+         return;
+       }
+       db.suppliers = Array.isArray(db.suppliers) ? db.suppliers : [];
+       const search = supplierInputValue('supplier-search').trim().toLowerCase();
+       const status = supplierInputValue('supplier-filter-status');
+       list.innerHTML = window.CSKSupplierRegistry.renderList(db.suppliers, { search: search, status: status });
+       const count = document.getElementById('supplier-count');
+       if (count) {
+         const total = db.suppliers.filter(function (item) {
+           if (status && String(item.verificationStatus || '') !== status) return false;
+           const haystack = [item.name,item.category,item.productsServices,item.specification,item.contactPerson,item.phone,item.email,item.location,item.deliveryCoverage].join(' ').toLowerCase();
+           return !search || haystack.indexOf(search) >= 0;
+         }).length;
+         count.textContent = total + ' supplier';
+       }
+       bindSupplierListEvents();
+       toggleSupplierVerificationFields();
+     }
+     function supplierFormData() {
+       return {
+         name: supplierInputValue('supplier-name'),
+         category: supplierInputValue('supplier-category'),
+         productsServices: supplierInputValue('supplier-products-services'),
+         specification: supplierInputValue('supplier-specification'),
+         contactPerson: supplierInputValue('supplier-contact-person'),
+         phone: supplierInputValue('supplier-phone'),
+         email: supplierInputValue('supplier-email'),
+         sourceOfContact: supplierInputValue('supplier-source-contact'),
+         location: supplierInputValue('supplier-location'),
+         deliveryCoverage: supplierInputValue('supplier-delivery-coverage'),
+         minimumOrder: supplierInputValue('supplier-minimum-order'),
+         leadTimeDays: supplierInputValue('supplier-lead-time-days'),
+         paymentTerms: supplierInputValue('supplier-payment-terms'),
+         freightTerms: supplierInputValue('supplier-freight-terms'),
+         qualityNotes: supplierInputValue('supplier-quality-notes'),
+         reliabilityNotes: supplierInputValue('supplier-reliability-notes'),
+         verificationStatus: supplierInputValue('supplier-verification-status'),
+         verificationSource: supplierInputValue('supplier-verification-source'),
+         verifiedBy: supplierInputValue('supplier-verified-by'),
+         lastVerifiedAt: supplierInputValue('supplier-last-verified'),
+         nextReviewAt: supplierInputValue('supplier-next-review'),
+         notes: supplierInputValue('supplier-notes')
+       };
+     }
+     function saveSupplier() {
+       if (!isOwnerSession()) return showToast('Supplier Register hanya dapat dikelola oleh Owner.', true);
+       if (!window.CSKSupplierRegistry || typeof window.CSKSupplierRegistry.buildRecord !== 'function') return showToast('Supplier Register belum siap dimuat.', true);
+       const editId = supplierInputValue('supplier-edit-id');
+       const existing = (db.suppliers || []).find(function (item) { return String(item.id) === String(editId); }) || null;
+       const input = supplierFormData();
+       input.id = existing ? existing.id : 'QA-LAB-SUP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+       const result = window.CSKSupplierRegistry.buildRecord(existing, input, new Date().toISOString());
+       if (!result.valid) return showToast(result.errors.join(' '), true);
+       db.suppliers = Array.isArray(db.suppliers) ? db.suppliers : [];
+       if (existing) {
+         const index = db.suppliers.findIndex(function (item) { return String(item.id) === String(existing.id); });
+         if (index >= 0) db.suppliers[index] = result.record;
+       } else {
+         db.suppliers.push(result.record);
+       }
+       window.saveDB();
+       cancelSupplierEdit();
+       renderSuppliers();
+       showToast(existing ? 'Data supplier diperbarui melalui Safe Sync.' : 'Supplier tersimpan melalui Safe Sync.');
+       return true;
+     }
+     function editSupplier(id) {
+       if (!isOwnerSession()) return showToast('Supplier Register hanya tersedia untuk Owner.', true);
+       const record = (db.suppliers || []).find(function (item) { return String(item.id) === String(id); });
+       if (!record) return showToast('Data supplier tidak ditemukan.', true);
+       document.getElementById('supplier-edit-id').value = record.id || '';
+       const fields = {
+         'supplier-name':'name','supplier-category':'category','supplier-products-services':'productsServices',
+         'supplier-specification':'specification','supplier-contact-person':'contactPerson','supplier-phone':'phone',
+         'supplier-email':'email','supplier-source-contact':'sourceOfContact','supplier-location':'location',
+         'supplier-delivery-coverage':'deliveryCoverage','supplier-minimum-order':'minimumOrder',
+         'supplier-lead-time-days':'leadTimeDays','supplier-payment-terms':'paymentTerms',
+         'supplier-freight-terms':'freightTerms','supplier-quality-notes':'qualityNotes',
+         'supplier-reliability-notes':'reliabilityNotes','supplier-verification-status':'verificationStatus',
+         'supplier-verification-source':'verificationSource','supplier-verified-by':'verifiedBy',
+         'supplier-last-verified':'lastVerifiedAt','supplier-next-review':'nextReviewAt','supplier-notes':'notes'
+       };
+       Object.keys(fields).forEach(function (id) {
+         const el = document.getElementById(id);
+         if (el) el.value = record[fields[id]] == null ? '' : record[fields[id]];
+       });
+       document.getElementById('supplier-form-title').textContent = 'Edit Supplier';
+       document.getElementById('supplier-submit-btn').textContent = 'Simpan Perubahan';
+       toggleSupplierVerificationFields();
+       document.getElementById('supplier-name').focus();
+       document.getElementById('supplier-form-title').scrollIntoView({behavior:'smooth',block:'center'});
+     }
+     function cancelSupplierEdit() {
+       [
+         'supplier-edit-id','supplier-name','supplier-category','supplier-products-services','supplier-specification',
+         'supplier-contact-person','supplier-phone','supplier-email','supplier-source-contact','supplier-location',
+         'supplier-delivery-coverage','supplier-minimum-order','supplier-lead-time-days','supplier-payment-terms',
+         'supplier-freight-terms','supplier-quality-notes','supplier-reliability-notes','supplier-verification-source',
+         'supplier-verified-by','supplier-last-verified','supplier-next-review','supplier-notes'
+       ].forEach(function (id) { const el = document.getElementById(id); if (el) el.value = ''; });
+       const status = document.getElementById('supplier-verification-status');
+       if (status) status.value = 'candidate';
+       const title = document.getElementById('supplier-form-title');
+       const button = document.getElementById('supplier-submit-btn');
+       if (title) title.textContent = 'Tambah Supplier';
+       if (button) button.textContent = 'Simpan Supplier';
+       toggleSupplierVerificationFields();
+     }
+     function deactivateSupplier(id) {
+       if (!isOwnerSession()) return showToast('Supplier Register hanya dapat dikelola oleh Owner.', true);
+       const record = (db.suppliers || []).find(function (item) { return String(item.id) === String(id); });
+       if (!record || record.verificationStatus === 'inactive') return;
+       if (!confirm('Nonaktifkan supplier ini? Riwayat tetap disimpan dan tidak dihapus.')) return;
+       record.verificationStatus = 'inactive';
+       record.updatedAt = new Date().toISOString();
+       window.saveDB();
+       renderSuppliers();
+       showToast('Supplier dinonaktifkan. Riwayat tetap tersimpan.');
+     }
+
+// ============== HPP & MATERIAL CALCULATOR ==============
     let hppLines = [];
     let hppSaveInProgress = false;
     function renderHpp() {
