@@ -1328,13 +1328,68 @@ function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, in
   return true;
 }
 
+// Resolve linked Material Master suppliers from the Owner-only Supplier Master.
+// Existing free-text supplier names remain valid for legacy and manually sourced prices.
+function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRows, existingMaterials) {
+  if (!Array.isArray(incomingMaterials)) throw new Error("INVALID_MATERIALS");
+  var suppliersById = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(existingMaterials) ? existingMaterials : []).forEach(function(material) {
+    if (material && material.id) existingById[String(material.id)] = material;
+  });
+  incomingMaterials.forEach(function(material) {
+    if (!material || typeof material !== "object" || Array.isArray(material)) throw new Error("INVALID_MATERIAL");
+    var id = String(material.id || "").trim();
+    if (!id) throw new Error("MATERIAL_ID_REQUIRED");
+    var existing = existingById[id];
+    var supplierId = String(material.supplierId || "").trim();
+    var priorSupplierId = String(existing && existing.supplierId || "").trim();
+    if (priorSupplierId && supplierId && supplierId !== priorSupplierId) {
+      throw new Error("MATERIAL_SUPPLIER_IMMUTABLE");
+    }
+    if (priorSupplierId && !supplierId) supplierId = priorSupplierId;
+    if (supplierId) {
+      if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(supplierId)) {
+        throw new Error("MATERIAL_SUPPLIER_ID_INVALID");
+      }
+      var supplier = suppliersById[supplierId];
+      if (!supplier) throw new Error("MATERIAL_SUPPLIER_NOT_FOUND");
+      var supplierStatus = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
+      var isExistingLink = priorSupplierId === supplierId;
+      if (!isExistingLink && supplierStatus !== "verified") {
+        throw new Error(supplierStatus === "inactive"
+          ? "MATERIAL_SUPPLIER_INACTIVE"
+          : "MATERIAL_SUPPLIER_NOT_VERIFIED");
+      }
+      var canonicalName = String(supplier.displayName || supplier.legalName || "").trim();
+      if (!canonicalName) throw new Error("MATERIAL_SUPPLIER_NAME_REQUIRED");
+      material.supplierId = supplierId;
+      material.supplierName = canonicalName;
+      return;
+    }
+    var manualSupplier = String(material.supplierName || "").trim();
+    if (manualSupplier.length > 180 || /^\s*[=+\-@]/.test(manualSupplier)) {
+      throw new Error("MATERIAL_SUPPLIER_INVALID");
+    }
+    material.supplierId = "";
+    material.supplierName = manualSupplier;
+  });
+  return true;
+}
+
 // Validate the Material Master before any cloud upsert. Draft templates may carry no price,
 // while active purchasable SKUs must have a traceable supplier price and a consistent conversion.
-function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
+function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials, incomingSuppliers) {
   if (!Array.isArray(incomingMaterials)) return true;
+  var existingMaterials = erpReadSheetData_(ss, "Materials");
+  var supplierRows = erpReadSheetData_(ss, "Suppliers").concat(Array.isArray(incomingSuppliers) ? incomingSuppliers : []);
+  erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRows, existingMaterials);
   var seenSku = {};
   var existingSkuOwner = {};
-  erpReadSheetData_(ss, "Materials").forEach(function(existingMaterial) {
+  existingMaterials.forEach(function(existingMaterial) {
     var existingSku = String(existingMaterial.sku || "").trim().toUpperCase();
     if (existingSku) existingSkuOwner[existingSku] = String(existingMaterial.id || "");
   });
@@ -2058,7 +2113,7 @@ function erpDoPost_(e) {
           // Preflight every submitted domain while the complete-batch mutation lock is held.
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
-          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
+          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials, payload.suppliers || []);
           if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
           if (payload.services) erpValidateServicesBeforeMerge_(payload.services, erpReadSheetData_(ss, "Suppliers").concat(payload.suppliers || []), erpReadSheetData_(ss, "Services"), identity);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || [], payload.suppliers || []);
