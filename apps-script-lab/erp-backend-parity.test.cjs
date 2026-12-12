@@ -123,6 +123,25 @@ assert.equal(serviceFields.includes('supplierName'), true);
 assert.equal(serviceFields.includes('priceSource'), true);
 assert.equal(serviceFields.includes('priceDate'), true);
 assert.equal(serviceFields.length, serviceHeaders.length, 'Services headers and fields must align');
+const serviceRoundTrip = context.erpRowToRecord_(
+  'Services',
+  context.erpRecordToRow_('Services', {
+    id: 'QA-LAB-SVC-ROUNDTRIP-001',
+    basePrice: 250000,
+    costPrice: 150000,
+    supplierId: 'QA-LAB-SUP-SVC-001',
+    supplierName: 'Supplier Services',
+    priceSource: 'Quotation QT-SVC-001',
+    priceDate: '2026-12-10'
+  }),
+  serviceHeaders
+);
+assert.equal(serviceRoundTrip.basePrice, 250000);
+assert.equal(serviceRoundTrip.costPrice, 150000);
+assert.equal(serviceRoundTrip.supplierId, 'QA-LAB-SUP-SVC-001');
+assert.equal(serviceRoundTrip.supplierName, 'Supplier Services');
+assert.equal(serviceRoundTrip.priceSource, 'Quotation QT-SVC-001');
+assert.equal(serviceRoundTrip.priceDate, '2026-12-10');
 assert.deepEqual(serviceFields.slice(0, 15), [
   'id','name','category','spec','basePrice','updatedAt','sku','unit',
   'costingMethod','costPrice','supplierId','supplierName','status','notes','recordType'
