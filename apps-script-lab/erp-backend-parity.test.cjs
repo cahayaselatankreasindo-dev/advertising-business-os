@@ -23,6 +23,8 @@ assert.ok(erpIndex.includes('id="svc-supplierId"'), 'Services editor must select
 assert.ok(erpIndex.includes('id="svc-price-source"'), 'Services editor must capture cost source');
 assert.ok(erpIndex.includes('id="svc-price-date"'), 'Services editor must capture cost source date');
 assert.ok(erpIndex.includes('serviceSnapshot:{supplierId:service.supplierId'), 'HPP service line must snapshot supplier and price provenance');
+assert.ok(erpIndex.includes('materialSnapshot:{supplierId:material.supplierId'), 'HPP material line must snapshot supplier identity and price provenance');
+assert.ok(erpIndex.includes('suppliers: db.suppliers || []'), 'Material Master bridge must expose Supplier Master rows');
 assert.match(erpIndex, /select\.disabled=!owner/);
 assert.match(erpIndex, /input\.disabled=!owner/);
 assert.match(erpIndex, /costInput\.disabled=!isOwnerSession\(\)&&!!\(item\.supplierId\|\|item\.supplierName\)/);
@@ -85,6 +87,7 @@ vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
 const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
 const backendServiceValidator = context.erpValidateServicesBeforeMerge_; // Keep the real Services provenance validator before installing preflight spies.
+const backendMaterialValidator = context.erpValidateMaterialsBeforeMerge_; // Keep the real Materials supplier validator before installing preflight spies.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
@@ -343,6 +346,7 @@ setBackendGlobal('cskLabRequireDummySpreadsheet_', () => ({ getId: () => 'LAB_TE
 setBackendGlobal('cskLabRequireDummySheet_', () => ({}));
 setBackendGlobal('erpAssertSyncSchemaReady_', () => true);
 setBackendGlobal('erpValidateExpectedRecords_', () => ({ ok: true }));
+setBackendGlobal('erpReadSheetData_', () => []);
 setBackendGlobal('erpJsonResponse_', value => ({ getContent: () => JSON.stringify(value) }));
 setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
   writesBeforeFailure.push(sheetName);
@@ -353,6 +357,10 @@ const validateSupplierDate = context.erpSupplierIsValidDate_;
 const serviceOwnerIdentity = { email: 'owner@example.test', role: 'owner' };
 const validateServices = (rows, suppliers, existing, identity) =>
   backendServiceValidator(rows, suppliers || [], existing || [], identity || serviceOwnerIdentity);
+const validateMaterials = (rows, suppliers, existing) => {
+  setBackendGlobal('erpReadSheetData_', (_ss, sheetName) => sheetName === 'Materials' ? (existing || []) : []);
+  return backendMaterialValidator({}, rows, suppliers || []);
+};
 
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
@@ -420,7 +428,13 @@ for (const [area, row] of [
 const eventOrder = [];
 preflightFailure = '';
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => eventOrder.push('validate:finance'));
-setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => eventOrder.push('validate:materials'));
+let validatedMaterialBatch = null;
+setBackendGlobal('erpValidateMaterialsBeforeMerge_', (...args) => {
+  eventOrder.push('validate:materials');
+  const result = backendMaterialValidator(...args);
+  validatedMaterialBatch = args[1].map(material => Object.assign({}, material));
+  return result;
+});
 setBackendGlobal('erpValidateSuppliersBeforeMerge_', () => eventOrder.push('validate:suppliers'));
 let validatedServiceBatch = null;
 setBackendGlobal('erpValidateServicesBeforeMerge_', (...args) => {
@@ -464,7 +478,7 @@ const fullSyncPayload = {
   finance: [{ id: 'QA-LAB-FIN-COMMIT' }],
   memory: [{ id: 'QA-LAB-MEM-COMMIT' }],
   marketingSpend: [{ id: 'QA-LAB-MKT-COMMIT' }],
-  materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
+  materials: [{ id: 'QA-LAB-MAT-COMMIT', sku: 'PVC-COMMIT', name: 'PVC Board', category: 'PVC', status: 'active', unit: 'sheet', purchaseUnit: 'sheet', conversionFactor: 1, purchasePrice: 175000, unitPrice: 175000, wasteRate: 0, supplierId: 'QA-LAB-SUP-COMMIT', supplierName: 'Forged material supplier name', priceSource: 'Quotation Q-MAT-001', priceDate: '2026-12-13' }],
   costSheets: [{
     id: 'QA-LAB-COST-COMMIT',
     projectId: 'QA-LAB-PROJECT-COMMIT',
@@ -480,6 +494,13 @@ const fullSyncPayload = {
         catalogBasePrice: 150000,
         catalogCostPrice: 75000,
         unitCostUsed: 75000
+      }
+    }, {
+      itemType: 'material', materialId: 'QA-LAB-MAT-COMMIT', unitPrice: 175000,
+      materialSnapshot: {
+        supplierId: 'QA-LAB-SUP-COMMIT', supplierName: 'Verified Supplier Test',
+        priceSource: 'Quotation Q-MAT-001', priceDate: '2026-12-13',
+        purchasePrice: 175000, unitPrice: 175000
       }
     }]
   }],
@@ -527,6 +548,73 @@ assert.equal(servicesFields.includes('priceDate'), true);
 assert.throws(
   () => validateServices([Object.assign({}, validService, { supplierId: 'QA-LAB-SUP-MISSING-001' })], [serviceSupplier], []),
   /SERVICE_SUPPLIER_NOT_FOUND/
+);
+
+const materialSupplier = {
+  id: 'QA-LAB-SUP-MATERIAL-001',
+  legalName: 'PT Supplier Material',
+  displayName: 'Supplier Material',
+  verificationStatus: 'verified'
+};
+const validMaterial = {
+  id: 'QA-LAB-MAT-VALID-001',
+  sku: 'PVC-VALID-001',
+  name: 'PVC Board Nulite 5 mm',
+  category: 'PVC Board',
+  status: 'active',
+  unit: 'sheet',
+  purchaseUnit: 'sheet',
+  conversionFactor: 1,
+  purchasePrice: 175000,
+  unitPrice: 175000,
+  wasteRate: 0,
+  supplierId: materialSupplier.id,
+  supplierName: 'Client-supplied forged supplier',
+  priceSource: 'Quotation Q-MAT-001',
+  priceDate: '2026-12-13'
+};
+assert.equal(validateMaterials([validMaterial], [materialSupplier], []), true);
+assert.equal(validMaterial.supplierName, 'Supplier Material',
+  'Material supplier name must be derived from Supplier Master');
+assert.equal(validMaterial.supplierId, materialSupplier.id);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: 'QA-LAB-SUP-MISSING-MAT' })], [materialSupplier], []),
+  /MATERIAL_SUPPLIER_NOT_FOUND/
+);
+const inactiveMaterialSupplier = Object.assign({}, materialSupplier, { verificationStatus: 'inactive' });
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial)], [inactiveMaterialSupplier], []),
+  /MATERIAL_SUPPLIER_INACTIVE/
+);
+assert.equal(
+  validateMaterials([Object.assign({}, validMaterial)], [inactiveMaterialSupplier], [{ id: validMaterial.id, supplierId: materialSupplier.id }]),
+  true,
+  'Existing historical material links to archived suppliers remain valid'
+);
+const legacyUnlinkedMaterial = Object.assign({}, validMaterial, {
+  id: 'QA-LAB-MAT-LEGACY-001',
+  sku: 'PVC-LEGACY-001',
+  supplierId: '',
+  supplierName: 'Legacy supplier label'
+});
+assert.equal(validateMaterials([legacyUnlinkedMaterial], [], []), true);
+assert.equal(legacyUnlinkedMaterial.supplierName, 'Legacy supplier label',
+  'Legacy unlinked material supplier labels must remain intact');
+assert.throws(
+  () => validateMaterials([Object.assign({}, legacyUnlinkedMaterial, { supplierName: '=HYPERLINK(A1)' })], [], []),
+  /MATERIAL_SUPPLIER_NAME_INVALID/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { priceSource: '=IMPORTXML(A1)' })], [materialSupplier], []),
+  /MATERIAL_PRICE_SOURCE_INVALID/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { priceDate: '2026-02-30' })], [materialSupplier], []),
+  /ACTIVE_MATERIAL_PRICE_DATE_INVALID/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: '=1+1' })], [materialSupplier], []),
+  /MATERIAL_SUPPLIER_ID_INVALID/
 );
 assert.throws(
   () => validateServices([Object.assign({}, validService, { priceSource: '', priceDate: '' })], [serviceSupplier], []),
@@ -637,6 +725,9 @@ const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
 }).getContent());
 assert.equal(fullSyncResult.status, 'success');
+assert.equal(validatedMaterialBatch.length, 1);
+assert.equal(validatedMaterialBatch[0].supplierName, 'Verified Supplier Test', 'Safe Sync must resolve material supplier from the same incoming Supplier Master batch');
+assert.equal(validatedMaterialBatch[0].supplierId, 'QA-LAB-SUP-COMMIT');
 assert.equal(validatedServiceBatch.length, 1);
 assert.equal(validatedServiceBatch[0].supplierName, 'Verified Supplier Test',
   'Safe Sync must resolve the service supplier from the same incoming Supplier Master batch');
@@ -646,13 +737,19 @@ assert.equal(validatedServiceBatch[0].basePrice, 150000);
 assert.equal(validatedServiceBatch[0].costPrice, 75000);
 assert.ok(capturedCostSheet && typeof capturedCostSheet.itemsJson === 'string',
   'Cost_Sheets sync must serialize nested HPP items into ItemsJSON');
-const persistedServiceSnapshot = JSON.parse(capturedCostSheet.itemsJson)[0].serviceSnapshot;
+const persistedCostItems = JSON.parse(capturedCostSheet.itemsJson);
+const persistedServiceSnapshot = persistedCostItems[0].serviceSnapshot;
 assert.equal(persistedServiceSnapshot.supplierId, 'QA-LAB-SUP-COMMIT');
 assert.equal(persistedServiceSnapshot.priceSource, 'Quotation Q-SVC-001');
 assert.equal(persistedServiceSnapshot.priceDate, '2026-12-13');
 assert.equal(persistedServiceSnapshot.catalogBasePrice, 150000);
 assert.equal(persistedServiceSnapshot.catalogCostPrice, 75000);
 assert.equal(persistedServiceSnapshot.unitCostUsed, 75000);
+const persistedMaterialSnapshot = persistedCostItems[1].materialSnapshot;
+assert.equal(persistedMaterialSnapshot.supplierId, 'QA-LAB-SUP-COMMIT');
+assert.equal(persistedMaterialSnapshot.supplierName, 'Verified Supplier Test');
+assert.equal(persistedMaterialSnapshot.priceSource, 'Quotation Q-MAT-001');
+assert.equal(persistedMaterialSnapshot.priceDate, '2026-12-13');
 const firstWrite = eventOrder.findIndex(item => item.startsWith('write:'));
 assert.ok(firstWrite > 0);
 assert.ok(
