@@ -1578,6 +1578,10 @@
     function mobileGo(page) { toggleMobileMore(false); nav(page); }
 
     function nav(page) {
+      if (['operations', 'email-center', 'personas'].includes(page) && db.role !== 'owner') {
+        if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
+        return false;
+      }
       const target = document.getElementById('page-' + page);
       if (!target) {
         console.error('CSK navigation target not found:', page);
