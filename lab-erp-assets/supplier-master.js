@@ -20,9 +20,16 @@ function numberValue(value){
   var parsed=Number(value);
   return Number.isFinite(parsed)?parsed:NaN;
 }
+function dateOnly(value){
+  if(value===undefined||value===null||String(value).trim()==='')return '';
+  if(value instanceof Date&&!isNaN(value.getTime()))return value.toISOString().slice(0,10);
+  var text=String(value).trim();
+  if(/^\d{4}-\d{2}-\d{2}T/.test(text))return text.slice(0,10);
+  return text;
+}
 function validDate(value){
   if(value===undefined||value===null||String(value).trim()==='')return true;
-  var text=String(value).trim();
+  var text=dateOnly(value);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(text))return false;
   var parsed=new Date(text+'T00:00:00Z');
   return !isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===text;
@@ -100,6 +107,9 @@ function normalizeSupplier(row,existing){
   ['quotedPrice','moq','leadTimeDays','freightCost','installationCost'].forEach(function(field){
     next[field]=String(next[field]==null?'':next[field]).trim()===''?'':Number(next[field]);
   });
+  ['quoteDate','quoteValidUntil','lastOrderDate','lastVerifiedAt','nextReviewDate'].forEach(function(field){
+    next[field]=dateOnly(next[field]);
+  });
   next.verificationStatus=String(next.verificationStatus||'candidate').trim().toLowerCase();
   return next;
 }
@@ -175,7 +185,7 @@ function openEditor(id){
   el('sm-id').value=existing?existing.id:'';
   fields.forEach(function(name){
     var node=el('sm-'+name);
-    if(node)node.value=existing&&existing[name]!==undefined&&existing[name]!==null?existing[name]:(name==='currency'?'IDR':name==='verificationStatus'?'candidate':'');
+    if(node)node.value=existing&&existing[name]!==undefined&&existing[name]!==null?(['quoteDate','quoteValidUntil','lastOrderDate','lastVerifiedAt','nextReviewDate'].indexOf(name)>=0?dateOnly(existing[name]):existing[name]):(name==='currency'?'IDR':name==='verificationStatus'?'candidate':'');
   });
   var errorBox=el('sm-errors');
   errorBox.classList.add('hidden');
@@ -214,7 +224,7 @@ function saveForm(){
 function archiveSupplier(id){
   var b=bridge();
   if(!b||!b.isOwner())return notify('Perubahan status supplier hanya dapat dilakukan Owner.',true);
-  var rows=getRows().map(function(row){return Object.assign({},row);});
+  var rows=getRows().map(function(row){return normalizeSupplier(row);});
   var supplier=rows.find(function(row){return String(row.id)===String(id);});
   if(!supplier)return;
   var nextStatus=supplier.verificationStatus==='inactive'?'candidate':'inactive';
@@ -281,6 +291,6 @@ w.CSKSupplierMaster={
   render:init,
   openEditor:openEditor,
   archive:archiveSupplier,
-  testUtils:{validateSupplier:validateSupplier,normalizeSupplier:normalizeSupplier,validDate:validDate,escapeHtml:esc}
+  testUtils:{validateSupplier:validateSupplier,normalizeSupplier:normalizeSupplier,validDate:validDate,dateOnly:dateOnly,escapeHtml:esc}
 };
 })(typeof window!=='undefined'?window:null);
