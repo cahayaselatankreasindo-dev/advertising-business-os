@@ -968,14 +968,22 @@ assert.equal(incomingLegacyMaterial.supplierId, verifiedPoSupplier.id,
   'an existing material supplier link must not be silently removed');
 assert.equal(incomingLegacyMaterial.supplierName, 'Supplier Terverifikasi',
   'historical material supplier names remain canonical');
-assert.throws(
-  () => backendMaterialSupplierValidator(
-    [{ id: legacyLinkedMaterial.id, supplierId: 'QA-LAB-SUP-OTHER-001', supplierName: 'Other' }],
-    [verifiedPoSupplier, Object.assign({}, verifiedPoSupplier, { id: 'QA-LAB-SUP-OTHER-001', displayName: 'Other' })],
+const switchedMaterial = {
+  id: legacyLinkedMaterial.id,
+  supplierId: 'QA-LAB-SUP-OTHER-001',
+  supplierName: 'Forged alternate name'
+};
+assert.equal(
+  backendMaterialSupplierValidator(
+    [switchedMaterial],
+    [verifiedPoSupplier, Object.assign({}, verifiedPoSupplier, { id: 'QA-LAB-SUP-OTHER-001', displayName: 'Supplier Baru' })],
     [legacyLinkedMaterial]
   ),
-  /MATERIAL_SUPPLIER_IMMUTABLE/
+  true,
+  'Owner may change a material to another verified supplier when refreshing its price'
 );
+assert.equal(switchedMaterial.supplierName, 'Supplier Baru',
+  'the new material supplier name must also resolve from Supplier Master');
 assert.equal(
   backendMaterialSupplierValidator(
     [{ id: 'QA-LAB-MAT-SUP-MANUAL-001', supplierName: 'Vendor manual lama', status: 'draft' }],
