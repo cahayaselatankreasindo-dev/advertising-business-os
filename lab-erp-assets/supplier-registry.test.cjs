@@ -171,6 +171,8 @@ assert.ok(html.includes('data-supplier-edit='));
 assert.ok(html.includes('data-supplier-inactivate='));
 assert.ok(!html.includes('data-supplier-delete='));
 assert.ok(html.includes('Terverifikasi'));
+assert.ok(html.includes('Sumber kontak: Kartu nama yang diterima Owner'));
+assert.ok(html.includes('Sumber verifikasi: Quotation Q-TEST-001 tanggal 2026-12-10'));
 assert.ok(html.includes('MOQ 10'));
 assert.ok(html.includes('Lead time 5 hari'));
 
