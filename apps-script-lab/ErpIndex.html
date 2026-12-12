@@ -676,13 +676,18 @@
       <!-- SERVICES CATALOG -->
       <section id="page-services" class="page-content hidden space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3"><div><span class="inline-flex px-2 py-1 rounded bg-violet-100 text-violet-800 text-[10px] font-bold uppercase">Master Data</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Database Produk & Jasa CSK</h1><p class="text-sm text-slate-500">Kelola produk jual, jasa desain, printing, finishing, fabrikasi, instalasi, dan logistik.</p></div><button onclick="openCskCatalogManager('service')" class="px-4 py-2 rounded-lg bg-violet-700 text-white text-sm font-semibold self-start">Katalog Produk & Jasa</button></div>
-        <div class="bg-white border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+        <div class="bg-white border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-2">
           <input id="svc-name" class="p-2 border rounded-lg text-sm" placeholder="Nama layanan">
           <input id="svc-category" class="p-2 border rounded-lg text-sm" placeholder="Kategori">
           <input id="svc-spec" class="p-2 border rounded-lg text-sm lg:col-span-2" placeholder="Spesifikasi / basis biaya">
           <input id="svc-unit" class="p-2 border rounded-lg text-sm" placeholder="Satuan (m2, jam, job)">
           <input id="svc-cost" type="number" min="0" class="p-2 border rounded-lg text-sm" placeholder="Biaya dasar / HPP">
-          <div class="flex gap-2 lg:col-span-2"><input id="svc-price" type="number" min="1" class="w-full p-2 border rounded-lg text-sm" placeholder="Harga jual dasar"><button onclick="addService()" class="px-3 rounded-lg bg-violet-700 text-white text-sm">Tambah</button></div>
+          <input id="svc-price" type="number" min="1" class="p-2 border rounded-lg text-sm" placeholder="Harga jual dasar">
+          <select id="svc-supplierId" onchange="updateServiceSupplierName()" class="p-2 border rounded-lg text-sm"><option value="">Tanpa supplier tertaut</option></select>
+          <input id="svc-supplierName" class="p-2 border rounded-lg text-sm" placeholder="Nama supplier lama / manual (opsional)">
+          <input id="svc-price-source" class="p-2 border rounded-lg text-sm" maxlength="500" placeholder="Sumber biaya: quotation / invoice / dokumen">
+          <input id="svc-price-date" type="date" class="p-2 border rounded-lg text-sm" aria-label="Tanggal sumber biaya">
+          <div class="flex gap-2 lg:col-span-2"><button id="svc-cancel-edit" type="button" onclick="cancelServiceEdit()" class="hidden px-3 rounded-lg border text-sm">Batal</button><button id="svc-submit-button" onclick="addService()" class="px-3 rounded-lg bg-violet-700 text-white text-sm">Tambah</button></div>
         </div>
         <div class="flex flex-wrap gap-2"><input id="svc-search" oninput="renderServices()" class="p-2 border rounded-lg text-sm flex-1 min-w-48" placeholder="Cari layanan atau kategori"><span id="svc-count" class="text-xs text-slate-500 self-center"></span></div>
         <div id="services-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -2197,34 +2202,132 @@
     }
 
     // ============== SERVICES CATALOG ==============
+    let editingServiceId = '';
+
+    function renderServiceSupplierOptions(selectedId) {
+      const select=document.getElementById('svc-supplierId');
+      if(!select)return;
+      const current=selectedId!==undefined?String(selectedId||''):String(select.value||'');
+      const suppliers=(db.suppliers||[]).slice().sort((a,b)=>String(a.displayName||a.legalName||'').localeCompare(String(b.displayName||b.legalName||'')));
+      const hasCurrent=current&&suppliers.some(s=>String(s.id)===current);
+      select.innerHTML='<option value="">Tanpa supplier tertaut</option>'+
+        (!hasCurrent&&current?'<option value="'+escapeInvoiceHtml(current)+'" selected>Supplier tidak ditemukan · '+escapeInvoiceHtml(current)+'</option>':'')+
+        suppliers.map(s=>{
+          const id=String(s.id||''), inactive=String(s.verificationStatus||'').toLowerCase()==='inactive';
+          const label=String(s.displayName||s.legalName||id)+(inactive?' · Inactive':'');
+          return '<option value="'+escapeInvoiceHtml(id)+'" '+(inactive&&id!==current?'disabled':'')+'>'+escapeInvoiceHtml(label)+'</option>';
+        }).join('');
+      select.value=current;
+      const owner=isOwnerSession();
+      select.disabled=!owner;
+      ['svc-supplierName','svc-price-source','svc-price-date'].forEach(id=>{
+        const input=document.getElementById(id);if(input)input.disabled=!owner;
+      });
+    }
+
+    function updateServiceSupplierName() {
+      const id=document.getElementById('svc-supplierId')?.value||'';
+      const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(id));
+      const input=document.getElementById('svc-supplierName');
+      if(supplier&&input)input.value=String(supplier.displayName||supplier.legalName||'');
+    }
+
+    function clearServiceEditor() {
+      ['svc-name','svc-category','svc-spec','svc-unit','svc-cost','svc-price','svc-supplierName','svc-price-source','svc-price-date'].forEach(id=>{
+        const node=document.getElementById(id);if(node)node.value='';
+      });
+      const costInput=document.getElementById('svc-cost');if(costInput)costInput.disabled=false;
+      renderServiceSupplierOptions('');
+      editingServiceId='';
+      const submit=document.getElementById('svc-submit-button');
+      const cancel=document.getElementById('svc-cancel-edit');
+      if(submit)submit.textContent='Tambah';
+      if(cancel)cancel.classList.add('hidden');
+    }
+
+    function cancelServiceEdit() {
+      clearServiceEditor();
+    }
+
     function renderServices() {
       db.services=db.services||[];
+      db.suppliers=db.suppliers||[];
+      renderServiceSupplierOptions();
       const q=(document.getElementById('svc-search')?.value||'').trim().toLowerCase();
-      const rows=db.services.filter(x=>[x.name,x.category,x.spec].some(v=>String(v||'').toLowerCase().includes(q)));
+      const rows=db.services.filter(x=>[x.name,x.category,x.spec,x.supplierName,x.priceSource].some(v=>String(v||'').toLowerCase().includes(q)));
       const count=document.getElementById('svc-count');if(count)count.innerText=rows.length+' dari '+db.services.length+' layanan';
       const el=document.getElementById('services-list');if(!el)return;
-      el.innerHTML=rows.map(x=>{const id=escapeInvoiceHtml(x.id);return '<article class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3 min-w-0"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-semibold text-sm text-stone-900 break-words">'+escapeInvoiceHtml(x.name)+'</h3><div class="inline-flex mt-2 px-2 py-1 rounded-full bg-violet-50 text-violet-700 text-[10px] font-semibold">'+escapeInvoiceHtml(x.category)+'</div><div class="text-[10px] text-slate-500 mt-1">'+(x.recordType==='product'?'Produk':'Jasa')+'</div></div><b class="text-sm whitespace-nowrap">'+formatRp(x.basePrice)+'</b></div><div class="text-[11px] text-slate-500">Satuan: '+escapeInvoiceHtml(x.unit||'job')+' · Biaya dasar: '+formatRp(x.costPrice||0)+'</div><p class="text-xs text-stone-600 whitespace-pre-wrap break-words">'+escapeInvoiceHtml(x.spec||'Belum ada spesifikasi')+'</p><div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100"><button onclick="editService(\''+id+'\')" class="min-h-9 rounded-lg border border-stone-200 bg-white text-xs font-semibold">Edit layanan</button><button onclick="deleteService(\''+id+'\')" class="min-h-9 rounded-lg border border-red-100 bg-red-50 text-xs font-semibold text-red-600">Hapus</button></div></article>';}).join('')||'<div class="bg-white border border-stone-200 rounded-2xl p-6 text-sm text-stone-500 text-center">Tidak ada layanan yang cocok dengan pencarian.</div>';
+      el.innerHTML=rows.map(x=>{
+        const id=escapeInvoiceHtml(x.id);
+        const supplier=x.supplierName||'Belum ditautkan';
+        const provenance=x.priceSource?(x.priceSource+' · '+(x.priceDate||'Tanggal tidak ada')):'Sumber/tanggal biaya belum dicatat';
+        return '<article class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3 min-w-0"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-semibold text-sm text-stone-900 break-words">'+escapeInvoiceHtml(x.name)+'</h3><div class="inline-flex mt-2 px-2 py-1 rounded-full bg-violet-50 text-violet-700 text-[10px] font-semibold">'+escapeInvoiceHtml(x.category)+'</div><div class="text-[10px] text-slate-500 mt-1">'+(x.recordType==='product'?'Produk':'Jasa')+'</div></div><b class="text-sm whitespace-nowrap">'+formatRp(x.basePrice)+'</b></div><div class="text-[11px] text-slate-500">Satuan: '+escapeInvoiceHtml(x.unit||'job')+' · Biaya dasar: '+formatRp(x.costPrice||0)+'</div><div class="text-[10px] text-slate-500">Supplier: '+escapeInvoiceHtml(supplier)+'</div><div class="text-[10px] text-slate-400">Sumber biaya: '+escapeInvoiceHtml(provenance)+'</div><p class="text-xs text-stone-600 whitespace-pre-wrap break-words">'+escapeInvoiceHtml(x.spec||'Belum ada spesifikasi')+'</p><div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100"><button onclick="editService(\''+id+'\')" class="min-h-9 rounded-lg border border-stone-200 bg-white text-xs font-semibold">Edit layanan</button><button onclick="deleteService(\''+id+'\')" class="min-h-9 rounded-lg border border-red-100 bg-red-50 text-xs font-semibold text-red-600">Hapus</button></div></article>';
+      }).join('')||'<div class="bg-white border border-stone-200 rounded-2xl p-6 text-sm text-stone-500 text-center">Tidak ada layanan yang cocok dengan pencarian.</div>';
     }
+
     function editService(id) {
-      const item=(db.services||[]).find(x=>x.id===id);if(!item)return;
-      const name=prompt('Nama layanan:',item.name);if(name===null)return;
-      const category=prompt('Kategori:',item.category);if(category===null)return;
-      const spec=prompt('Spesifikasi / basis biaya:',item.spec||'');if(spec===null)return;
-      const unit=prompt('Satuan layanan:',item.unit||'job');if(unit===null)return;
-      const raw=prompt('Harga jual dasar (Rp):',String(item.basePrice||0));if(raw===null)return;
-      const costRaw=prompt('Biaya dasar / HPP jasa (Rp):',String(item.costPrice||0));if(costRaw===null)return;
-      const price=Number(raw),cost=Number(costRaw);
-      if(!name.trim()||!category.trim()||!unit.trim()||!Number.isFinite(price)||price<=0||!Number.isFinite(cost)||cost<0)return showToast('Data layanan tidak valid.',true);
-      Object.assign(item,{name:name.trim(),category:category.trim(),spec:spec.trim(),unit:unit.trim(),basePrice:price,costPrice:cost,updatedAt:new Date().toISOString()});saveDB();renderServices();showToast('Layanan diperbarui.');
+      const item=(db.services||[]).find(x=>String(x.id)===String(id));if(!item)return;
+      editingServiceId=String(item.id);
+      document.getElementById('svc-name').value=item.name||'';
+      document.getElementById('svc-category').value=item.category||'';
+      document.getElementById('svc-spec').value=item.spec||'';
+      document.getElementById('svc-unit').value=item.unit||'job';
+      document.getElementById('svc-cost').value=Number(item.costPrice)||0;
+      const costInput=document.getElementById('svc-cost');
+      costInput.disabled=!isOwnerSession()&&!!(item.supplierId||item.supplierName);
+      document.getElementById('svc-price').value=Number(item.basePrice)||0;
+      document.getElementById('svc-supplierName').value=item.supplierName||'';
+      document.getElementById('svc-price-source').value=item.priceSource||'';
+      document.getElementById('svc-price-date').value=item.priceDate||'';
+      renderServiceSupplierOptions(item.supplierId||'');
+      const submit=document.getElementById('svc-submit-button');
+      const cancel=document.getElementById('svc-cancel-edit');
+      if(submit)submit.textContent='Simpan perubahan';
+      if(cancel)cancel.classList.remove('hidden');
+      document.getElementById('page-services')?.scrollIntoView({behavior:'smooth',block:'start'});
     }
 
     function addService() {
-      const name=document.getElementById('svc-name').value.trim(), category=document.getElementById('svc-category').value.trim(), spec=document.getElementById('svc-spec').value.trim(), unit=document.getElementById('svc-unit').value.trim()||'job', basePrice=Number(document.getElementById('svc-price').value), costPrice=Number(document.getElementById('svc-cost').value);
-      if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, satuan, harga jual, dan biaya dasar layanan.',true);
+      const name=document.getElementById('svc-name').value.trim();
+      const category=document.getElementById('svc-category').value.trim();
+      const spec=document.getElementById('svc-spec').value.trim();
+      const unit=document.getElementById('svc-unit').value.trim()||'job';
+      const basePrice=Number(document.getElementById('svc-price').value);
+      const costPrice=Number(document.getElementById('svc-cost').value||0);
+      const existing=editingServiceId?(db.services||[]).find(x=>String(x.id)===editingServiceId):null;
+      const supplierId=document.getElementById('svc-supplierId').value.trim();
+      const supplier=(db.suppliers||[]).find(x=>String(x.id)===supplierId);
+      const supplierName=document.getElementById('svc-supplierName').value.trim();
+      const priceSource=document.getElementById('svc-price-source').value.trim();
+      const priceDate=document.getElementById('svc-price-date').value.trim();
+      if(!name||!category||!Number.isSafeInteger(basePrice)||basePrice<=0||!Number.isSafeInteger(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual, dan biaya dasar layanan.',true);
+      if(supplierId&&!supplier&&(!existing||String(existing.supplierId||'')!==supplierId))return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia atau kosongkan tautannya.',true);
+      if(supplierId&&String(supplier.verificationStatus||'').toLowerCase()==='inactive'&&(!editingServiceId||String((db.services||[]).find(x=>String(x.id)===editingServiceId)?.supplierId||'')!==supplierId))return showToast('Supplier inactive tidak dapat ditautkan ke layanan baru.',true);
+      if((priceSource&&!priceDate)||(!priceSource&&priceDate))return showToast('Sumber biaya dan tanggal sumber harus diisi berpasangan.',true);
+      if((supplierId||supplierName)&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang tertaut ke supplier wajib memiliki sumber dan tanggal harga.',true);
+      if(priceDate){
+         const parsedPriceDate=new Date(priceDate+'T00:00:00Z');
+         if(!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)||!Number.isFinite(parsedPriceDate.getTime())||parsedPriceDate.toISOString().slice(0,10)!==priceDate)return showToast('Tanggal sumber harga tidak valid.',true);
+       }
       const now=new Date().toISOString();
       db.services=db.services||[];
-      db.services.push({id:'QA-LAB-SVC-'+Date.now(),sku:'SVC-MANUAL-'+Date.now(),name,category,recordType:'service',spec,unit,basePrice,costPrice,costingMethod:'service_unit',status:'active',updatedAt:now});
-      ['svc-name','svc-category','svc-spec','svc-unit','svc-price','svc-cost'].forEach(id=>document.getElementById(id).value=''); saveDB(); renderServices(); showToast('Layanan ditambahkan.');
+      if(editingServiceId&&!existing)return showToast('Layanan yang akan diperbarui tidak ditemukan.',true);
+      const record={
+        id:existing?existing.id:'QA-LAB-SVC-'+Date.now(),
+        sku:existing?existing.sku:'SVC-MANUAL-'+Date.now(),
+        name,category,recordType:existing?existing.recordType||'service':'service',
+        spec,unit,basePrice,costPrice,
+        supplierId:supplierId||'',
+        supplierName:supplier?String(supplier.displayName||supplier.legalName||''):(!isOwnerSession()&&existing&&String(existing.supplierId||'')===supplierId?String(existing.supplierName||''):supplierName),
+        priceSource,priceDate,
+        costingMethod:existing?existing.costingMethod||'service_unit':'service_unit',
+        status:existing?existing.status||'active':'active',
+        notes:existing?existing.notes||'':'',
+        updatedAt:now
+      };
+      if(existing)Object.assign(existing,record);
+      else db.services.push(record);
+      clearServiceEditor();saveDB();renderServices();showToast(existing?'Layanan diperbarui.':'Layanan ditambahkan.');
     }
     function deleteService(id) {
       const usedInCosting=(db.costSheets||[]).some(sheet=>(sheet.items||[]).some(item=>item.serviceId===id));
@@ -2354,7 +2457,7 @@
 
     function loadHppProject(projectId) {
       const sheet=(db.costSheets||[]).find(x=>x.projectId===projectId);
-      hppLines=sheet?(sheet.items||[]).map(x=>({...x})): [];
+      hppLines=sheet?(sheet.items||[]).map(x=>JSON.parse(JSON.stringify(x))): [];
       document.getElementById('hpp-labor').value=sheet?Number(sheet.labor)||0:0;
       document.getElementById('hpp-other').value=sheet?Number(sheet.other)||0:0;
       document.getElementById('hpp-margin').value=sheet?Number(sheet.margin)||30:30;
@@ -2374,7 +2477,8 @@
         const service=(db.services||[]).find(x=>x.id===id);
         if(!service || service.status==='inactive' || !Number.isFinite(Number(service.costPrice)) || Number(service.costPrice)<=0) return showToast('Produk/jasa belum aktif atau belum memiliki biaya dasar/HPP. Lengkapi katalog terlebih dahulu.',true);
         const unitPrice=Number(service.costPrice);
-        hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice});
+        if((service.supplierId||service.supplierName)&&unitPrice>0&&(!String(service.priceSource||'').trim()||!String(service.priceDate||'').trim()))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
+        hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice,serviceSnapshot:{supplierId:service.supplierId||'',supplierName:service.supplierName||'',priceSource:service.priceSource||'',priceDate:service.priceDate||'',catalogBasePrice:Number(service.basePrice)||0,catalogCostPrice:Number(service.costPrice)||0,unitCostUsed:unitPrice,updatedAt:service.updatedAt||''}});
       } else {
         const material=db.materials.find(x=>x.id===id);
         if(!isMaterialSelectable(material)) return showToast('Material belum aktif atau data supplier, harga, dan konversinya belum terverifikasi.',true);
@@ -2421,6 +2525,7 @@
         const number=Number(value);
         if(!Number.isFinite(number)||number<0||(field==='qty'&&number===0))return showToast('Kuantitas harus lebih dari nol dan harga tidak boleh negatif.',true);
         item[field]=number;
+        if(field==='unitPrice'&&item.serviceSnapshot)item.serviceSnapshot.unitCostUsed=number;
       } else return;
       item.subtotal=Number(item.qty)*Number(item.unitPrice);
       renderHppEstimate();
