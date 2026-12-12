@@ -50,7 +50,7 @@ test('B2B persona reference exposes read-only persona catalogue and safe outreac
  const draft=personas.outreachText(p);
  assert.equal(typeof draft,'string');
  assert.ok(draft.length>30);
- assert.deepEqual(personas.filter(personas.DATA,{tier:'T1'}).every(x=>x.tier==='T1'),true);
+ assert.deepEqual(personas.filter('', 'T1').every(x=>x.tier==='T1'),true);
 });
 
 test('owner-only modules are guarded and all added assets are cached by the PWA',()=>{
