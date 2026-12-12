@@ -1,5 +1,8 @@
 name: Check Business OS safe sync
 on:
+  push:
+    branches:
+      - 'integration/secure-safe-sync-20261106'
   pull_request:
     paths:
       - 'index.html'
