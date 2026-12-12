@@ -423,9 +423,25 @@ const replacementSupplier = {
   displayName: 'Supplier Baru',
   verificationStatus: 'verified'
 };
+const existingLinkedMaterial = {
+  id: validMaterial.id,
+  supplierId: materialSupplier.id,
+  priceSource: validMaterial.priceSource,
+  priceDate: validMaterial.priceDate
+};
 assert.throws(
-  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: replacementSupplier.id })], [materialSupplier, replacementSupplier], [{ id: validMaterial.id, supplierId: materialSupplier.id }]),
-  /MATERIAL_SUPPLIER_IMMUTABLE/
+  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: replacementSupplier.id })], [materialSupplier, replacementSupplier], [existingLinkedMaterial]),
+  /MATERIAL_SUPPLIER_CHANGE_REQUIRES_NEW_PRICE_PROVENANCE/
+);
+const changedSupplierWithEvidence = Object.assign({}, validMaterial, {
+  supplierId: replacementSupplier.id,
+  priceSource: 'Quotation Q-MAT-002',
+  priceDate: '2026-12-14'
+});
+assert.equal(
+  validateMaterials([changedSupplierWithEvidence], [materialSupplier, replacementSupplier], [existingLinkedMaterial]),
+  true,
+  'Changing a linked supplier is allowed only when new item-level price provenance is supplied'
 );
 const legacyUnlinkedMaterial = Object.assign({}, validMaterial, {
   id: 'QA-LAB-MAT-LEGACY-001',
