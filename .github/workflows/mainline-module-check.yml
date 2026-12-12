@@ -22,6 +22,7 @@ on:
       - 'mainline-modules.test.cjs'
       - 'ui-render-safety.test.cjs'
       - 'service-worker.test.cjs'
+      - 'backup-import-safety.test.cjs'
 jobs:
   module-regression:
     runs-on: ubuntu-24.04
@@ -43,11 +44,13 @@ jobs:
           node --check sw.js
           node --check ui-render-safety.test.cjs
           node --check service-worker.test.cjs
+          node --check backup-import-safety.test.cjs
       - name: Run mainline module regression tests
         run: |
           node --test mainline-modules.test.cjs
           node ui-render-safety.test.cjs
           node service-worker.test.cjs
+          node backup-import-safety.test.cjs
       - name: Verify app shell wiring
         run: |
           node -e "const fs=require('fs');const s=fs.readFileSync('index.html','utf8');for(const x of ['csk-modules.css','hpp-calculator.js','operations-core.js','email-marketing.js','persona-leads.js','page-operations','page-email-center','page-personas','csk-hpp-local-root'])if(!s.includes(x))throw Error('Missing app integration: '+x);console.log('CSK module app-shell wiring passed')"

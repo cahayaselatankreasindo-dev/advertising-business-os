@@ -2908,43 +2908,160 @@
       if (window.CSKAuth && window.CSKAuth.pull) return window.CSKAuth.pull();
     }
 
+    const BUSINESS_OS_BACKUP_AREAS = [
+      'leads','clients','projects','finance','memory','marketingSpend',
+      'materials','costSheets','services','purchaseOrders','quotationSnapshots',
+      'quotations','invoices'
+    ];
+    const BUSINESS_OS_BACKUP_REQUIRED_AREAS = ['leads','clients','projects','finance','memory'];
+    const BUSINESS_OS_BACKUP_SERVER_AREAS = ['invoicePayments','legacyCostings','projectCosts'];
+
+    function createBusinessOsBackup(sourceDb) {
+      const source = sourceDb && typeof sourceDb === 'object' ? sourceDb : {};
+      const data = {};
+      BUSINESS_OS_BACKUP_AREAS.forEach(area => {
+        data[area] = Array.isArray(source[area]) ? source[area] : [];
+      });
+      return {
+        format: 'csk-business-os-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        serverManagedAreas: BUSINESS_OS_BACKUP_SERVER_AREAS.slice(),
+        data: data
+      };
+    }
+
+    function validateBusinessOsBackup(parsed, currentDb) {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('File backup tidak memiliki struktur objek yang valid.');
+      }
+      const isEnvelope = parsed.format === 'csk-business-os-backup';
+      if (parsed.format && !isEnvelope) throw new Error('Format backup tidak dikenali.');
+      if (isEnvelope && parsed.version !== 1) throw new Error('Versi backup belum didukung aplikasi ini.');
+      const source = isEnvelope ? parsed.data : parsed;
+      if (!source || typeof source !== 'object' || Array.isArray(source) ||
+          !BUSINESS_OS_BACKUP_REQUIRED_AREAS.every(area => Array.isArray(source[area]))) {
+        throw new Error('File bukan backup Business OS yang valid.');
+      }
+
+      const restored = {};
+      BUSINESS_OS_BACKUP_AREAS.forEach(area => {
+        const rows = source[area] === undefined ? [] : source[area];
+        if (!Array.isArray(rows)) throw new Error('Bagian ' + area + ' pada backup tidak valid.');
+        if (rows.length > 100000) throw new Error('Jumlah data ' + area + ' melewati batas pemulihan.');
+        const seen = new Set();
+        restored[area] = rows.map((record, index) => {
+          if (!record || typeof record !== 'object' || Array.isArray(record)) {
+            throw new Error('Record ' + area + ' ke-' + (index + 1) + ' tidak valid.');
+          }
+          if ((typeof record.id !== 'string' && typeof record.id !== 'number') ||
+              (typeof record.id === 'number' && !Number.isFinite(record.id))) {
+            throw new Error('ID record ' + area + ' ke-' + (index + 1) + ' tidak valid.');
+          }
+          const id = String(record.id).trim();
+          if (!id || id.length > 200) throw new Error('ID record ' + area + ' ke-' + (index + 1) + ' kosong atau terlalu panjang.');
+          if (seen.has(id)) throw new Error('ID duplikat pada bagian ' + area + ': ' + id);
+          seen.add(id);
+          return record;
+        });
+      });
+
+      const current = currentDb && typeof currentDb === 'object' ? currentDb : {};
+      const currentLedger = Array.isArray(current.invoicePayments) ? current.invoicePayments : [];
+      const currentLedgerFinanceIds = new Set(currentLedger.map(payment =>
+        String(payment && (payment.financeId || ('FIN-PAY-' + payment.id)) || '')
+      ).filter(Boolean));
+      const currentFinance = Array.isArray(current.finance) ? current.finance : [];
+      const currentPaymentRows = new Map(currentFinance
+        .filter(row => row && /^FIN-PAY-/i.test(String(row.id || '')))
+        .map(row => [String(row.id), row]));
+
+      currentLedgerFinanceIds.forEach(id => {
+        if (!currentPaymentRows.has(id)) {
+          throw new Error('Ledger pembayaran server belum lengkap. Muat ulang data cloud sebelum memulihkan backup.');
+        }
+      });
+
+      const paymentFields = ['date','type','category','amount','description'];
+      const incomingPaymentRows = restored.finance.filter(row => /^FIN-PAY-/i.test(String(row.id || '')));
+      incomingPaymentRows.forEach(row => {
+        const id = String(row.id);
+        const currentRow = currentPaymentRows.get(id);
+        if (!currentLedgerFinanceIds.has(id) || !currentRow) {
+          throw new Error('Jurnal pembayaran ' + id + ' tidak dapat dipulihkan tanpa ledger server yang cocok.');
+        }
+        const same = paymentFields.every(field => field === 'amount'
+          ? Number(row[field]) === Number(currentRow[field])
+          : String(row[field] == null ? '' : row[field]) === String(currentRow[field] == null ? '' : currentRow[field]));
+        if (!same) throw new Error('Jurnal pembayaran ' + id + ' berbeda dari ledger server.');
+      });
+
+      const restoredFinanceIds = new Set(restored.finance.map(row => String(row.id)));
+      currentPaymentRows.forEach((row, id) => {
+        if (currentLedgerFinanceIds.has(id) && !restoredFinanceIds.has(id)) {
+          restored.finance.push(row);
+          restoredFinanceIds.add(id);
+        }
+      });
+
+      // These collections are server-managed/read-only and cannot be restored by bulk sync.
+      restored.invoicePayments = Array.isArray(current.invoicePayments) ? current.invoicePayments : [];
+      restored.legacyCostings = Array.isArray(current.legacyCostings) ? current.legacyCostings : [];
+      restored.projectCosts = Array.isArray(current.projectCosts) ? current.projectCosts : [];
+
+      // A backup must never change the authenticated backend, session role, or sync state.
+      const currentSettings = current.settings && typeof current.settings === 'object' && !Array.isArray(current.settings)
+        ? current.settings : {};
+      restored.settings = Object.assign({}, currentSettings, {
+        googleSheetUrl: String(currentSettings.googleSheetUrl || ''),
+        lastSync: '',
+        lastSyncError: ''
+      });
+      const identity = window.CSKAuth && typeof window.CSKAuth.getIdentity === 'function'
+        ? window.CSKAuth.getIdentity() : null;
+      restored.role = identity && identity.role === 'team'
+        ? 'team' : (current.role === 'team' ? 'team' : 'owner');
+      return restored;
+    }
+
     function exportData() {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const backup = createBusinessOsBackup(db);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = 'backup-business-os-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Cadangan data berhasil diunduh!');
+      showToast('Cadangan data berhasil diunduh. URL backend dan ledger server tidak disertakan.');
     }
 
     function importData(e) {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = async function(evt) {
         try {
           const parsed = JSON.parse(evt.target.result);
-          if (parsed && parsed.leads && parsed.finance) {
-            // Restore all fields including new marketingSpend
-            db = parsed;
-            db.quotationSnapshots = db.quotationSnapshots || [];
-            db.quotations = db.quotations || [];
-            db.invoices = db.invoices || [];
-            db.legacyCostings = db.legacyCostings || [];
-            db.projectCosts = db.projectCosts || [];
-            if (!db.marketingSpend) db.marketingSpend = [];
-            if (!db.role) db.role = 'owner';
-            saveDB();
-            showToast('Data berhasil dipulihkan!');
-          } else {
-            alert('Format file cadangan tidak sesuai!');
+          const restored = validateBusinessOsBackup(parsed, db);
+          if (!window.CSKAuth || typeof window.CSKAuth.sync !== 'function') {
+            throw new Error('Sesi cloud belum siap. Backup belum dipulihkan.');
           }
+          db = restored;
+          saveDB(true);
+          const verified = await window.CSKAuth.sync(false);
+          if (!verified) {
+            showToast('Backup valid, tetapi sinkronisasi cloud belum terverifikasi. Jangan muat ulang aplikasi; periksa status lalu coba lagi.', true);
+            return;
+          }
+          showToast('Backup dipulihkan dan sinkronisasi cloud terverifikasi.');
         } catch (err) {
-          alert('Gagal membaca file backup!');
+          showToast('Pemulihan backup gagal: ' + String(err && err.message || err), true);
+        } finally {
+          if (e && e.target) e.target.value = '';
         }
       };
+      reader.onerror = function() { showToast('File backup tidak dapat dibaca.', true); };
       reader.readAsText(file);
     }
 
