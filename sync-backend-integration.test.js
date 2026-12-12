@@ -708,14 +708,15 @@ test('Team token cannot read private modules or trigger Owner-only project autom
     action:'sync_all',token:teamToken,leads:[wonLead],
     expectedRecords:{Leads:{[wonLead.id]:null}}
   });
-  assert.equal(teamWon.status,'success',
-    'Team may sync an allowed Lead status change');
-  assert.equal(api.tables.Leads.getLastRow(),2,
-    'the Team Lead update is saved');
+  assert.equal(teamWon.status,'error',
+    'Team cannot promote a Lead to Deal Won');
+  assert.equal(teamWon.code,'FORBIDDEN');
+  assert.equal(api.tables.Leads.getLastRow(),1,
+    'a rejected Team Deal Won must not create or change a Lead');
   assert.equal(api.tables.Projects.getLastRow(),1,
-    'Team lead changes must not run Owner-only project automation');
+    'a rejected Team Deal Won must not run Owner-only project automation');
   assert.equal(api.tables.Finance.getLastRow(),1,
-    'won lead must not fabricate cash receipts');
+    'a rejected Team Deal Won must not fabricate cash receipts');
 });
 
 
@@ -972,15 +973,16 @@ test('legacy insert and update_status enforce expected versions and Owner-only a
     action:'update_status',token:teamToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:originalFingerprint
   });
-  assert.equal(teamUpdate.status,'success',
-    'Team may update an allowed Lead status when the expected version matches');
+  assert.equal(teamUpdate.status,'error',
+    'Team cannot promote a Lead to Deal Won even with a valid expected version');
+  assert.equal(teamUpdate.code,'FORBIDDEN');
   assert.equal(api.tables.Projects.getLastRow(),1,
-    'Team status updates must not trigger Owner-only project automation');
-  const teamUpdatedLead = readOwner().leads.find(row=>row.id===lead.id);
-  assert.equal(teamUpdatedLead.status,'won',
-    'the Team status update is saved without running Owner automation');
+    'a rejected Team status update must not trigger Owner-only project automation');
+  const unchangedLead = readOwner().leads.find(row=>row.id===lead.id);
+  assert.equal(unchangedLead.status,'new',
+    'a rejected Team Deal Won attempt must leave the stored Lead unchanged');
 
-  const updatedLead = teamUpdatedLead;
+  const updatedLead = unchangedLead;
   const ownerUpdate = api.post({
     action:'update_status',token:ownerToken,sheet:'Leads',id:lead.id,status:'won',
     expectedFingerprint:api.sandbox.stableRecordFingerprint_(updatedLead)
