@@ -1770,7 +1770,10 @@ function erpReconcileConsumedReservations_(ss) {
 
 function erpSupplierIsValidDate_(value) {
   if (value === undefined || value === null || String(value).trim() === "") return true;
-  var text = String(value).trim();
+  var text = value instanceof Date && !isNaN(value.getTime())
+    ? value.toISOString().slice(0, 10)
+    : String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) text = text.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   var date = new Date(text + "T00:00:00Z");
   return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
@@ -1818,6 +1821,8 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
     if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("SUPPLIER_CURRENCY_INVALID");
     dateFields.forEach(function(field) {
       if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
+      if (supplier[field] instanceof Date) supplier[field] = supplier[field].toISOString().slice(0, 10);
+      else if (/^\d{4}-\d{2}-\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
     });
     numericFields.forEach(function(field) {
       var value = supplier[field];
