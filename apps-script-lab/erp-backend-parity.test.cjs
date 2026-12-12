@@ -36,7 +36,9 @@ assert.match(erpIndex, /JSON\.parse\(JSON\.stringify\(x\)\)/);
 assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
 assert.match(materialMaster, /id="mm-supplier-id"/, 'Material Master must offer Supplier Master selection');
 assert.match(materialMaster, /supplierName:supplier,supplierId:supplierId/, 'Material Master must save the selected supplier reference');
+assert.match(backend, /MATERIAL_PRICE_SOURCE_INVALID/, 'Material price-source text must be formula-safe');
 assert.match(erpIndex, /materials: db\.materials \|\| \[\], suppliers: db\.suppliers \|\| \[\]/, 'Material Master bridge must expose Owner supplier records');
+assert.match(erpIndex, /materialSnapshot:\{supplierId:material\.supplierId\|\|''/, 'HPP snapshots must preserve the material Supplier Master ID');
 assert.match(backend, /erpValidateServicesBeforeMerge_\(payload\.services,[\s\S]*?identity\)/);
 assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
 assert.match(erpIndex, /setItem: \(key, value\) => localStorage\.setItem\(prefix \+ key, value\)/);
@@ -1276,6 +1278,13 @@ assert.throws(
     [], []
   ),
   /MATERIAL_SUPPLIER_INVALID/
+);
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-SOURCE-FORMULA-001', supplierName: 'Vendor', priceSource: '=IMPORTXML(A1)', status: 'draft' }],
+    [], []
+  ),
+  /MATERIAL_PRICE_SOURCE_INVALID/
 );
 assert.match(backend, /erpValidateMaterialsBeforeMerge_\(ss, payload\.materials, payload\.suppliers \|\| \[\]\)/,
   'same-batch Supplier Master records must be available to Material Master validation');
