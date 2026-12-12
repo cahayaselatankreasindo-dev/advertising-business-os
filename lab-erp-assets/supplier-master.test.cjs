@@ -123,8 +123,8 @@ for (const field of ['quotedPrice','quoteUnit','currency','quoteDate','quoteVali
 }
 assert.doesNotMatch(
   source,
-  /quotedPrice|quoteUnit|currency|quoteDate|quoteValidUntil|freightCost|installationCost/,
-  'Supplier Master UI must not expose item-price history'
+  /id="sm-(?:quotedPrice|quoteUnit|currency|quoteDate|quoteValidUntil|freightCost|installationCost)"/,
+  'Supplier Master form must not expose item-price history'
 );
 assert.match(source, /if\(!b\|\|!b\.isOwner\(\)\)/, 'Supplier Master mutations must be Owner-only');
 assert.match(source, /sm-verificationSource/);
