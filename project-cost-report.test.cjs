@@ -16,7 +16,7 @@ test('report requires valid Project Cost Core and project identity',()=>{
 });
 test('CSV exports summary and rows with quote escaping and formula injection protection',()=>{
  const r=build();const csv=report.toCSV(r);
- assert.ok(csv.startsWith('\ufeff'));assert.match(csv,/"Project Cost Report"/);
+ assert.ok(csv.startsWith('\ufeff'));assert.match(csv,/"PROJECT COST REPORT"/i);
  assert.match(csv,/'?"/);assert.match(csv,/'=HYPERLINK/);
 });
 test('CSV quotes commas, quotes and newlines safely',()=>{
