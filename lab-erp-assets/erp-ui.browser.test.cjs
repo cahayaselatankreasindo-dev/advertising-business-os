@@ -153,7 +153,7 @@ async function main() {
 
     const inventoryRoot = page.locator('#inventory-app');
     await inventoryRoot.getByText('Saldo material').waitFor();
-    await inventoryRoot.getByText('PVC Board 3mm').waitFor();
+    await inventoryRoot.getByText('PVC Board 3mm', { exact: true }).waitFor();
     await inventoryRoot.locator('#inventory-transaction-form').waitFor();
     await inventoryRoot.getByRole('button', { name: 'Simpan transaksi stok' }).waitFor();
 
