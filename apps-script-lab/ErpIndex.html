@@ -2304,8 +2304,11 @@
       if(supplierId&&!supplier&&(!existing||String(existing.supplierId||'')!==supplierId))return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia atau kosongkan tautannya.',true);
       if(supplierId&&String(supplier.verificationStatus||'').toLowerCase()==='inactive'&&(!editingServiceId||String((db.services||[]).find(x=>String(x.id)===editingServiceId)?.supplierId||'')!==supplierId))return showToast('Supplier inactive tidak dapat ditautkan ke layanan baru.',true);
       if((priceSource&&!priceDate)||(!priceSource&&priceDate))return showToast('Sumber biaya dan tanggal sumber harus diisi berpasangan.',true);
-      if(supplierId&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang tertaut ke supplier wajib memiliki sumber dan tanggal harga.',true);
-      if(priceDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)||new Date(priceDate+'T00:00:00Z').toISOString().slice(0,10)!==priceDate))return showToast('Tanggal sumber harga tidak valid.',true);
+      if((supplierId||supplierName)&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang tertaut ke supplier wajib memiliki sumber dan tanggal harga.',true);
+      if(priceDate){
+         const parsedPriceDate=new Date(priceDate+'T00:00:00Z');
+         if(!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)||!Number.isFinite(parsedPriceDate.getTime())||parsedPriceDate.toISOString().slice(0,10)!==priceDate)return showToast('Tanggal sumber harga tidak valid.',true);
+       }
       const now=new Date().toISOString();
       db.services=db.services||[];
       if(editingServiceId&&!existing)return showToast('Layanan yang akan diperbarui tidak ditemukan.',true);
@@ -2432,7 +2435,7 @@
 
     function loadHppProject(projectId) {
       const sheet=(db.costSheets||[]).find(x=>x.projectId===projectId);
-      hppLines=sheet?(sheet.items||[]).map(x=>({...x})): [];
+      hppLines=sheet?(sheet.items||[]).map(x=>JSON.parse(JSON.stringify(x))): [];
       document.getElementById('hpp-labor').value=sheet?Number(sheet.labor)||0:0;
       document.getElementById('hpp-other').value=sheet?Number(sheet.other)||0:0;
       document.getElementById('hpp-margin').value=sheet?Number(sheet.margin)||30:30;
@@ -2500,6 +2503,7 @@
         const number=Number(value);
         if(!Number.isFinite(number)||number<0||(field==='qty'&&number===0))return showToast('Kuantitas harus lebih dari nol dan harga tidak boleh negatif.',true);
         item[field]=number;
+        if(field==='unitPrice'&&item.serviceSnapshot)item.serviceSnapshot.unitCostUsed=number;
       } else return;
       item.subtotal=Number(item.qty)*Number(item.unitPrice);
       renderHppEstimate();
