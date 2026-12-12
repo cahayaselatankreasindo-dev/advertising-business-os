@@ -1,45 +1,27 @@
-name: CSK mainline module integration checks
+name: CSK Materials Master core checks
 on:
-  push:
-    branches:
-      - 'port/business-os-modules-20261213'
   pull_request:
     paths:
-      - 'index.html'
-      - 'sw.js'
-      - 'csk-modules.css'
-      - 'hpp-calculator.js'
-      - 'hpp-ui.js'
-      - 'hpp-calculator.test.js'
-      - 'operations-core.js'
-      - 'operations-ui.js'
-      - 'operations.test.js'
-      - 'email-marketing.js'
-      - 'email-marketing-ui.js'
-      - 'email-marketing.test.js'
-      - 'persona-leads.js'
-      - 'persona-leads.test.js'
-      - 'mainline-modules.test.cjs'
+      - 'materials-core.js'
+      - 'materials-core.test.cjs'
+      - '.github/workflows/materials-core-check.yml'
+  push:
+    branches:
+      - 'feat/materials-master-core-20261213'
+    paths:
+      - 'materials-core.js'
+      - 'materials-core.test.cjs'
+      - '.github/workflows/materials-core-check.yml'
 jobs:
-  module-regression:
+  materials-core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Validate module syntax
-        run: |
-          node --check hpp-calculator.js
-          node --check hpp-ui.js
-          node --check operations-core.js
-          node --check operations-ui.js
-          node --check email-marketing.js
-          node --check email-marketing-ui.js
-          node --check persona-leads.js
-      - name: Run mainline module regression tests
-        run: node --test mainline-modules.test.cjs
-      - name: Verify app shell wiring
-        run: |
-          node -e "const fs=require('fs');const s=fs.readFileSync('index.html','utf8');for(const x of ['csk-modules.css','hpp-calculator.js','operations-core.js','email-marketing.js','persona-leads.js','page-operations','page-email-center','page-personas','csk-hpp-local-root'])if(!s.includes(x))throw Error('Missing app integration: '+x);console.log('CSK module app-shell wiring passed')"
+        run: node --check materials-core.js
+      - name: Run Materials Master regression tests
+        run: node --test materials-core.test.cjs
