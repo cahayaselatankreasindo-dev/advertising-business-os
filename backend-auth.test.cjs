@@ -143,6 +143,15 @@ assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', sessionId: 'session_test_1234567890123456789012345678901234567890', suppliers: []
 }), true, 'Owner may sync supplier master records with session metadata');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', leads: [{ id: 'L-VALID' }, null], clients: []
+}), /INVALID_RECORD:leads:1/, 'malformed records are rejected during preflight before any collection merge');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', leads: ['not-a-record']
+}), /INVALID_RECORD:leads:0/, 'primitive collection entries are rejected during preflight');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', suppliers: [[{ id: 'SUP-NESTED' }]]
+}), /INVALID_RECORD:suppliers:0/, 'nested arrays cannot masquerade as supplier records');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', leads: [], supplierz: []
 }), /UNKNOWN_COLLECTION:supplierz/, 'Owner typo in collection name is rejected instead of silently succeeding');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
