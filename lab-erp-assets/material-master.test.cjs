@@ -10,7 +10,7 @@ const window = {};
 vm.runInNewContext(source, { window, Number, String, Object, Array, Date, RegExp, Intl });
 const api = window.CSKMaterialMaster;
 assert.ok(api, 'Material Master module must expose its public API');
-assert.match(source, /id="mm-supplierId"/, 'Material editor must select a Supplier Master record');
+assert.match(source, /id="mm-supplier-id"/, 'Material editor must select a Supplier Master record');
 assert.match(source, /supplierId:supplierId/, 'Material saves must persist the selected supplier ID');
 assert.match(source, /function getSuppliers\(\)/, 'Material editor must read Supplier Master rows from its bridge');
 assert.match(source, /verificationStatus\|\|'candidate'\)\.toLowerCase\(\)==='verified'/,
