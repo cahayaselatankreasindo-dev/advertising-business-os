@@ -18,6 +18,7 @@
     materials: { sheet: 'Materials' },
     costSheets: { sheet: 'Cost_Sheets' },
     services: { sheet: 'Services' },
+    suppliers: { sheet: 'Suppliers' },
     purchaseOrders: { sheet: 'Purchase_Orders' },
     quotationSnapshots: { sheet: 'Quotations' },
     quotations: { sheet: 'Commercial_Quotations' },

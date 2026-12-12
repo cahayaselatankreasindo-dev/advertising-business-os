@@ -18,6 +18,9 @@ const session = read('LabSessionAuth.gs');
 const tinyfish = read('TinyFishService.gs');
 const index = read('Index.html');
 const erpIndex = read('ErpIndex.html');
+const erpBackend = read('ErpBackend.gs');
+const supplierMasterUi = read('../lab-erp-assets/supplier-master.js');
+const materialMasterUi = read('../lab-erp-assets/material-master.js');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
@@ -137,6 +140,17 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
   assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
     'private LAB must load the pinned, versioned ' + asset + ' asset');
 }
+const salesOrderEngineCommit = 'b5809083d676211c64680f6ffd3569eadcd52360';
+const salesOrdersCommit = 'f455b8d623dd9a50bb069290904c5960e365006d';
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrderEngineCommit + '/lab-erp-assets/sales-order-engine.js'),
+  'private LAB must load the verified Sales Order ledger engine');
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrdersCommit + '/lab-erp-assets/sales-orders.js'),
+  'private LAB must load the verified Sales Order UI');
+const materialMasterCommit = '7becdf6b6017b2550da6608ebda5c064392aee4d';
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + materialMasterCommit + '/lab-erp-assets/material-master.js'),
+  'private LAB must load the verified Material Master supplier/import UI');
+assert.match(materialMasterUi, /supplier_id/, 'Material price import template must carry Supplier Master IDs');
+assert.match(erpIndex, /materialSnapshot:\{supplierId:material\.supplierId\|\|''/, 'HPP material snapshots must retain supplier provenance');
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
 assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?height:\s*24px/,
@@ -426,9 +440,17 @@ assert.doesNotMatch(index.replace(legacyMigration[0], ''), /localStorage\.(?:get
 assert.match(index, /cskStorage\.getItem\(DB_KEY\)/);
 assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'\)/);
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
+assert.match(erpIndex, /id="page-suppliers"/, 'private ERP shell must include the Supplier Master page');
+assert.match(erpIndex, /window\.CSKSupplierMasterBridge/, 'Supplier Master must use the ERP bridge');
+assert.match(erpIndex, /@[0-9a-f]{40}\/lab-erp-assets\/supplier-master\.js/, 'Supplier Master UI must load from an immutable CDN commit');
+assert.match(erpIndex, /402ec5f3e89b8efe7861b1124839bddd6270f7ad\/sync-safe-erp\.js/, 'ERP shell must load the supplier-aware Safe Sync contract');
+assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers sheet');
+assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
+assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes must pass server-side validation');
+assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
-for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', 'tinyfish-service.test.cjs']) {
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', 'tinyfish-service.test.cjs']) {
   assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
   assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
 }

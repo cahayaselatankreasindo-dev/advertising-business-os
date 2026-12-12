@@ -85,12 +85,17 @@ var ERP_FIELD_MAP = {
     fields: ["id", "projectId", "projectName", "itemsJson", "materialTotal", "labor", "other", "margin", "total", "price", "profit", "updatedAt"]
   },
   Services: {
-    headers: ["ID", "NamaLayanan", "Kategori", "Spesifikasi", "HargaDasar", "UpdatedAt", "SKU", "Satuan", "MetodeCosting", "BiayaDasar", "SupplierID", "SupplierNama", "Status", "Catatan", "Jenis"],
-    fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType"]
+    headers: ["ID", "NamaLayanan", "Kategori", "Spesifikasi", "HargaDasar", "UpdatedAt", "SKU", "Satuan", "MetodeCosting", "BiayaDasar", "SupplierID", "SupplierNama", "Status", "Catatan", "Jenis", "SumberHarga", "TanggalHarga"],
+    fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType", "priceSource", "priceDate"]
+  },
+  Suppliers: {
+    headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "MOQ", "LeadTimeHari", "SyaratPembayaran", "SyaratPengiriman", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "SumberVerifikasi", "Verifikator", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt"],
+    fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "moq", "leadTimeDays", "paymentTerms", "freightTerms", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "verificationSource", "verifiedBy", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt"]
   },
   Purchase_Orders: {
-    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion"],
-    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "inventoryControlVersion"]
+    // SupplierID is appended to preserve the existing Purchase_Orders column order.
+    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion", "SupplierID"],
+    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "inventoryControlVersion", "supplierId"]
   },
   Sales_Orders: {
     headers: ["ID", "NomorSO", "QuotationID", "NomorQuotation", "ProjectID", "NamaProyek", "Klien", "WhatsAppKlien", "EmailKlien", "TanggalOrder", "TanggalPengiriman", "ItemsJSON", "Total", "DPPersen", "DPWajib", "Status", "RiwayatJSON", "Catatan", "CreatedAt", "UpdatedAt", "SourceCostSheetSnapshotJSON"],
@@ -260,6 +265,7 @@ function erpSetupSheet_() {
   erpEnsureSheet_(ss, "Materials", ERP_FIELD_MAP.Materials.headers, true);
   erpEnsureSheet_(ss, "Cost_Sheets", ERP_FIELD_MAP.Cost_Sheets.headers, true);
   erpEnsureSheet_(ss, "Services", ERP_FIELD_MAP.Services.headers, true);
+  erpEnsureSheet_(ss, "Suppliers", ERP_FIELD_MAP.Suppliers.headers, true);
   erpEnsureSheet_(ss, "Purchase_Orders", ERP_FIELD_MAP.Purchase_Orders.headers, true);
   erpEnsureSheet_(ss, "Sales_Orders", ERP_FIELD_MAP.Sales_Orders.headers, true);
   erpEnsureSheet_(ss, "Inventory_Transactions", ERP_FIELD_MAP.Inventory_Transactions.headers, true);
@@ -422,6 +428,7 @@ function erpAssertSyncSchemaReady_(ss, identity, payload) {
     materials: "Materials",
     costSheets: "Cost_Sheets",
     services: "Services",
+    suppliers: "Suppliers",
     purchaseOrders: "Purchase_Orders",
     salesOrders: "Sales_Orders",
     inventoryTransactions: "Inventory_Transactions",
@@ -621,6 +628,7 @@ function erpDoGet_(e) {
       legacyCostings: identity.role === "owner" ? erpReadLegacySheetData_(ss, "Costings") : [],
       projectCosts: identity.role === "owner" ? erpReadLegacySheetData_(ss, "Project_Costs") : [],
       services: erpReadSheetData_(ss, "Services"),
+      suppliers: identity.role === "owner" ? erpReadSheetData_(ss, "Suppliers") : [],
       purchaseOrders: erpReadSheetData_(ss, "Purchase_Orders").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } return x; }),
       salesOrders: erpReadSheetData_(ss, "Sales_Orders").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } try { x.history = JSON.parse(x.historyJson || "[]"); } catch(e) { x.history = []; } x.sourceCostSheetSnapshot = erpParseCostSheetSnapshotValue_(x.sourceCostSheetSnapshotJson); return x; }),
       inventoryTransactions: erpReadSheetData_(ss, "Inventory_Transactions"),
@@ -708,6 +716,10 @@ function erpSheetHasReference_(ss, sheetName, fieldName, expectedId) {
 
 function erpAssertCommercialRecordDeletionAllowed_(ss, sheetName, recordId) {
   var id = String(recordId || "").trim();
+  if (sheetName === "Suppliers") {
+    // Supplier records are archived, never deleted, to preserve procurement provenance.
+    throw new Error("SUPPLIER_ARCHIVE_ONLY");
+  }
   if (sheetName === "Invoices") {
     var hasPayments = erpReadSheetData_(ss, "Invoice_Payments").some(function(payment) { return String(payment.invoiceId || "") === id; });
     if (hasPayments) throw new Error("INVOICE_HAS_PAYMENTS");
@@ -1072,6 +1084,134 @@ function erpMergeInvoicesSafely_(ss, incomingInvoices, syncPrevalidated) {
     return erpMergeSheet_(ss, "Invoices", normalized);
   } finally { if (lock) lock.releaseLock(); }
 }
+// One shared rule for the Sales Order DP and full-settlement gate.
+// Draft invoices remain payable because the current commercial workflow records confirmed DP against drafts.
+function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
+  var quoteId = String(quotation && quotation.id || "").trim();
+  var convertedInvoiceId = String(quotation && quotation.convertedInvoiceId || "").trim();
+  var linkedInvoices = (Array.isArray(invoices) ? invoices : []).filter(function(invoice) {
+    return String(invoice && (invoice.sourceQuotationId || invoice.quotationId) || "") === quoteId ||
+      (convertedInvoiceId && String(invoice && invoice.id || "") === convertedInvoiceId);
+  });
+  var linkedInvoiceIds = Object.create(null);
+  var invoiceIdCounts = Object.create(null);
+  (Array.isArray(invoices) ? invoices : []).forEach(function(invoice) {
+    var id = String(invoice && invoice.id || "").trim();
+    if (id) invoiceIdCounts[id] = (invoiceIdCounts[id] || 0) + 1;
+  });
+  if (convertedInvoiceId) linkedInvoiceIds[convertedInvoiceId] = true;
+  linkedInvoices.forEach(function(invoice) {
+    var id = String(invoice && invoice.id || "").trim();
+    if (!id) return;
+    linkedInvoiceIds[id] = true;
+  });
+
+  var eligibleInvoiceIds = Object.create(null);
+  var invoiceTotalsById = Object.create(null);
+  var duplicateInvoiceIds = Object.create(null);
+  var invoiceCount = 0;
+  var invoiceTotal = 0;
+  var invalidInvoiceCount = 0;
+  var duplicateInvoiceCount = 0;
+  var cancelledInvoiceCount = 0;
+  var unknownInvoiceStatusCount = 0;
+  var missingLinkedInvoiceCount = convertedInvoiceId && !invoiceIdCounts[convertedInvoiceId] ? 1 : 0;
+  linkedInvoices.forEach(function(invoice) {
+    var id = String(invoice && invoice.id || "").trim();
+    if (!id) {
+      invalidInvoiceCount += 1;
+      return;
+    }
+    if (invoiceIdCounts[id] > 1) {
+      if (!duplicateInvoiceIds[id]) {
+        duplicateInvoiceIds[id] = true;
+        duplicateInvoiceCount += 1;
+      }
+      return;
+    }
+    var status = String(invoice.status || "").trim().toLowerCase();
+    if (status === "cancelled" || status === "canceled") {
+      cancelledInvoiceCount += 1;
+      return;
+    }
+    if (["draft", "sent", "partial", "paid", "unpaid"].indexOf(status) < 0) {
+      unknownInvoiceStatusCount += 1;
+      return;
+    }
+    var total = Number(invoice.total);
+    if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(invoiceTotal + total)) {
+      invalidInvoiceCount += 1;
+      return;
+    }
+    eligibleInvoiceIds[id] = true;
+    invoiceTotalsById[id] = total;
+    invoiceCount += 1;
+    invoiceTotal += total;
+  });
+
+  var paymentRows = Array.isArray(payments) ? payments : [];
+  var paymentIdCounts = Object.create(null);
+  paymentRows.forEach(function(payment) {
+    var id = String(payment && payment.id || "").trim();
+    if (id) paymentIdCounts[id] = (paymentIdCounts[id] || 0) + 1;
+  });
+  var paid = 0;
+  var paidTotalsByInvoice = Object.create(null);
+  var invalidPaymentCount = 0;
+  var duplicatePaymentCount = 0;
+  var nonPayableInvoicePaymentCount = 0;
+  paymentRows.forEach(function(payment) {
+    var invoiceId = String(payment && payment.invoiceId || "").trim();
+    if (!linkedInvoiceIds[invoiceId]) return;
+    var paymentId = String(payment && payment.id || "").trim();
+    var amount = Number(payment && payment.amount);
+    if (!paymentId || !Number.isSafeInteger(amount) || amount <= 0) {
+      invalidPaymentCount += 1;
+      return;
+    }
+    if (paymentIdCounts[paymentId] > 1) {
+      duplicatePaymentCount += 1;
+      return;
+    }
+    if (!eligibleInvoiceIds[invoiceId]) {
+      nonPayableInvoicePaymentCount += 1;
+      return;
+    }
+    if (!Number.isSafeInteger(paid + amount)) {
+      invalidPaymentCount += 1;
+      return;
+    }
+    paid += amount;
+    paidTotalsByInvoice[invoiceId] = (paidTotalsByInvoice[invoiceId] || 0) + amount;
+  });
+  var overpaidInvoiceCount = 0;
+  Object.keys(eligibleInvoiceIds).forEach(function(invoiceId) {
+    if ((paidTotalsByInvoice[invoiceId] || 0) > (invoiceTotalsById[invoiceId] || 0)) overpaidInvoiceCount += 1;
+  });
+  var ledgerVerified = !(
+    invalidInvoiceCount || duplicateInvoiceCount || unknownInvoiceStatusCount ||
+    missingLinkedInvoiceCount || invalidPaymentCount || duplicatePaymentCount ||
+    nonPayableInvoicePaymentCount || overpaidInvoiceCount
+  );
+  return {
+    invoiceCount: invoiceCount,
+    invoiceTotal: invoiceTotal,
+    paid: paid,
+    ledgerVerified: ledgerVerified,
+    ledgerIssueCount: invalidInvoiceCount + duplicateInvoiceCount + unknownInvoiceStatusCount +
+      missingLinkedInvoiceCount + invalidPaymentCount + duplicatePaymentCount + nonPayableInvoicePaymentCount + overpaidInvoiceCount,
+    invalidInvoiceCount: invalidInvoiceCount,
+    duplicateInvoiceCount: duplicateInvoiceCount,
+    cancelledInvoiceCount: cancelledInvoiceCount,
+    unknownInvoiceStatusCount: unknownInvoiceStatusCount,
+    missingLinkedInvoiceCount: missingLinkedInvoiceCount,
+    invalidPaymentCount: invalidPaymentCount,
+    duplicatePaymentCount: duplicatePaymentCount,
+    nonPayableInvoicePaymentCount: nonPayableInvoicePaymentCount,
+    overpaidInvoiceCount: overpaidInvoiceCount
+  };
+}
+
 // Validasi server-side Sales Order: quotation approved, satu SO per quotation,
 // transisi status terkendali, dan pelepasan produksi berdasarkan pembayaran DP terverifikasi.
 function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects, incomingCostSheets, incomingQuotations, incomingInvoices) {
@@ -1183,16 +1323,13 @@ function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects
         if (nextAllowed.indexOf(String(order.status)) < 0) throw new Error("INVALID_SALES_ORDER_STATUS_TRANSITION");
       }
     }
-    var invoiceIds = {};
-    invoices.forEach(function(invoice) {
-      if (String(invoice.sourceQuotationId || invoice.quotationId || "") === quoteId) invoiceIds[String(invoice.id)] = true;
-    });
-    if (quote.convertedInvoiceId) invoiceIds[String(quote.convertedInvoiceId)] = true;
-    var paid = payments.filter(function(payment) { return !!invoiceIds[String(payment.invoiceId)]; })
-      .reduce(function(sum,payment) { return sum + Math.max(0,Number(payment.amount) || 0); },0);
-    var invoiceTotal = invoices.filter(function(invoice) { return !!invoiceIds[String(invoice.id)]; })
-      .reduce(function(sum,invoice) { return sum + Math.max(0,Number(invoice.total) || 0); },0);
     var status = String(order.status);
+    var paymentLedger = erpSummarizeSalesOrderPaymentLedger_(quote, invoices, payments);
+    var paid = paymentLedger.paid;
+    var invoiceTotal = paymentLedger.invoiceTotal;
+    if (status !== "awaiting_dp" && status !== "cancelled" && !paymentLedger.ledgerVerified) {
+      throw new Error("SALES_ORDER_PAYMENT_LEDGER_INVALID");
+    }
     if (status !== "awaiting_dp" && status !== "cancelled" && paid < dpRequired) throw new Error("SALES_ORDER_DP_NOT_VERIFIED");
     if (status === "closed" && (invoiceTotal <= 0 || paid < invoiceTotal)) throw new Error("SALES_ORDER_CANNOT_CLOSE_WITH_UNPAID_INVOICE");
     if (status === "in_production" && String(existing && existing.status || "") !== "in_production") {
@@ -1221,11 +1358,65 @@ function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects
   return true;
 }
 
+// Resolve linked PO suppliers from the Owner-only Supplier Master.
+// Legacy free-text supplier names remain supported; linked supplier names are server-owned.
+function erpValidatePurchaseOrderSuppliersBeforeMerge_(incomingPurchaseOrders, supplierRows, existingPurchaseOrders) {
+  if (!Array.isArray(incomingPurchaseOrders)) throw new Error("INVALID_PURCHASE_ORDERS");
+  var suppliersById = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(existingPurchaseOrders) ? existingPurchaseOrders : []).forEach(function(po) {
+    if (po && po.id) existingById[String(po.id)] = po;
+  });
+  incomingPurchaseOrders.forEach(function(po) {
+    if (!po || typeof po !== "object" || Array.isArray(po)) throw new Error("INVALID_PURCHASE_ORDER");
+    var id = String(po.id || "").trim();
+    if (!id) throw new Error("PURCHASE_ORDER_ID_REQUIRED");
+    var existing = existingById[id];
+    var supplierId = String(po.supplierId || "").trim();
+    var priorSupplierId = String(existing && existing.supplierId || "").trim();
+    if (priorSupplierId && supplierId && supplierId !== priorSupplierId) {
+      throw new Error("PURCHASE_ORDER_SUPPLIER_IMMUTABLE");
+    }
+    if (priorSupplierId && !supplierId) supplierId = priorSupplierId;
+    if (supplierId) {
+      if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(supplierId)) {
+        throw new Error("PURCHASE_ORDER_SUPPLIER_ID_INVALID");
+      }
+      var supplier = suppliersById[supplierId];
+      if (!supplier) throw new Error("PURCHASE_ORDER_SUPPLIER_NOT_FOUND");
+      var supplierStatus = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
+      var isExistingLink = priorSupplierId === supplierId;
+      if (!isExistingLink && supplierStatus !== "verified") {
+        throw new Error(supplierStatus === "inactive"
+          ? "PURCHASE_ORDER_SUPPLIER_INACTIVE"
+          : "PURCHASE_ORDER_SUPPLIER_NOT_VERIFIED");
+      }
+      var canonicalName = String(supplier.displayName || supplier.legalName || "").trim();
+      if (!canonicalName) throw new Error("PURCHASE_ORDER_SUPPLIER_NAME_REQUIRED");
+      po.supplierId = supplierId;
+      po.supplier = canonicalName;
+      return;
+    }
+    var manualSupplier = String(po.supplier || "").trim();
+    if (!manualSupplier || manualSupplier.length > 180 || /^\s*[=+\-@]/.test(manualSupplier)) {
+      throw new Error("PURCHASE_ORDER_SUPPLIER_INVALID");
+    }
+    po.supplierId = "";
+    po.supplier = manualSupplier;
+  });
+  return true;
+}
+
 // PO cannot be marked received until every ordered material quantity has a matching
 // receipt in the append-only inventory ledger. A PO with any receipt cannot be cancelled.
-function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, incomingTransactions) {
+function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, incomingTransactions, incomingSuppliers) {
   if (!Array.isArray(incomingPurchaseOrders)) return true;
   var currentPOs = erpReadSheetData_(ss, "Purchase_Orders");
+  var supplierRows = erpReadSheetData_(ss, "Suppliers").concat(Array.isArray(incomingSuppliers) ? incomingSuppliers : []);
+  erpValidatePurchaseOrderSuppliersBeforeMerge_(incomingPurchaseOrders, supplierRows, currentPOs);
   var transactions = erpReadSheetData_(ss, "Inventory_Transactions");
   var incomingTx = Array.isArray(incomingTransactions) ? incomingTransactions : [];
   var txMap = {};
@@ -1262,13 +1453,75 @@ function erpValidatePurchaseOrderReceiptStatuses_(ss, incomingPurchaseOrders, in
   return true;
 }
 
+// Resolve linked Material Master suppliers from the Owner-only Supplier Master.
+// Existing free-text supplier names remain valid for legacy and manually sourced prices.
+function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRows, existingMaterials) {
+  if (!Array.isArray(incomingMaterials)) throw new Error("INVALID_MATERIALS");
+  var suppliersById = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(existingMaterials) ? existingMaterials : []).forEach(function(material) {
+    if (material && material.id) existingById[String(material.id)] = material;
+  });
+  incomingMaterials.forEach(function(material) {
+    if (!material || typeof material !== "object" || Array.isArray(material)) throw new Error("INVALID_MATERIAL");
+    var id = String(material.id || "").trim();
+    if (!id) throw new Error("MATERIAL_ID_REQUIRED");
+    var existing = existingById[id];
+    var supplierId = String(material.supplierId || "").trim();
+    var priorSupplierId = String(existing && existing.supplierId || "").trim();
+    if (priorSupplierId && !supplierId) supplierId = priorSupplierId;
+    if (supplierId) {
+      if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(supplierId)) {
+        throw new Error("MATERIAL_SUPPLIER_ID_INVALID");
+      }
+      var supplier = suppliersById[supplierId];
+      if (!supplier) throw new Error("MATERIAL_SUPPLIER_NOT_FOUND");
+      var supplierStatus = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
+      var isExistingLink = priorSupplierId === supplierId;
+      if (priorSupplierId && supplierId !== priorSupplierId) {
+        var sourceChanged = String(material.priceSource || "").trim() !== String(existing && existing.priceSource || "").trim();
+        var dateChanged = String(material.priceDate || "").trim() !== String(existing && existing.priceDate || "").trim();
+        if (!sourceChanged && !dateChanged) throw new Error("MATERIAL_SUPPLIER_CHANGE_REQUIRES_NEW_PRICE_PROVENANCE");
+      }
+      if (!isExistingLink && supplierStatus !== "verified") {
+        throw new Error(supplierStatus === "inactive"
+          ? "MATERIAL_SUPPLIER_INACTIVE"
+          : "MATERIAL_SUPPLIER_NOT_VERIFIED");
+      }
+      var canonicalName = String(supplier.displayName || supplier.legalName || "").trim();
+      if (!canonicalName) throw new Error("MATERIAL_SUPPLIER_NAME_REQUIRED");
+      material.supplierId = supplierId;
+      material.supplierName = canonicalName;
+      return;
+    }
+    var manualSupplier = String(material.supplierName || "").trim();
+    if (manualSupplier.length > 180 || /^\s*[=+\-@]/.test(manualSupplier)) {
+      throw new Error("MATERIAL_SUPPLIER_INVALID");
+    }
+    var priceSource = String(material.priceSource || "").trim();
+    if (priceSource.length > 500 || /^\s*[=+\-@]/.test(priceSource)) {
+      throw new Error("MATERIAL_PRICE_SOURCE_INVALID");
+    }
+    material.supplierId = "";
+    material.supplierName = manualSupplier;
+    material.priceSource = priceSource;
+  });
+  return true;
+}
+
 // Validate the Material Master before any cloud upsert. Draft templates may carry no price,
 // while active purchasable SKUs must have a traceable supplier price and a consistent conversion.
-function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
+function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials, incomingSuppliers) {
   if (!Array.isArray(incomingMaterials)) return true;
+  var existingMaterials = erpReadSheetData_(ss, "Materials");
+  var supplierRows = erpReadSheetData_(ss, "Suppliers").concat(Array.isArray(incomingSuppliers) ? incomingSuppliers : []);
+  erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRows, existingMaterials);
   var seenSku = {};
   var existingSkuOwner = {};
-  erpReadSheetData_(ss, "Materials").forEach(function(existingMaterial) {
+  existingMaterials.forEach(function(existingMaterial) {
     var existingSku = String(existingMaterial.sku || "").trim().toUpperCase();
     if (existingSku) existingSkuOwner[existingSku] = String(existingMaterial.id || "");
   });
@@ -1757,6 +2010,202 @@ function erpReconcileConsumedReservations_(ss) {
   return consumed;
 }
 
+function erpSupplierIsValidDate_(value) {
+  if (value === undefined || value === null || String(value).trim() === "") return true;
+  var text = value instanceof Date && !isNaN(value.getTime())
+    ? value.toISOString().slice(0, 10)
+    : String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) text = text.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  var date = new Date(text + "T00:00:00Z");
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingSuppliers) {
+  if (!Array.isArray(incomingSuppliers)) throw new Error("INVALID_SUPPLIERS");
+  var allowedStatuses = ["candidate", "contacted", "quote_received", "verified", "inactive"];
+  var seen = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(existingSuppliers) ? existingSuppliers : []).forEach(function(existing) {
+    if (existing && existing.id) existingById[String(existing.id)] = existing;
+  });
+  var textFields = [
+    "legalName", "displayName", "category", "productService", "technicalSpec",
+    "contactPerson", "contactSource", "location", "deliveryCoverage", "paymentTerms",
+    "freightTerms", "qualityNotes", "defectHistory", "projectReference",
+    "internalOwner", "verificationSource", "verifiedBy", "evidenceReference", "notes"
+  ];
+  var dateFields = ["lastOrderDate", "lastVerifiedAt", "nextReviewDate"];
+  var numericFields = ["moq", "leadTimeDays"];
+  incomingSuppliers.forEach(function(supplier) {
+    if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("INVALID_SUPPLIER_RECORD");
+    var id = String(supplier.id || "");
+    if (!id) throw new Error("SUPPLIER_ID_REQUIRED");
+    if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(id)) throw new Error("SUPPLIER_ID_INVALID");
+    if (seen[id]) throw new Error("SUPPLIER_DUPLICATE_ID:" + id);
+    seen[id] = true;
+    var legalName = String(supplier.legalName || "").trim();
+    var category = String(supplier.category || "").trim();
+    var productService = String(supplier.productService || "").trim();
+    var status = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
+    if (!legalName || legalName.length > 180) throw new Error("SUPPLIER_LEGAL_NAME_REQUIRED");
+    if (!category || category.length > 80) throw new Error("SUPPLIER_CATEGORY_REQUIRED");
+    if (!productService || productService.length > 240) throw new Error("SUPPLIER_PRODUCT_SERVICE_REQUIRED");
+    if (allowedStatuses.indexOf(status) < 0) throw new Error("SUPPLIER_STATUS_INVALID");
+    if (!String(supplier.verificationStatus || "").trim()) throw new Error("SUPPLIER_STATUS_REQUIRED");
+    var phone = String(supplier.phone || "");
+    if (phone.length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
+    if (phone && (phone !== phone.trim() || !/^\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
+        (phone.match(/\d/g) || []).length < 7 || (phone.match(/\d/g) || []).length > 15)) {
+      throw new Error("SUPPLIER_PHONE_INVALID");
+    }
+    var email = String(supplier.email || "");
+    if (email.length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
+    if (email && (email !== email.trim() ||
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
+      throw new Error("SUPPLIER_EMAIL_INVALID");
+    }
+    textFields.forEach(function(field) {
+      var value = String(supplier[field] == null ? "" : supplier[field]);
+      if (value.length > (field === "notes" || field === "qualityNotes" || field === "defectHistory" ? 2000 : 500)) {
+        throw new Error("SUPPLIER_TEXT_TOO_LONG:" + field);
+      }
+      if (/^\s*[=+\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
+    });
+    dateFields.forEach(function(field) {
+      if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
+      if (supplier[field] instanceof Date) supplier[field] = supplier[field].toISOString().slice(0, 10);
+      else if (/^\d{4}-\d{2}-\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
+    });
+    numericFields.forEach(function(field) {
+      var value = supplier[field];
+      if (value === undefined || value === null || String(value).trim() === "") return;
+      var number = Number(value);
+      if (!Number.isFinite(number) || number < 0 || number > 1000000000000) throw new Error("SUPPLIER_NUMBER_INVALID:" + field);
+    });
+    var existing = existingById[id];
+    if (status === "verified") {
+      if (!String(supplier.verificationSource || "").trim()) throw new Error("SUPPLIER_VERIFICATION_SOURCE_REQUIRED");
+      if (!String(supplier.evidenceReference || "").trim()) throw new Error("SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED");
+      if (!String(supplier.lastVerifiedAt || "").trim()) throw new Error("SUPPLIER_VERIFICATION_DATE_REQUIRED");
+      var wasVerified = existing &&
+        String(existing.verificationStatus || "").toLowerCase() === "verified" &&
+        String(existing.verifiedBy || "").trim();
+      var verificationDateChanged = !existing ||
+        String(existing.lastVerifiedAt || "") !== String(supplier.lastVerifiedAt || "");
+      if (wasVerified && !verificationDateChanged) {
+        supplier.verifiedBy = String(existing.verifiedBy);
+      } else {
+        var verifierEmail = String(identity && identity.email || "").trim().toLowerCase();
+        if (!verifierEmail) throw new Error("SUPPLIER_VERIFIER_IDENTITY_REQUIRED");
+        supplier.verifiedBy = verifierEmail;
+      }
+    } else {
+      supplier.verifiedBy = existing ? String(existing.verifiedBy || "") : "";
+    }
+  });
+  return true;
+}
+
+// Service costs linked to a supplier must carry item-level price provenance.
+// Supplier names are derived from the Supplier Master; clients cannot forge the linked display name.
+function erpValidateServicesBeforeMerge_(incomingServices, supplierRows, existingServices, identity) {
+  if (!Array.isArray(incomingServices)) throw new Error("INVALID_SERVICES");
+  var suppliersById = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(supplierRows) ? supplierRows : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(existingServices) ? existingServices : []).forEach(function(service) {
+    if (service && service.id) existingById[String(service.id)] = service;
+  });
+  var seen = Object.create(null);
+  incomingServices.forEach(function(service) {
+    if (!service || typeof service !== "object" || Array.isArray(service)) {
+      throw new Error("INVALID_SERVICE");
+    }
+    var id = String(service.id || "").trim();
+    if (!id || id.length > 120 || /^\s*[=+\-@]/.test(id)) {
+      throw new Error("SERVICE_ID_INVALID");
+    }
+    if (seen[id]) throw new Error("SERVICE_DUPLICATE_ID:" + id);
+    seen[id] = true;
+
+    var textFields = [
+      ["name", 180], ["category", 80], ["spec", 1000], ["unit", 40],
+      ["supplierName", 180], ["priceSource", 500], ["notes", 1000]
+    ];
+    textFields.forEach(function(field) {
+      var value = String(service[field[0]] == null ? "" : service[field[0]]);
+      if (value.length > field[1]) throw new Error("SERVICE_FIELD_TOO_LONG:" + field[0]);
+      if (/^\s*[=+\-@]/.test(value)) throw new Error("SERVICE_FORMULA_TEXT_INVALID:" + field[0]);
+    });
+
+    var basePriceValue = service.basePrice;
+    if (basePriceValue !== undefined && basePriceValue !== null && String(basePriceValue).trim() !== "") {
+      var basePrice = Number(basePriceValue);
+      if (!Number.isFinite(basePrice) || basePrice < 0) throw new Error("SERVICE_BASE_PRICE_INVALID");
+    }
+    var costPrice = Number(service.costPrice == null || service.costPrice === "" ? 0 : service.costPrice);
+    if (!Number.isFinite(costPrice) || costPrice < 0) throw new Error("SERVICE_COST_PRICE_INVALID");
+
+    var supplierId = String(service.supplierId || "").trim();
+    if (supplierId.length > 120 || /^\s*[=+\-@]/.test(supplierId)) {
+      throw new Error("SERVICE_SUPPLIER_ID_INVALID");
+    }
+    var prior = existingById[id];
+    var supplier = supplierId ? suppliersById[supplierId] : null;
+    if (supplierId && !supplier) throw new Error("SERVICE_SUPPLIER_NOT_FOUND");
+    if (supplier && String(supplier.verificationStatus || "").toLowerCase() === "inactive") {
+      if (!prior || String(prior.supplierId || "") !== supplierId) {
+        throw new Error("SERVICE_SUPPLIER_INACTIVE");
+      }
+    }
+
+    var priceSource = String(service.priceSource || "").trim();
+    var priceDate = String(service.priceDate || "").trim();
+    if (supplierId && costPrice > 0 && !priceSource && !priceDate) {
+      throw new Error("SERVICE_PRICE_PROVENANCE_REQUIRED");
+    }
+    if ((priceSource && !priceDate) || (!priceSource && priceDate)) {
+      throw new Error("SERVICE_PRICE_PROVENANCE_INCOMPLETE");
+    }
+    if (priceDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)) {
+        throw new Error("SERVICE_PRICE_DATE_INVALID");
+      }
+      var parsedPriceDate = new Date(priceDate + "T00:00:00Z");
+      if (isNaN(parsedPriceDate.getTime()) || parsedPriceDate.toISOString().slice(0, 10) !== priceDate) {
+        throw new Error("SERVICE_PRICE_DATE_INVALID");
+      }
+    }
+    var canonicalSupplierName = supplier
+      ? String(supplier.displayName || supplier.legalName || "")
+      : String(service.supplierName || "").trim();
+    var supplierLinked = !!supplierId || !!canonicalSupplierName;
+    var priorSupplierId = String(prior && prior.supplierId || "").trim();
+    var priorSupplierName = String(prior && prior.supplierName || "").trim();
+    var priorPriceSource = String(prior && prior.priceSource || "").trim();
+    var priorPriceDate = String(prior && prior.priceDate || "").trim();
+    var priorCostPrice = Number(prior && prior.costPrice || 0);
+    if (!identity || String(identity.role || "").toLowerCase() !== "owner") {
+      var priorSupplierLinked = !!priorSupplierId || !!priorSupplierName;
+      var supplierPriceChanged = supplierId !== priorSupplierId ||
+        ((supplierLinked || priorSupplierLinked) &&
+          (priceSource !== priorPriceSource || priceDate !== priorPriceDate || costPrice !== priorCostPrice)) ||
+        (!supplierId && canonicalSupplierName !== priorSupplierName);
+      if ((!prior && supplierLinked) || (prior && supplierPriceChanged)) {
+        throw new Error("SERVICE_SUPPLIER_FIELDS_OWNER_ONLY");
+      }
+    }
+    service.supplierName = canonicalSupplierName;
+    service.supplierId = supplierId;
+    service.priceSource = priceSource;
+    service.priceDate = priceDate;
+  });
+  return true;
+}
+
 function erpDoPost_(e) {
   try {
     var payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
@@ -1796,8 +2245,10 @@ function erpDoPost_(e) {
           // Preflight every submitted domain while the complete-batch mutation lock is held.
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
-          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
-          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
+          if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials, payload.suppliers || []);
+          if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
+          if (payload.services) erpValidateServicesBeforeMerge_(payload.services, erpReadSheetData_(ss, "Suppliers").concat(payload.suppliers || []), erpReadSheetData_(ss, "Services"), identity);
+          if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || [], payload.suppliers || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
           if (payload.quotations) {
@@ -1820,6 +2271,7 @@ function erpDoPost_(e) {
           if (payload.marketingSpend) mergeSummary.Marketing_Spend = erpMergeSheet_(ss, "Marketing_Spend", payload.marketingSpend);
           if (payload.costSheets) mergeSummary.Cost_Sheets = erpMergeSheet_(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
           if (payload.services) mergeSummary.Services = erpMergeSheet_(ss, "Services", payload.services);
+          if (payload.suppliers) mergeSummary.Suppliers = erpMergeSheet_(ss, "Suppliers", payload.suppliers);
           if (payload.materials) {
             mergeSummary.Materials = erpMergeSheet_(ss, "Materials", payload.materials);
           }
@@ -2010,9 +2462,13 @@ function erpRecordInvoicePayment_(ss, rawPayment, identity) {
     erpEnsureSheet_(ss, "Finance", ERP_FIELD_MAP.Finance.headers);
     var invoice = erpReadSheetData_(ss, "Invoices").find(function(x) { return String(x.id) === invoiceId; });
     if (!invoice) throw new Error("INVOICE_NOT_FOUND");
-    if (String(invoice.status || "").toLowerCase() === "cancelled") throw new Error("INVOICE_CANCELLED");
+    var invoiceStatus = String(invoice.status || "").trim().toLowerCase();
+    if (invoiceStatus === "cancelled" || invoiceStatus === "canceled") throw new Error("INVOICE_CANCELLED");
+    if (["draft", "sent", "partial", "paid", "unpaid"].indexOf(invoiceStatus) < 0) throw new Error("INVOICE_STATUS_NOT_PAYABLE");
     var paymentRows = erpReadSheetData_(ss, "Invoice_Payments");
-    var existing = paymentRows.find(function(x) { return String(x.id) === id; });
+    var existingIdRows = paymentRows.filter(function(x) { return String(x.id || "").trim() === id; });
+    if (existingIdRows.length > 1) throw new Error("DUPLICATE_PAYMENT_ID_IN_LEDGER");
+    var existing = existingIdRows[0] || null;
     var invoiceNo = String(existing && existing.invoiceNo || invoice.docNo || invoice.id);
     var typeLabel = paymentType === "dp" ? "DP" : paymentType === "settlement" ? "Pelunasan" : "Cicilan";
     var financeId = "QA-LAB-FIN-PAY-" + id;
@@ -2045,7 +2501,21 @@ function erpRecordInvoicePayment_(ss, rawPayment, identity) {
     if (existingFinance) throw new Error("PAYMENT_FINANCE_ORPHANED");
     var total = Math.round(Number(invoice.total) || 0);
     if (!Number.isSafeInteger(total) || total <= 0) throw new Error("INVALID_INVOICE_TOTAL");
-    var paidBefore = paymentRows.filter(function(x) { return String(x.invoiceId) === invoiceId; }).reduce(function(sum, x) { return sum + Math.max(0, Number(x.amount) || 0); }, 0);
+    var globalPaymentIds = Object.create(null);
+    paymentRows.forEach(function(x) {
+      var paymentId = String(x && x.id || "").trim();
+      if (paymentId) globalPaymentIds[paymentId] = (globalPaymentIds[paymentId] || 0) + 1;
+    });
+    var paidBefore = 0;
+    paymentRows.filter(function(x) { return String(x.invoiceId || "") === invoiceId; }).forEach(function(x) {
+      var paymentId = String(x && x.id || "").trim();
+      var existingAmount = Number(x && x.amount);
+      if (!paymentId || globalPaymentIds[paymentId] > 1 || !Number.isSafeInteger(existingAmount) || existingAmount <= 0) {
+        throw new Error("INVOICE_PAYMENT_LEDGER_INVALID");
+      }
+      if (!Number.isSafeInteger(paidBefore + existingAmount)) throw new Error("INVOICE_PAYMENT_LEDGER_INVALID");
+      paidBefore += existingAmount;
+    });
     var balance = total - paidBefore;
     if (balance <= 0) throw new Error("INVOICE_ALREADY_PAID");
     if (amount > balance) throw new Error("PAYMENT_EXCEEDS_BALANCE");
@@ -2081,6 +2551,7 @@ function erpCskFilterDataForRole_(data, role) {
     leads: data.leads || [],
     clients: data.clients || [],
     projects: data.projects || [],
+    suppliers: [],
     lastSynced: data.lastSynced || new Date().toISOString()
   };
 }
@@ -2138,7 +2609,7 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
         Object.prototype.hasOwnProperty.call(payload, "projectCosts")) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
-    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices","salesOrders","inventoryTransactions"];
+    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","suppliers","purchaseOrders","quotationSnapshots","quotations","invoices","salesOrders","inventoryTransactions"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     Object.keys(payload).forEach(function(key) {
@@ -2158,7 +2629,7 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
     if (allowedSheets.indexOf(sheet) < 0) throw new Error("FORBIDDEN_SHEET");
     if (action === "insert") {
       if (["Invoices","Commercial_Quotations"].indexOf(sheet) >= 0) throw new Error("COMMERCIAL_DOCUMENT_REQUIRES_SYNC");
-      if (["Materials","Cost_Sheets","Services","Purchase_Orders","Quotations","Sales_Orders"].indexOf(sheet) >= 0) {
+      if (["Materials","Cost_Sheets","Services","Suppliers","Purchase_Orders","Quotations","Sales_Orders"].indexOf(sheet) >= 0) {
         throw new Error("ERP_COLLECTION_REQUIRES_SYNC");
       }
       var data = payload.data || {};
@@ -2456,7 +2927,7 @@ function erpCskRevokeSession_(sessionId) { return cskLabLogout_(sessionId); }
 var ERP_SYNC_PAYLOAD_AREAS_ = {
   leads:'Leads', clients:'Clients', projects:'Projects', finance:'Finance', memory:'Memory',
   marketingSpend:'Marketing_Spend', materials:'Materials', costSheets:'Cost_Sheets', services:'Services',
-  purchaseOrders:'Purchase_Orders', quotationSnapshots:'Quotations', quotations:'Commercial_Quotations',
+  suppliers:'Suppliers', purchaseOrders:'Purchase_Orders', quotationSnapshots:'Quotations', quotations:'Commercial_Quotations',
   invoices:'Invoices', salesOrders:'Sales_Orders', inventoryTransactions:'Inventory_Transactions'
 };
 function erpStableRecordFingerprint_(record) {

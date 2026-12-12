@@ -155,7 +155,16 @@ jobs:
           node --check --input-type=commonjs < apps-script-lab/AppsScriptBridge.html
           node --check --input-type=commonjs < security/guard-erp-lab.js
           node --check sync-safe-erp.js
+          node --check lab-erp-assets/material-master.js
+          node --check lab-erp-assets/material-master.test.cjs
+          node lab-erp-assets/material-master.test.cjs
+          node --check lab-erp-assets/sales-order-engine.js
+          node --check lab-erp-assets/sales-orders.js
+          node --check lab-erp-assets/sales-order-engine.test.cjs
+          node lab-erp-assets/sales-order-engine.test.cjs
           node apps-script-lab/erp-backend-parity.test.cjs
+          node --check lab-erp-assets/supplier-master.js
+          node lab-erp-assets/supplier-master.test.cjs
           node --check lab-erp-assets/inventory.js
           node --check lab-erp-assets/inventory-engine.js
           node --check lab-erp-assets/inventory-ui.test.cjs
