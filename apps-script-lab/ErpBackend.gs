@@ -89,8 +89,8 @@ var ERP_FIELD_MAP = {
     fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType"]
   },
   Suppliers: {
-    headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "HargaPenawaran", "SatuanHarga", "MataUang", "TanggalPenawaran", "BerlakuSampai", "MOQ", "LeadTimeHari", "SyaratPembayaran", "BiayaPengiriman", "BiayaInstalasi", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt"],
-    fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "quotedPrice", "quoteUnit", "currency", "quoteDate", "quoteValidUntil", "moq", "leadTimeDays", "paymentTerms", "freightCost", "installationCost", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt"]
+    headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "MOQ", "LeadTimeHari", "SyaratPembayaran", "SyaratPengiriman", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "SumberVerifikasi", "Verifikator", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt"],
+    fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "moq", "leadTimeDays", "paymentTerms", "freightTerms", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "verificationSource", "verifiedBy", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt"]
   },
   Purchase_Orders: {
     headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion"],
@@ -1779,22 +1779,27 @@ function erpSupplierIsValidDate_(value) {
   return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
-function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
+function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingSuppliers) {
   if (!Array.isArray(incomingSuppliers)) throw new Error("INVALID_SUPPLIERS");
   var allowedStatuses = ["candidate", "contacted", "quote_received", "verified", "inactive"];
   var seen = Object.create(null);
+  var existingById = Object.create(null);
+  (Array.isArray(existingSuppliers) ? existingSuppliers : []).forEach(function(existing) {
+    if (existing && existing.id) existingById[String(existing.id)] = existing;
+  });
   var textFields = [
     "legalName", "displayName", "category", "productService", "technicalSpec",
-    "contactPerson", "contactSource", "location", "deliveryCoverage", "quoteUnit",
-    "paymentTerms", "qualityNotes", "defectHistory", "projectReference",
-    "internalOwner", "evidenceReference", "notes"
+    "contactPerson", "contactSource", "location", "deliveryCoverage", "paymentTerms",
+    "freightTerms", "qualityNotes", "defectHistory", "projectReference",
+    "internalOwner", "verificationSource", "verifiedBy", "evidenceReference", "notes"
   ];
-  var dateFields = ["quoteDate", "quoteValidUntil", "lastOrderDate", "lastVerifiedAt", "nextReviewDate"];
-  var numericFields = ["quotedPrice", "moq", "leadTimeDays", "freightCost", "installationCost"];
+  var dateFields = ["lastOrderDate", "lastVerifiedAt", "nextReviewDate"];
+  var numericFields = ["moq", "leadTimeDays"];
   incomingSuppliers.forEach(function(supplier) {
     if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("INVALID_SUPPLIER_RECORD");
-    var id = String(supplier.id || "").trim();
+    var id = String(supplier.id || "");
     if (!id) throw new Error("SUPPLIER_ID_REQUIRED");
+    if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(id)) throw new Error("SUPPLIER_ID_INVALID");
     if (seen[id]) throw new Error("SUPPLIER_DUPLICATE_ID:" + id);
     seen[id] = true;
     var legalName = String(supplier.legalName || "").trim();
@@ -1806,8 +1811,18 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
     if (!productService || productService.length > 240) throw new Error("SUPPLIER_PRODUCT_SERVICE_REQUIRED");
     if (allowedStatuses.indexOf(status) < 0) throw new Error("SUPPLIER_STATUS_INVALID");
     if (!String(supplier.verificationStatus || "").trim()) throw new Error("SUPPLIER_STATUS_REQUIRED");
-    if (String(supplier.phone || "").length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
-    if (String(supplier.email || "").length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
+    var phone = String(supplier.phone || "");
+    if (phone.length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
+    if (phone && (phone !== phone.trim() || !/^\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
+        (phone.match(/\d/g) || []).length < 7 || (phone.match(/\d/g) || []).length > 15)) {
+      throw new Error("SUPPLIER_PHONE_INVALID");
+    }
+    var email = String(supplier.email || "");
+    if (email.length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
+    if (email && (email !== email.trim() ||
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
+      throw new Error("SUPPLIER_EMAIL_INVALID");
+    }
     textFields.forEach(function(field) {
       var value = String(supplier[field] == null ? "" : supplier[field]);
       if (value.length > (field === "notes" || field === "qualityNotes" || field === "defectHistory" ? 2000 : 500)) {
@@ -1815,10 +1830,6 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
       }
       if (/^\s*[=+\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
     });
-    var email = String(supplier.email || "").trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
-    var currency = String(supplier.currency || "").trim().toUpperCase();
-    if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("SUPPLIER_CURRENCY_INVALID");
     dateFields.forEach(function(field) {
       if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
       if (supplier[field] instanceof Date) supplier[field] = supplier[field].toISOString().slice(0, 10);
@@ -1830,19 +1841,25 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
       var number = Number(value);
       if (!Number.isFinite(number) || number < 0 || number > 1000000000000) throw new Error("SUPPLIER_NUMBER_INVALID:" + field);
     });
-    var quotedPrice = Number(supplier.quotedPrice || 0);
-    if (quotedPrice > 0 && (!String(supplier.quoteUnit || "").trim() ||
-        !String(supplier.currency || "").trim() ||
-        !String(supplier.quoteDate || "").trim() ||
-        !String(supplier.evidenceReference || "").trim())) {
-      throw new Error("SUPPLIER_QUOTE_EVIDENCE_REQUIRED");
-    }
-    if (status === "verified" && (!String(supplier.evidenceReference || "").trim() ||
-        !String(supplier.lastVerifiedAt || "").trim())) {
-      throw new Error("SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED");
-    }
-    if (supplier.quoteDate && supplier.quoteValidUntil && String(supplier.quoteValidUntil) < String(supplier.quoteDate)) {
-      throw new Error("SUPPLIER_QUOTE_VALIDITY_RANGE_INVALID");
+    var existing = existingById[id];
+    if (status === "verified") {
+      if (!String(supplier.verificationSource || "").trim()) throw new Error("SUPPLIER_VERIFICATION_SOURCE_REQUIRED");
+      if (!String(supplier.evidenceReference || "").trim()) throw new Error("SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED");
+      if (!String(supplier.lastVerifiedAt || "").trim()) throw new Error("SUPPLIER_VERIFICATION_DATE_REQUIRED");
+      var wasVerified = existing &&
+        String(existing.verificationStatus || "").toLowerCase() === "verified" &&
+        String(existing.verifiedBy || "").trim();
+      var verificationDateChanged = !existing ||
+        String(existing.lastVerifiedAt || "") !== String(supplier.lastVerifiedAt || "");
+      if (wasVerified && !verificationDateChanged) {
+        supplier.verifiedBy = String(existing.verifiedBy);
+      } else {
+        var verifierEmail = String(identity && identity.email || "").trim().toLowerCase();
+        if (!verifierEmail) throw new Error("SUPPLIER_VERIFIER_IDENTITY_REQUIRED");
+        supplier.verifiedBy = verifierEmail;
+      }
+    } else {
+      supplier.verifiedBy = existing ? String(existing.verifiedBy || "") : "";
     }
   });
   return true;
@@ -1888,7 +1905,7 @@ function erpDoPost_(e) {
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
-          if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers);
+          if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
