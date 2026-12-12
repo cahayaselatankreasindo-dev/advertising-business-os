@@ -1320,12 +1320,12 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
   function safeText(value, maxLength, code) {
     var text = String(value == null ? "" : value).trim();
     if (text.length > maxLength) throw new Error(code + "_TOO_LONG");
-    if (/^[\\s]*[=+\\-@]/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
+    if (/^[\s]*[=+\-@]/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
     return text;
   }
   function validDate(value) {
     var text = String(value == null ? "" : value).trim();
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
     var parsed = new Date(text + "T00:00:00Z");
     return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
   }
@@ -1348,7 +1348,7 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
       ["verifiedBy", 120], ["notes", 1000]
     ].forEach(function(field) { safeText(supplier[field[0]], field[1], "SUPPLIER_" + field[0].toUpperCase()); });
     var email = String(supplier.email || "").trim();
-    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
     if (supplier.minimumOrder !== "" && supplier.minimumOrder !== null && supplier.minimumOrder !== undefined) {
       var minimumOrder = Number(supplier.minimumOrder);
       if (!Number.isFinite(minimumOrder) || minimumOrder < 0) throw new Error("SUPPLIER_MOQ_INVALID");
