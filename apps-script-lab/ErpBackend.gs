@@ -1320,7 +1320,7 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
   function safeText(value, maxLength, code, allowLeadingPlus) {
     var text = String(value == null ? "" : value).trim();
     if (text.length > maxLength) throw new Error(code + "_TOO_LONG");
-    if (/^[\\s]*[=+\\-@]/.test(text) && !(allowLeadingPlus && /^\\+[\\d\\s().-]+$/.test(text))) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
+    if (/^[\s]*[=+\-@]/.test(text) && !(allowLeadingPlus && /^\+[\d\s().-]+$/.test(text))) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
     return text;
   }
   function validDate(value) {
