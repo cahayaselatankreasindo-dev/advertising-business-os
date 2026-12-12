@@ -712,6 +712,14 @@ function forbiddenResponse(message) {
   return jsonResponse({ status: "error", code: "FORBIDDEN", protocolVersion: CSK_API_PROTOCOL_VERSION, message: message || "Role ini tidak memiliki izin untuk operasi tersebut." });
 }
 
+function isOwnerOnlyAction_(role) {
+  return role !== 'owner';
+}
+
+function isTeamDealMutation_(role, sheetName, status) {
+  return role === 'team' && sheetName === 'Leads' && isDealMenang(status);
+}
+
 // ============== GET — DISABLED (AUTHENTICATED READS USE POST) ==============
 
 function doGet() {
@@ -779,6 +787,9 @@ function doPost(e) {
             throw new Error("Role " + role + " tidak boleh menyinkronkan " + CSK_SYNC_PAYLOAD_AREAS_[area] + ".");
           }
         });
+        if (Array.isArray(payload.leads) && payload.leads.some(function (lead) {
+          return isTeamDealMutation_(role, 'Leads', lead && lead.status);
+        })) return forbiddenResponse('Hanya Owner yang dapat mengubah status Lead menjadi Deal Menang.');
         var expectedCheck = validateExpectedRecords_(ss, payload);
         if (!expectedCheck.ok) return jsonResponse({
           status: "error", code: expectedCheck.code, protocolVersion: CSK_API_PROTOCOL_VERSION,
@@ -817,6 +828,7 @@ function doPost(e) {
           status: "error", code: "INVALID_PAYLOAD", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Field penghapusan tidak dikenal: " + unknownDeleteKeys.join(", ")
         });
+        if (isOwnerOnlyAction_(role)) return forbiddenResponse('Penghapusan Leads, Clients, dan Projects hanya dapat dilakukan oleh Owner.');
         const sheetName = payload.sheet || "Leads";
         const delId = payload.id;
         if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh menghapus data " + sheetName + ".");
@@ -890,6 +902,7 @@ function doPost(e) {
           message: "Insert hanya diizinkan untuk tab Business OS yang terdaftar."
         });
         if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh menambahkan data " + sheetName + ".");
+        if (isTeamDealMutation_(role, sheetName, data.status)) return forbiddenResponse('Hanya Owner yang dapat membuat Lead berstatus Deal Menang.');
         if (payload.expectedAbsent !== true) return jsonResponse({
           status: "error", code: "EXPECTED_VERSION_REQUIRED", protocolVersion: CSK_API_PROTOCOL_VERSION,
           message: "Insert ditolak: expectedAbsent:true wajib dikirim."
@@ -926,6 +939,7 @@ function doPost(e) {
         const sheetName = payload.sheet || "Leads";
         const id = payload.id;
         const status = payload.status;
+        if (isTeamDealMutation_(role, sheetName, status)) return forbiddenResponse('Hanya Owner yang dapat mengubah status Lead menjadi Deal Menang.');
         if (!isSheetAllowedForRole_(role, sheetName)) return forbiddenResponse("Role " + role + " tidak boleh mengubah data " + sheetName + ".");
         if (["Leads", "Projects"].indexOf(sheetName) === -1) return jsonResponse({
           status: "error", code: "INVALID_SHEET", protocolVersion: CSK_API_PROTOCOL_VERSION,
