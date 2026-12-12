@@ -11,3 +11,5 @@ test('yield and waste are included in HPP quantity calculation',()=>{const x=m.s
 test('date and unit validation reject malformed records',()=>{assert.throws(()=>m.validateMaterial({...base,priceDate:'13-12-2026'}),/YYYY-MM-DD/);assert.throws(()=>m.validateMaterial({...base,unit:'karung'}),/Satuan/);});
 
 test('approved CSK material prefixes preserve explicit grade and size suffixes',()=>{assert.equal(m.normalizeMaterialCode('H-G 3*3 T 1.2'),'H-G 3*3 T 1.2');assert.equal(m.normalizeMaterialCode('ACP 3MM PE'),'ACP 3MM PE');assert.equal(m.normalizeMaterialCode('A 5MM CLEAR'),'A 5MM CLEAR');});
+
+test('price validity cannot end before its quoted date',()=>{assert.throws(()=>m.validateMaterial({...base,priceValidUntil:'2026-12-09'}),/sebelum tanggal/);});
