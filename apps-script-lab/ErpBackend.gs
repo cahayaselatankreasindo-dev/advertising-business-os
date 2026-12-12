@@ -1814,14 +1814,14 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
 
     var phone = String(supplier.phone || "");
     if (phone.length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
-    if (phone && (phone !== phone.trim() || !/^\\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
-        (phone.match(/\\d/g) || []).length < 7 || (phone.match(/\\d/g) || []).length > 15)) {
+    if (phone && (phone !== phone.trim() || !/^\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
+        (phone.match(/\d/g) || []).length < 7 || (phone.match(/\d/g) || []).length > 15)) {
       throw new Error("SUPPLIER_PHONE_INVALID");
     }
     var email = String(supplier.email || "");
     if (email.length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
     if (email && (email !== email.trim() ||
-        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
       throw new Error("SUPPLIER_EMAIL_INVALID");
     }
 
@@ -1830,7 +1830,7 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
       if (value.length > (field === "notes" || field === "qualityNotes" || field === "defectHistory" ? 2000 : 500)) {
         throw new Error("SUPPLIER_TEXT_TOO_LONG:" + field);
       }
-      if (/^\\s*[=+\\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
+      if (/^\s*[=+\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
     });
     var currency = String(supplier.currency || "").trim().toUpperCase();
     if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("SUPPLIER_CURRENCY_INVALID");
@@ -1838,7 +1838,7 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
     dateFields.forEach(function(field) {
       if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
       if (supplier[field] instanceof Date) supplier[field] = supplier[field].toISOString().slice(0, 10);
-      else if (/^\\d{4}-\\d{2}-\\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
+      else if (/^\d{4}-\d{2}-\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
     });
     numericFields.forEach(function(field) {
       var value = supplier[field];
