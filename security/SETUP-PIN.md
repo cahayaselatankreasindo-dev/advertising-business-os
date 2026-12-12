@@ -4,8 +4,6 @@ Arsitektur ini menggunakan Google Sheets sebagai database dan Google Apps Script
 
 > **Catatan kompatibilitas:** Panduan ini mengonfigurasi backend Production `apps-script/Code.gs` untuk login email/PIN standar dari halaman GitHub Pages. Deployment Production menggunakan endpoint API yang memverifikasi PIN dan sesi. Tombol **Buka Aplikasi Privat LAB** adalah jalur terpisah yang membuka deployment LAB yang telah ditetapkan dengan `?view=app`; pengguna login pada halaman Apps Script privat. Jangan menerapkan pengaturan akses **Anyone** dari panduan ini ke deployment LAB. Tombol LAB tidak mengubah URL Production.
 
-> **Penting, kompatibilitas login:** Panduan ini mengatur backend legacy `apps-script/Code.gs` yang menggunakan POST email/PIN dan tidak menyajikan `?view=app`. Panduan ini tidak cocok untuk launcher GitHub Pages privat PR #66. Launcher baru memerlukan deployment LAB privat yang menyajikan `?view=app` dan autentikasi melalui `google.script.run`. Gunakan URL `/exec` LAB di halaman publik, klik **Buka Aplikasi Privat**, lalu masukkan email dan PIN pada halaman Apps Script privat. Jangan ubah akses deployment LAB menjadi `Anyone`.
-
 ## Akun dan peran
 
 - Owner: `cahayaselatankreasindo@gmail.com`
