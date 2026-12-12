@@ -100,6 +100,15 @@ assert.equal(
   true
 );
 assert.equal(
+  api.testUtils.dateOnly('2026-12-10T00:00:00.000Z'),
+  '2026-12-10',
+  'Server ISO timestamps must be normalized for date inputs and Safe Sync'
+);
+assert.equal(
+  api.testUtils.normalizeSupplier({ quoteDate: '2026-12-10T00:00:00.000Z' }).quoteDate,
+  '2026-12-10'
+);
+assert.equal(
   api.testUtils.validDate('2026-02-30'),
   false
 );
