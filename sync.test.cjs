@@ -71,4 +71,12 @@ inlineScripts.forEach((code, index) => {
 });
 assert.ok(guard.includes('Nilai berbeda pada:'), 'mismatched cloud values prevent a verified-sync success state');
 assert.ok(html.includes('Mode Tampilan'), 'owner/team selector is described as a display mode, not server authorization');
+
+const ownerPageDeclaration = guard.match(/var ownerPages = \[([^\]]+)\]/);
+assert.ok(ownerPageDeclaration && ownerPageDeclaration[1].includes("'business-map'"), 'Team navigation hides the Owner-only Business Map entry');
+const directNavGuard = guard.match(/window\.nav = function \(page\) \{[\s\S]*?identity\.role === 'team' && \[([^\]]+)\]\.indexOf\(page\) >= 0/);
+assert.ok(directNavGuard && directNavGuard[1].includes("'business-map'"), 'Team direct navigation to Business Map is blocked');
+assert.ok(roleCollections && roleCollections[0].includes("if (identity.role === 'team') return ['leads','clients','projects'];"), 'Team data scope excludes Owner financial collections');
+assert.ok(guard.includes("db.invoicePayments = identity.role === 'owner'"), 'invoice payment ledger is available only to Owner sessions');
+
 console.log('CSK Apps Script transport, verified read-back sync, and honest access-mode UI checks passed.');
