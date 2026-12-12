@@ -128,6 +128,8 @@ async function main() {
     await supplierRoot.locator('[data-sm-action="add"]').click();
     await page.locator('#csk-supplier-master-editor').waitFor();
     assert.equal(await page.locator('#sm-title').textContent(), 'Tambah Supplier');
+    // Close the Supplier Master editor opened by this isolated UI test before testing other pages.
+    await page.locator('#csk-supplier-master-editor').evaluate(el => el.remove());
 
     await page.evaluate(() => {
       window.__supplierRole = 'team';
