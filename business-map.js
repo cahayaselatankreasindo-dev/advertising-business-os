@@ -333,6 +333,303 @@
     return summary;
   }
 
+
+  function safePositiveMoney(value) {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : null;
+  }
+
+  function safeNonNegativeMoney(value) {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number >= 0 ? number : null;
+  }
+
+  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments) {
+    const projectRows = Array.isArray(projects) ? projects : [];
+    const hppRows = Array.isArray(costSheets) ? costSheets : [];
+    const costRows = Array.isArray(projectCosts) ? projectCosts : [];
+    const invoiceRows = Array.isArray(invoices) ? invoices : [];
+    const paymentRows = Array.isArray(payments) ? payments : [];
+
+    const invoiceIdCounts = new Map();
+    invoiceRows.forEach(function (invoice) {
+      const id = String(invoice && invoice.id || '').trim();
+      if (id) invoiceIdCounts.set(id, (invoiceIdCounts.get(id) || 0) + 1);
+    });
+    const paymentIdCounts = new Map();
+    paymentRows.forEach(function (payment) {
+      const id = String(payment && payment.id || '').trim();
+      if (id) paymentIdCounts.set(id, (paymentIdCounts.get(id) || 0) + 1);
+    });
+
+    function latestHpp(projectId) {
+      const rows = hppRows.filter(function (row) {
+        return row && String(row.projectId || '').trim() === projectId;
+      }).slice().sort(function (a, b) {
+        return String(a.updatedAt || a.createdAt || '').localeCompare(String(b.updatedAt || b.createdAt || '')) ||
+          String(a.id || '').localeCompare(String(b.id || ''));
+      });
+      if (!rows.length) return null;
+      const row = rows[rows.length - 1];
+      const materialTotal = safeNonNegativeMoney(row.materialTotal);
+      const labor = safeNonNegativeMoney(row.labor);
+      const other = safeNonNegativeMoney(row.other);
+      if (materialTotal === null || labor === null || other === null) return null;
+      let total = safePositiveMoney(row.total);
+      if (total === null) {
+        const calculated = materialTotal + labor + other;
+        total = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+      }
+      if (total === null) return null;
+      return {
+        id: String(row.id || ''),
+        updatedAt: String(row.updatedAt || row.createdAt || ''),
+        materialTotal: materialTotal,
+        labor: labor,
+        other: other,
+        total: total
+      };
+    }
+
+    function costsForProject(projectId) {
+      const matching = costRows.filter(function (row) {
+        return row && String(row.projectId || '').trim() === projectId;
+      });
+      const idCounts = new Map();
+      matching.forEach(function (row) {
+        const id = String(row.id || '').trim();
+        if (id) idCounts.set(id, (idCounts.get(id) || 0) + 1);
+      });
+      const duplicateIds = new Set();
+      idCounts.forEach(function (count, id) { if (count > 1) duplicateIds.add(id); });
+      const categories = Object.create(null);
+      let total = 0;
+      let count = 0;
+      let invalidCount = 0;
+      matching.forEach(function (row) {
+        const id = String(row.id || '').trim();
+        if (!id) {
+          invalidCount += 1;
+          return;
+        }
+        if (duplicateIds.has(id)) return;
+        let value = row.amount === '' || row.amount === null || row.amount === undefined
+          ? null : safePositiveMoney(row.amount);
+        if (value === null) {
+          const qty = safePositiveMoney(row.qty);
+          const unitPrice = safePositiveMoney(row.unitPrice);
+          const calculated = qty !== null && unitPrice !== null ? qty * unitPrice : null;
+          value = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+        }
+        if (value === null || !Number.isSafeInteger(total + value)) {
+          invalidCount += 1;
+          return;
+        }
+        const category = String(row.category || '').trim() || 'Tidak dikategorikan';
+        categories[category] = (categories[category] || 0) + value;
+        total += value;
+        count += 1;
+      });
+      return {
+        total: total,
+        count: count,
+        invalidCount: invalidCount,
+        duplicateCount: duplicateIds.size,
+        categories: Object.keys(categories).sort().map(function (category) {
+          return { category: category, amount: categories[category] };
+        })
+      };
+    }
+
+    function invoiceAndCashForProject(projectId) {
+      const matching = invoiceRows.filter(function (row) {
+        return row && String(row.projectId || '').trim() === projectId;
+      });
+      const knownIds = new Set();
+      const validInvoices = new Map();
+      let invoiceTotal = 0;
+      let invalidInvoiceCount = 0;
+      let duplicateInvoiceCount = 0;
+      let nonIssuedInvoiceCount = 0;
+      matching.forEach(function (invoice) {
+        const id = String(invoice.id || '').trim();
+        const status = normalizeStatus(invoice.status);
+        if (id) knownIds.add(id);
+        if (!id || !ISSUED_INVOICE_STATUSES.has(status)) {
+          nonIssuedInvoiceCount += 1;
+          return;
+        }
+        const total = safePositiveMoney(invoice.total);
+        if (total === null) {
+          invalidInvoiceCount += 1;
+          return;
+        }
+        if (invoiceIdCounts.get(id) > 1) {
+          duplicateInvoiceCount = Math.max(duplicateInvoiceCount, 1);
+          return;
+        }
+        if (!Number.isSafeInteger(invoiceTotal + total)) {
+          invalidInvoiceCount += 1;
+          return;
+        }
+        validInvoices.set(id, total);
+        invoiceTotal += total;
+      });
+
+      let cashReceived = 0;
+      let invalidPaymentCount = 0;
+      let duplicatePaymentCount = 0;
+      let nonIssuedPaymentCount = 0;
+      const seenDuplicatePaymentIds = new Set();
+      const paidByInvoice = new Map();
+      paymentRows.forEach(function (payment) {
+        const invoiceId = String(payment && payment.invoiceId || '').trim();
+        if (!knownIds.has(invoiceId)) return;
+        const paymentId = String(payment && payment.id || '').trim();
+        const value = safePositiveMoney(payment && payment.amount);
+        if (!paymentId || value === null) {
+          invalidPaymentCount += 1;
+          return;
+        }
+        if (paymentIdCounts.get(paymentId) > 1) {
+          if (!seenDuplicatePaymentIds.has(paymentId)) {
+            seenDuplicatePaymentIds.add(paymentId);
+            duplicatePaymentCount += 1;
+          }
+          return;
+        }
+        if (!validInvoices.has(invoiceId)) {
+          nonIssuedPaymentCount += 1;
+          return;
+        }
+        const nextCash = cashReceived + value;
+        const nextInvoicePaid = (paidByInvoice.get(invoiceId) || 0) + value;
+        if (!Number.isSafeInteger(nextCash) || !Number.isSafeInteger(nextInvoicePaid)) {
+          invalidPaymentCount += 1;
+          return;
+        }
+        cashReceived = nextCash;
+        paidByInvoice.set(invoiceId, nextInvoicePaid);
+      });
+      let overpaidInvoiceCount = 0;
+      paidByInvoice.forEach(function (paid, invoiceId) {
+        if (paid > validInvoices.get(invoiceId)) overpaidInvoiceCount += 1;
+      });
+      return {
+        invoiceTotal: invoiceTotal,
+        invoiceCount: validInvoices.size,
+        cashReceived: cashReceived,
+        invalidInvoiceCount: invalidInvoiceCount,
+        duplicateInvoiceCount: duplicateInvoiceCount,
+        nonIssuedInvoiceCount: nonIssuedInvoiceCount,
+        invalidPaymentCount: invalidPaymentCount,
+        duplicatePaymentCount: duplicatePaymentCount,
+        nonIssuedPaymentCount: nonIssuedPaymentCount,
+        overpaidInvoiceCount: overpaidInvoiceCount
+      };
+    }
+
+    const projectsWithMetrics = projectRows.map(function (project) {
+      const projectId = String(project && project.id || '').trim();
+      const projectValue = safePositiveMoney(project && project.value);
+      const hpp = projectId ? latestHpp(projectId) : null;
+      const costs = projectId ? costsForProject(projectId) : {
+        total: 0, count: 0, invalidCount: 0, duplicateCount: 0, categories: []
+      };
+      const invoice = projectId ? invoiceAndCashForProject(projectId) : {
+        invoiceTotal: 0, invoiceCount: 0, cashReceived: 0,
+        invalidInvoiceCount: 0, duplicateInvoiceCount: 0, nonIssuedInvoiceCount: 0,
+        invalidPaymentCount: 0, duplicatePaymentCount: 0,
+        nonIssuedPaymentCount: 0, overpaidInvoiceCount: 0
+      };
+      const contractValue = projectValue !== null ? projectValue : (invoice.invoiceTotal || null);
+      const revenueSource = projectValue !== null ? 'project_value' : (invoice.invoiceTotal > 0 ? 'issued_invoices' : 'none');
+      const estimatedProfit = hpp && contractValue !== null ? contractValue - hpp.total : null;
+      const estimatedMarginPct = estimatedProfit === null || contractValue <= 0 ? null : estimatedProfit / contractValue * 100;
+      const recordedCostBalance = costs.count > 0 && contractValue !== null ? contractValue - costs.total : null;
+      const warnings = [];
+      if (contractValue === null) warnings.push('Nilai proyek atau invoice terbit belum tersedia.');
+      if (!hpp) warnings.push('HPP tersimpan belum tersedia.');
+      if (!costs.count) warnings.push('Belum ada biaya pada arsip Project_Costs.');
+      if (hpp && hpp.materialTotal > 0) warnings.push('HPP material adalah estimasi; pemakaian aktual belum direkonsiliasi dengan ledger inventory.');
+      if (costs.invalidCount || costs.duplicateCount) warnings.push('Arsip Project_Costs memiliki baris invalid atau ID duplikat yang dikecualikan.');
+      if (invoice.invalidInvoiceCount || invoice.duplicateInvoiceCount || invoice.invalidPaymentCount ||
+          invoice.duplicatePaymentCount || invoice.nonIssuedPaymentCount || invoice.overpaidInvoiceCount) {
+        warnings.push('Invoice atau Invoice_Payments memiliki anomali yang memerlukan rekonsiliasi.');
+      }
+      return {
+        projectId: projectId,
+        projectName: String(project && project.title || 'Proyek tanpa nama'),
+        client: String(project && project.client || ''),
+        status: String(project && project.status || ''),
+        contractValue: contractValue,
+        revenueSource: revenueSource,
+        hpp: hpp,
+        estimatedProfit: estimatedProfit,
+        estimatedMarginPct: estimatedMarginPct,
+        recordedCost: costs.total,
+        recordedCostCount: costs.count,
+        recordedCostBalance: recordedCostBalance,
+        invalidCostCount: costs.invalidCount,
+        duplicateCostCount: costs.duplicateCount,
+        costCategories: costs.categories,
+        invoiceCount: invoice.invoiceCount,
+        cashReceived: invoice.cashReceived,
+        invalidInvoiceCount: invoice.invalidInvoiceCount,
+        duplicateInvoiceCount: invoice.duplicateInvoiceCount,
+        nonIssuedInvoiceCount: invoice.nonIssuedInvoiceCount,
+        invalidPaymentCount: invoice.invalidPaymentCount,
+        duplicatePaymentCount: invoice.duplicatePaymentCount,
+        nonIssuedPaymentCount: invoice.nonIssuedPaymentCount,
+        overpaidInvoiceCount: invoice.overpaidInvoiceCount,
+        warnings: warnings
+      };
+    }).sort(function (a, b) {
+      return (b.contractValue || 0) - (a.contractValue || 0) ||
+        a.projectName.localeCompare(b.projectName, 'id') ||
+        a.projectId.localeCompare(b.projectId);
+    });
+
+    const analyzable = projectsWithMetrics.filter(function (row) {
+      return row.contractValue !== null && row.hpp !== null;
+    });
+    const withCosts = projectsWithMetrics.filter(function (row) { return row.recordedCostCount > 0; });
+    const totals = {
+      projectCount: projectsWithMetrics.length,
+      analyzableCount: analyzable.length,
+      projectsWithHpp: projectsWithMetrics.filter(function (row) { return !!row.hpp; }).length,
+      projectsWithRecordedCosts: withCosts.length,
+      contractValue: analyzable.reduce(function (total, row) { return total + row.contractValue; }, 0),
+      estimatedHpp: analyzable.reduce(function (total, row) { return total + row.hpp.total; }, 0),
+      estimatedProfit: analyzable.reduce(function (total, row) { return total + row.estimatedProfit; }, 0),
+      recordedCosts: projectsWithMetrics.reduce(function (total, row) { return total + row.recordedCost; }, 0),
+      recordedCostBalance: projectsWithMetrics.reduce(function (total, row) {
+        return total + (row.recordedCostBalance === null ? 0 : row.recordedCostBalance);
+      }, 0),
+      cashReceived: projectsWithMetrics.reduce(function (total, row) { return total + row.cashReceived; }, 0),
+      invoiceAnomalyCount: projectsWithMetrics.reduce(function (total, row) {
+        return total + row.invalidInvoiceCount + row.duplicateInvoiceCount + row.nonIssuedInvoiceCount +
+          row.invalidPaymentCount + row.duplicatePaymentCount + row.nonIssuedPaymentCount + row.overpaidInvoiceCount;
+      }, 0),
+      costAnomalyCount: projectsWithMetrics.reduce(function (total, row) {
+        return total + row.invalidCostCount + row.duplicateCostCount;
+      }, 0)
+    };
+    totals.estimatedMarginPct = totals.contractValue > 0
+      ? totals.estimatedProfit / totals.contractValue * 100 : null;
+    return {
+      projects: projectsWithMetrics,
+      totals: totals,
+      notes: [
+        'Margin estimasi = nilai proyek dikurangi HPP tersimpan; bukan laba realisasi final.',
+        'Biaya tercatat berasal dari arsip Project_Costs yang read-only dan dapat belum lengkap.',
+        'Kas diterima dihitung dari Invoice_Payments yang unik dan terhubung ke invoice terbit yang valid.',
+        'Purchase Order tidak dianggap sebagai biaya aktual sampai ada realisasi biaya yang tercatat.',
+        'HPP material belum direkonsiliasi dengan pemakaian aktual dari ledger inventory.'
+      ]
+    };
+  }
+
   function calculateMetrics(data, options) {
     const source = data || {};
     const opts = options || {};
@@ -396,6 +693,7 @@
     };
     const followUps = buildFollowUpQueue(source.leads, today);
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
+    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
@@ -456,6 +754,7 @@
       today: today,
       followUps: followUps,
       invoiceAging: invoiceAging,
+      projectProfitability: projectProfitability,
       leadCount: leads.length,
       leadCounts: leadCounts,
       activeLeadCount: activeLeads.length,
@@ -600,6 +899,34 @@
       '<p class="mt-3 text-[10px] text-stone-400">Hanya invoice berstatus sent atau status pembayaran legacy yang dihitung. Draft dan cancelled dikecualikan. Sisa tagihan = total invoice dikurangi pembayaran pada ledger. Nilai invoice bukan kas masuk.</p>' +
       '<button type="button" onclick="nav(\'documents\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Commercial Document Center</button></section>';
 
+
+    const profitability = metrics.projectProfitability;
+    const profitabilityRows = profitability.projects.length ? profitability.projects.slice(0, 10).map(function (row) {
+      const margin = row.estimatedMarginPct === null ? 'Belum tersedia' : row.estimatedMarginPct.toFixed(1) + '%';
+      const recordedBalance = row.recordedCostBalance === null ? 'Belum tersedia' : formatRp(row.recordedCostBalance);
+      const warnings = row.warnings.length ? '<span class="text-amber-700">' + row.warnings.length + ' catatan</span>' : '<span class="text-emerald-700">Data dasar tersedia</span>';
+      return '<tr class="border-t border-stone-100 align-top">' +
+        '<td class="p-3 min-w-40"><div class="font-semibold text-xs text-stone-800">' + escapeHtml(row.projectName) + '</div><div class="text-[10px] text-stone-500 mt-1">' + escapeHtml(row.client || row.projectId || 'Klien belum diisi') + '</div><div class="text-[10px] mt-1">' + warnings + '</div></td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + (row.contractValue === null ? 'Belum tersedia' : formatRp(row.contractValue)) + '</td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + (row.hpp ? formatRp(row.hpp.total) : 'Belum tersedia') + '</td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + margin + '</td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + (row.recordedCostCount ? formatRp(row.recordedCost) : 'Belum tersedia') + '</td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + recordedBalance + '</td>' +
+        '<td class="p-3 text-right text-xs tabular-nums whitespace-nowrap">' + formatRp(row.cashReceived) + '</td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="7" class="p-4 text-xs text-stone-400 text-center">Belum ada data proyek untuk dianalisis.</td></tr>';
+    const projectProfitabilitySection =
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Profitabilitas Proyek</h2><p class="mt-1 text-[11px] text-stone-500">Analisis indikatif lintas proyek · tidak dibatasi filter periode transaksi</p></div><span class="text-[10px] text-stone-400">Sumber: Projects, Cost_Sheets, Project_Costs, Invoices, Invoice_Payments</span></div>' +
+      '<div class="grid grid-cols-2 xl:grid-cols-5 gap-2 mt-3">' +
+      '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Nilai proyek dianalisis</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.contractValue) + '</div><div class="text-[10px] text-stone-500 mt-1">' + profitability.totals.analyzableCount + ' proyek dengan HPP</div></div>' +
+      '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">HPP tersimpan</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.estimatedHpp) + '</div><div class="text-[10px] text-stone-500 mt-1">' + profitability.totals.projectsWithHpp + ' proyek</div></div>' +
+      '<div class="rounded-lg bg-emerald-50 p-3"><div class="text-[10px] uppercase text-emerald-700">Laba estimasi HPP</div><div class="mt-1 text-base font-bold text-emerald-800 break-words">' + formatRp(profitability.totals.estimatedProfit) + '</div><div class="text-[10px] text-emerald-700 mt-1">' + (profitability.totals.estimatedMarginPct === null ? 'Margin belum tersedia' : 'Margin ' + profitability.totals.estimatedMarginPct.toFixed(1) + '%') + '</div></div>' +
+      '<div class="rounded-lg bg-amber-50 p-3"><div class="text-[10px] uppercase text-amber-700">Biaya tercatat</div><div class="mt-1 text-base font-bold text-amber-800 break-words">' + formatRp(profitability.totals.recordedCosts) + '</div><div class="text-[10px] text-amber-700 mt-1">' + profitability.totals.projectsWithRecordedCosts + ' proyek</div></div>' +
+      '<div class="rounded-lg bg-slate-50 p-3"><div class="text-[10px] uppercase text-slate-500">Kas masuk terverifikasi</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.cashReceived) + '</div><div class="text-[10px] text-slate-500 mt-1">Invoice_Payments</div></div></div>' +
+      '<div class="overflow-x-auto mt-4"><table class="w-full min-w-[920px] text-left"><thead class="bg-stone-50 text-[10px] uppercase text-stone-500"><tr><th class="p-3">Proyek</th><th class="p-3 text-right">Nilai proyek</th><th class="p-3 text-right">HPP</th><th class="p-3 text-right">Margin estimasi</th><th class="p-3 text-right">Biaya tercatat</th><th class="p-3 text-right">Sisa vs biaya tercatat</th><th class="p-3 text-right">Kas diterima</th></tr></thead><tbody>' + profitabilityRows + '</tbody></table></div>' +
+      '<div class="mt-3 rounded-lg border border-amber-100 bg-amber-50/70 p-3 text-[10px] leading-relaxed text-amber-900">' + profitability.notes.map(escapeHtml).join(' ') + ' Nilai proyek berasal dari Projects; jika kosong, total invoice terbit digunakan sebagai fallback. Baris Project_Costs dengan ID ganda atau nominal tidak valid dikecualikan. Nilai ini tidak menggantikan laporan akuntansi.</div>' +
+      '<div class="mt-2 text-[10px] text-stone-500">Anomali yang dikecualikan: ' + profitability.totals.costAnomalyCount + ' biaya · ' + profitability.totals.invoiceAnomalyCount + ' invoice/pembayaran.</div></section>';
+
     const content = root.document.getElementById('bm-content');
     if (!content) return metrics;
     function comparisonCard(label, current, previous, formatter) {
@@ -622,6 +949,7 @@
       '</div>' +
       followUpSection +
       invoiceAgingSection +
+      projectProfitabilitySection +
       '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode</h2><p class="mt-1 text-[11px] text-stone-500">Periode terpilih: ' + escapeHtml(metrics.period.startDate) + ' s.d. ' + escapeHtml(metrics.period.endDate) + ' · pembanding berdurasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + '</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
         comparisonCard('Lead masuk', metrics.leadCount, metrics.comparison.leadCount, function (value) { return String(value); }) +
         comparisonCard('Kas diterima', metrics.cashReceived, metrics.comparison.cashReceived, formatRp) +
@@ -660,6 +988,7 @@
     groupCampaigns: groupCampaigns,
     buildFollowUpQueue: buildFollowUpQueue,
     buildInvoiceAging: buildInvoiceAging,
+    buildProjectProfitability: buildProjectProfitability,
     calculateMetrics: calculateMetrics,
     renderBusinessMap: renderBusinessMap
   };
