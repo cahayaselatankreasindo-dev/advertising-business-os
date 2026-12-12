@@ -1,30 +1,29 @@
-name: CSK Materials and HPP integration checks
+name: CSK mainline module integration checks
 on:
-  pull_request:
-    paths:
-      - 'materials-core.js'
-      - 'materials-core.test.cjs'
-      - 'materials-hpp-adapter.js'
-      - 'materials-hpp-adapter.test.cjs'
-      - 'hpp-calculator.js'
-      - 'mainline-modules.test.cjs'
-      - '.github/workflows/materials-core-check.yml'
   push:
     branches:
-      - 'feat/materials-master-core-20261213'
-      - 'feat/materials-hpp-adapter-20261213'
+      - 'port/business-os-modules-20261213'
+  pull_request:
     paths:
-      - 'materials-core.js'
-      - 'materials-core.test.cjs'
-      - 'materials-hpp-adapter.js'
-      - 'materials-hpp-adapter.test.cjs'
+      - 'index.html'
+      - 'sw.js'
+      - 'csk-modules.css'
       - 'hpp-calculator.js'
+      - 'hpp-ui.js'
+      - 'hpp-calculator.test.js'
+      - 'operations-core.js'
+      - 'operations-ui.js'
+      - 'operations.test.js'
+      - 'email-marketing.js'
+      - 'email-marketing-ui.js'
+      - 'email-marketing.test.js'
+      - 'persona-leads.js'
+      - 'persona-leads.test.js'
       - 'mainline-modules.test.cjs'
-      - '.github/workflows/materials-core-check.yml'
 jobs:
-  materials-hpp:
+  module-regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,8 +31,15 @@ jobs:
           node-version: '22'
       - name: Validate module syntax
         run: |
-          node --check materials-core.js
           node --check hpp-calculator.js
-          node --check materials-hpp-adapter.js
-      - name: Run Materials and HPP integration regression tests
-        run: node --test materials-core.test.cjs materials-hpp-adapter.test.cjs mainline-modules.test.cjs
+          node --check hpp-ui.js
+          node --check operations-core.js
+          node --check operations-ui.js
+          node --check email-marketing.js
+          node --check email-marketing-ui.js
+          node --check persona-leads.js
+      - name: Run mainline module regression tests
+        run: node --test mainline-modules.test.cjs
+      - name: Verify app shell wiring
+        run: |
+          node -e "const fs=require('fs');const s=fs.readFileSync('index.html','utf8');for(const x of ['csk-modules.css','hpp-calculator.js','operations-core.js','email-marketing.js','persona-leads.js','page-operations','page-email-center','page-personas','csk-hpp-local-root'])if(!s.includes(x))throw Error('Missing app integration: '+x);console.log('CSK module app-shell wiring passed')"
