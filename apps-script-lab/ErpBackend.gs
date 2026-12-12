@@ -1072,6 +1072,122 @@ function erpMergeInvoicesSafely_(ss, incomingInvoices, syncPrevalidated) {
     return erpMergeSheet_(ss, "Invoices", normalized);
   } finally { if (lock) lock.releaseLock(); }
 }
+// One shared rule for the Sales Order DP and full-settlement gate.
+// Draft invoices remain payable because the current commercial workflow records confirmed DP against drafts.
+function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
+  var quoteId = String(quotation && quotation.id || "").trim();
+  var convertedInvoiceId = String(quotation && quotation.convertedInvoiceId || "").trim();
+  var linkedInvoices = (Array.isArray(invoices) ? invoices : []).filter(function(invoice) {
+    return String(invoice && (invoice.sourceQuotationId || invoice.quotationId) || "") === quoteId ||
+      (convertedInvoiceId && String(invoice && invoice.id || "") === convertedInvoiceId);
+  });
+  var linkedInvoiceIds = Object.create(null);
+  var invoiceIdCounts = Object.create(null);
+  if (convertedInvoiceId) linkedInvoiceIds[convertedInvoiceId] = true;
+  linkedInvoices.forEach(function(invoice) {
+    var id = String(invoice && invoice.id || "").trim();
+    if (!id) return;
+    linkedInvoiceIds[id] = true;
+    invoiceIdCounts[id] = (invoiceIdCounts[id] || 0) + 1;
+  });
+
+  var eligibleInvoiceIds = Object.create(null);
+  var duplicateInvoiceIds = Object.create(null);
+  var invoiceCount = 0;
+  var invoiceTotal = 0;
+  var invalidInvoiceCount = 0;
+  var duplicateInvoiceCount = 0;
+  var cancelledInvoiceCount = 0;
+  var unknownInvoiceStatusCount = 0;
+  var missingLinkedInvoiceCount = convertedInvoiceId && !invoiceIdCounts[convertedInvoiceId] ? 1 : 0;
+  linkedInvoices.forEach(function(invoice) {
+    var id = String(invoice && invoice.id || "").trim();
+    if (!id) {
+      invalidInvoiceCount += 1;
+      return;
+    }
+    if (invoiceIdCounts[id] > 1) {
+      if (!duplicateInvoiceIds[id]) {
+        duplicateInvoiceIds[id] = true;
+        duplicateInvoiceCount += 1;
+      }
+      return;
+    }
+    var status = String(invoice.status || "").trim().toLowerCase();
+    if (status === "cancelled" || status === "canceled") {
+      cancelledInvoiceCount += 1;
+      return;
+    }
+    if (["draft", "sent", "partial", "paid", "unpaid"].indexOf(status) < 0) {
+      unknownInvoiceStatusCount += 1;
+      return;
+    }
+    var total = Number(invoice.total);
+    if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(invoiceTotal + total)) {
+      invalidInvoiceCount += 1;
+      return;
+    }
+    eligibleInvoiceIds[id] = true;
+    invoiceCount += 1;
+    invoiceTotal += total;
+  });
+
+  var paymentRows = Array.isArray(payments) ? payments : [];
+  var paymentIdCounts = Object.create(null);
+  paymentRows.forEach(function(payment) {
+    var id = String(payment && payment.id || "").trim();
+    if (id) paymentIdCounts[id] = (paymentIdCounts[id] || 0) + 1;
+  });
+  var paid = 0;
+  var invalidPaymentCount = 0;
+  var duplicatePaymentCount = 0;
+  var nonPayableInvoicePaymentCount = 0;
+  paymentRows.forEach(function(payment) {
+    var invoiceId = String(payment && payment.invoiceId || "").trim();
+    if (!linkedInvoiceIds[invoiceId]) return;
+    var paymentId = String(payment && payment.id || "").trim();
+    var amount = Number(payment && payment.amount);
+    if (!paymentId || !Number.isSafeInteger(amount) || amount <= 0) {
+      invalidPaymentCount += 1;
+      return;
+    }
+    if (paymentIdCounts[paymentId] > 1) {
+      duplicatePaymentCount += 1;
+      return;
+    }
+    if (!eligibleInvoiceIds[invoiceId]) {
+      nonPayableInvoicePaymentCount += 1;
+      return;
+    }
+    if (!Number.isSafeInteger(paid + amount)) {
+      invalidPaymentCount += 1;
+      return;
+    }
+    paid += amount;
+  });
+  var ledgerVerified = !(
+    invalidInvoiceCount || duplicateInvoiceCount || unknownInvoiceStatusCount ||
+    missingLinkedInvoiceCount || invalidPaymentCount || duplicatePaymentCount ||
+    nonPayableInvoicePaymentCount
+  );
+  return {
+    invoiceCount: invoiceCount,
+    invoiceTotal: invoiceTotal,
+    paid: paid,
+    ledgerVerified: ledgerVerified,
+    ledgerIssueCount: invalidInvoiceCount + duplicateInvoiceCount + unknownInvoiceStatusCount +
+      missingLinkedInvoiceCount + invalidPaymentCount + duplicatePaymentCount + nonPayableInvoicePaymentCount,
+    invalidInvoiceCount: invalidInvoiceCount,
+    duplicateInvoiceCount: duplicateInvoiceCount,
+    cancelledInvoiceCount: cancelledInvoiceCount,
+    unknownInvoiceStatusCount: unknownInvoiceStatusCount,
+    missingLinkedInvoiceCount: missingLinkedInvoiceCount,
+    invalidPaymentCount: invalidPaymentCount,
+    duplicatePaymentCount: duplicatePaymentCount,
+    nonPayableInvoicePaymentCount: nonPayableInvoicePaymentCount
+  };
+}
+
 // Validasi server-side Sales Order: quotation approved, satu SO per quotation,
 // transisi status terkendali, dan pelepasan produksi berdasarkan pembayaran DP terverifikasi.
 function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects, incomingCostSheets, incomingQuotations, incomingInvoices) {
@@ -1183,16 +1299,13 @@ function erpValidateSalesOrdersBeforeMerge_(ss, incomingOrders, incomingProjects
         if (nextAllowed.indexOf(String(order.status)) < 0) throw new Error("INVALID_SALES_ORDER_STATUS_TRANSITION");
       }
     }
-    var invoiceIds = {};
-    invoices.forEach(function(invoice) {
-      if (String(invoice.sourceQuotationId || invoice.quotationId || "") === quoteId) invoiceIds[String(invoice.id)] = true;
-    });
-    if (quote.convertedInvoiceId) invoiceIds[String(quote.convertedInvoiceId)] = true;
-    var paid = payments.filter(function(payment) { return !!invoiceIds[String(payment.invoiceId)]; })
-      .reduce(function(sum,payment) { return sum + Math.max(0,Number(payment.amount) || 0); },0);
-    var invoiceTotal = invoices.filter(function(invoice) { return !!invoiceIds[String(invoice.id)]; })
-      .reduce(function(sum,invoice) { return sum + Math.max(0,Number(invoice.total) || 0); },0);
     var status = String(order.status);
+    var paymentLedger = erpSummarizeSalesOrderPaymentLedger_(quote, invoices, payments);
+    var paid = paymentLedger.paid;
+    var invoiceTotal = paymentLedger.invoiceTotal;
+    if (status !== "awaiting_dp" && status !== "cancelled" && !paymentLedger.ledgerVerified) {
+      throw new Error("SALES_ORDER_PAYMENT_LEDGER_INVALID");
+    }
     if (status !== "awaiting_dp" && status !== "cancelled" && paid < dpRequired) throw new Error("SALES_ORDER_DP_NOT_VERIFIED");
     if (status === "closed" && (invoiceTotal <= 0 || paid < invoiceTotal)) throw new Error("SALES_ORDER_CANNOT_CLOSE_WITH_UNPAID_INVOICE");
     if (status === "in_production" && String(existing && existing.status || "") !== "in_production") {
@@ -2010,9 +2123,13 @@ function erpRecordInvoicePayment_(ss, rawPayment, identity) {
     erpEnsureSheet_(ss, "Finance", ERP_FIELD_MAP.Finance.headers);
     var invoice = erpReadSheetData_(ss, "Invoices").find(function(x) { return String(x.id) === invoiceId; });
     if (!invoice) throw new Error("INVOICE_NOT_FOUND");
-    if (String(invoice.status || "").toLowerCase() === "cancelled") throw new Error("INVOICE_CANCELLED");
+    var invoiceStatus = String(invoice.status || "").trim().toLowerCase();
+    if (invoiceStatus === "cancelled" || invoiceStatus === "canceled") throw new Error("INVOICE_CANCELLED");
+    if (["draft", "sent", "partial", "paid", "unpaid"].indexOf(invoiceStatus) < 0) throw new Error("INVOICE_STATUS_NOT_PAYABLE");
     var paymentRows = erpReadSheetData_(ss, "Invoice_Payments");
-    var existing = paymentRows.find(function(x) { return String(x.id) === id; });
+    var existingIdRows = paymentRows.filter(function(x) { return String(x.id || "").trim() === id; });
+    if (existingIdRows.length > 1) throw new Error("DUPLICATE_PAYMENT_ID_IN_LEDGER");
+    var existing = existingIdRows[0] || null;
     var invoiceNo = String(existing && existing.invoiceNo || invoice.docNo || invoice.id);
     var typeLabel = paymentType === "dp" ? "DP" : paymentType === "settlement" ? "Pelunasan" : "Cicilan";
     var financeId = "QA-LAB-FIN-PAY-" + id;
@@ -2045,7 +2162,21 @@ function erpRecordInvoicePayment_(ss, rawPayment, identity) {
     if (existingFinance) throw new Error("PAYMENT_FINANCE_ORPHANED");
     var total = Math.round(Number(invoice.total) || 0);
     if (!Number.isSafeInteger(total) || total <= 0) throw new Error("INVALID_INVOICE_TOTAL");
-    var paidBefore = paymentRows.filter(function(x) { return String(x.invoiceId) === invoiceId; }).reduce(function(sum, x) { return sum + Math.max(0, Number(x.amount) || 0); }, 0);
+    var globalPaymentIds = Object.create(null);
+    paymentRows.forEach(function(x) {
+      var paymentId = String(x && x.id || "").trim();
+      if (paymentId) globalPaymentIds[paymentId] = (globalPaymentIds[paymentId] || 0) + 1;
+    });
+    var paidBefore = 0;
+    paymentRows.filter(function(x) { return String(x.invoiceId || "") === invoiceId; }).forEach(function(x) {
+      var paymentId = String(x && x.id || "").trim();
+      var existingAmount = Number(x && x.amount);
+      if (!paymentId || globalPaymentIds[paymentId] > 1 || !Number.isSafeInteger(existingAmount) || existingAmount <= 0) {
+        throw new Error("INVOICE_PAYMENT_LEDGER_INVALID");
+      }
+      if (!Number.isSafeInteger(paidBefore + existingAmount)) throw new Error("INVOICE_PAYMENT_LEDGER_INVALID");
+      paidBefore += existingAmount;
+    });
     var balance = total - paidBefore;
     if (balance <= 0) throw new Error("INVOICE_ALREADY_PAID");
     if (amount > balance) throw new Error("PAYMENT_EXCEEDS_BALANCE");
