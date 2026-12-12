@@ -67,6 +67,7 @@
     });
     var duplicateInvoiceIds=new Set();
     var eligibleInvoiceIds=new Set();
+    var invoiceTotalsById=new Map();
     var missingLinkedInvoiceCount=convertedInvoiceId&&!invoiceIdCounts.has(convertedInvoiceId)?1:0;
     var invoiceCount=0,invoiceTotal=0,invalidInvoiceCount=0,duplicateInvoiceCount=0;
     var cancelledInvoiceCount=0,unknownInvoiceStatusCount=0;
@@ -85,6 +86,7 @@
         invalidInvoiceCount+=1;return;
       }
       eligibleInvoiceIds.add(id);
+      invoiceTotalsById.set(id,total);
       invoiceCount+=1;
       invoiceTotal+=total;
     });
@@ -96,6 +98,7 @@
       if(id)paymentIdCounts.set(id,(paymentIdCounts.get(id)||0)+1);
     });
     var paid=0,invalidPaymentCount=0,duplicatePaymentCount=0,nonPayableInvoicePaymentCount=0;
+    var paidTotalsByInvoice=new Map();
     paymentRows.forEach(function(payment){
       var invoiceId=String(payment&&payment.invoiceId||'').trim();
       if(!linkedInvoiceIds.has(invoiceId))return;
@@ -114,10 +117,15 @@
         invalidPaymentCount+=1;return;
       }
       paid+=amount;
+      paidTotalsByInvoice.set(invoiceId,(paidTotalsByInvoice.get(invoiceId)||0)+amount);
+    });
+    var overpaidInvoiceCount=0;
+    eligibleInvoiceIds.forEach(function(invoiceId){
+      if((paidTotalsByInvoice.get(invoiceId)||0)>(invoiceTotalsById.get(invoiceId)||0))overpaidInvoiceCount+=1;
     });
     var ledgerVerified=!(
       invalidInvoiceCount||duplicateInvoiceCount||unknownInvoiceStatusCount||missingLinkedInvoiceCount||
-      invalidPaymentCount||duplicatePaymentCount||nonPayableInvoicePaymentCount
+      invalidPaymentCount||duplicatePaymentCount||nonPayableInvoicePaymentCount||overpaidInvoiceCount
     );
     var required=calculateDeposit(quotation&&quotation.total,quotation&&quotation.dpPercent);
     return{
@@ -131,7 +139,7 @@
       fullyPaid:invoiceCount>0&&ledgerVerified&&paid>=invoiceTotal,
       ledgerVerified:ledgerVerified,
       ledgerIssueCount:invalidInvoiceCount+duplicateInvoiceCount+unknownInvoiceStatusCount+missingLinkedInvoiceCount+
-        invalidPaymentCount+duplicatePaymentCount+nonPayableInvoicePaymentCount,
+        invalidPaymentCount+duplicatePaymentCount+nonPayableInvoicePaymentCount+overpaidInvoiceCount,
       invalidInvoiceCount:invalidInvoiceCount,
       duplicateInvoiceCount:duplicateInvoiceCount,
       unknownInvoiceStatusCount:unknownInvoiceStatusCount,
@@ -139,7 +147,8 @@
       cancelledInvoiceCount:cancelledInvoiceCount,
       invalidPaymentCount:invalidPaymentCount,
       duplicatePaymentCount:duplicatePaymentCount,
-      nonPayableInvoicePaymentCount:nonPayableInvoicePaymentCount
+      nonPayableInvoicePaymentCount:nonPayableInvoicePaymentCount,
+      overpaidInvoiceCount:overpaidInvoiceCount
     };
   }
   function nextOrderNumber(orders,date){
