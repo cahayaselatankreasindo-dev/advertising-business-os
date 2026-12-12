@@ -1627,6 +1627,16 @@
       });
     }
 
+    function isOwnerSession() {
+      return serverRole === 'owner';
+    }
+
+    function requireOwnerAction(message) {
+      if (isOwnerSession()) return true;
+      showToast(message || 'Tindakan ini hanya dapat dilakukan oleh Owner.', true);
+      return false;
+    }
+
     function applyRoleUI() {
       const isTeam = serverRole === 'team' || db.role === 'team';
       const selectors = ['.pillar-finance', '.pillar-marketing', '.pillar-riset', '.pillar-marketing-mob'];
@@ -1926,8 +1936,10 @@
           '<div class="flex items-center gap-1.5 self-end sm:self-center flex-wrap">' +
             (l.email ? '<button onclick="openEmailMarketingLead(\'' + safeInlineId(l.id) + '\')" title="Siapkan draft email untuk lead ini" class="px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition"><i class="fa fa-envelope-o"></i> Draft Email</button>' : '') +
             (l.phone ? '<a href="https://wa.me/' + cleanPhone(l.phone) + '" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"><i class="fa fa-whatsapp"></i> WA</a>' : '') +
-            (l.status !== 'won' ? '<button onclick="convertLeadToWon(\'' + safeInlineId(l.id) + '\')" title="Tandai Deal" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition"><i class="fa fa-check"></i> Deal</button>' : '<span class="badge bg-emerald-100 text-emerald-700 text-xs font-semibold px-2 py-1">✓ Deal</span>') +
-            '<button onclick="deleteLead(\'' + safeInlineId(l.id) + '\')" class="p-1.5 text-slate-400 hover:text-red-600 rounded"><i class="fa fa-trash"></i></button>' +
+            (isOwnerSession()
+              ? (l.status !== 'won' ? '<button onclick="convertLeadToWon(\'' + safeInlineId(l.id) + '\')" title="Tandai Deal" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition"><i class="fa fa-check"></i> Deal</button>' : '<span class="badge bg-emerald-100 text-emerald-700 text-xs font-semibold px-2 py-1">✓ Deal</span>')
+              : (l.status === 'won' ? '<span class="badge bg-emerald-100 text-emerald-700 text-xs font-semibold px-2 py-1">✓ Deal</span>' : '')) +
+            (isOwnerSession() ? '<button onclick="deleteLead(\'' + safeInlineId(l.id) + '\')" class="p-1.5 text-slate-400 hover:text-red-600 rounded"><i class="fa fa-trash"></i></button>' : '') +
           '</div>' +
         '</div>';
       }).join('');
@@ -1950,7 +1962,7 @@
               '<div class="font-heading font-bold text-sm text-slate-800">' + escapeHTML(c.name) + '</div>' +
               '<div class="text-xs text-slate-500">' + escapeHTML(c.phone || '-') + '</div>' +
             '</div>' +
-            '<button onclick="deleteClient(\'' + safeInlineId(c.id) + '\')" class="text-slate-400 hover:text-red-600 text-xs p-1"><i class="fa fa-trash"></i></button>' +
+            (isOwnerSession() ? '<button onclick="deleteClient(\'' + safeInlineId(c.id) + '\')" class="text-slate-400 hover:text-red-600 text-xs p-1"><i class="fa fa-trash"></i></button>' : '') +
           '</div>' +
           '<div class="flex items-center gap-2">' +
             renderStars(avgRating) +
@@ -2049,7 +2061,7 @@
           '<div class="flex items-center gap-1.5 self-end sm:self-center shrink-0 flex-wrap">' +
             '<button onclick="openInvoiceModal(\'' + safeInlineId(p.id) + '\')" title="Buat Invoice / Penawaran Resmi CSK" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs flex items-center gap-1.5 transition shadow-sm"><i class="fa fa-file-text-o"></i> Invoice</button>' +
             (p.status !== 'done' ? '<button onclick="markProjectDone(\'' + safeInlineId(p.id) + '\')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition"><i class="fa fa-check"></i> Selesai</button>' : '') +
-            '<button onclick="deleteProject(\'' + safeInlineId(p.id) + '\')" class="p-1.5 text-slate-400 hover:text-red-600 rounded"><i class="fa fa-trash"></i></button>' +
+            (isOwnerSession() ? '<button onclick="deleteProject(\'' + safeInlineId(p.id) + '\')" class="p-1.5 text-slate-400 hover:text-red-600 rounded"><i class="fa fa-trash"></i></button>' : '') +
           '</div>' +
         '</div>';
       }).join('');
@@ -2621,6 +2633,7 @@
     function convertLeadToWon(id) {
       const lead = db.leads.find(item => String(item.id) === String(id));
       if (!lead) return;
+      if (!requireOwnerAction('Konversi Deal hanya dapat dilakukan oleh Owner.')) return;
 
       const leadId = String(lead.id == null ? '' : lead.id).trim();
       const clientName = String(lead.name || '').trim();
@@ -2690,6 +2703,7 @@
      * "muncul lagi" dari cloud saat app dibuka (karena sync memakai merge).
      */
     function deleteLead(id) {
+      if (!requireOwnerAction('Penghapusan Lead hanya dapat dilakukan oleh Owner.')) return;
       if (confirm('Yakin ingin menghapus lead ini?')) {
         db.leads = db.leads.filter(l => l.id !== id);
         saveDB();
@@ -2718,6 +2732,7 @@
     }
 
     function deleteClient(id) {
+      if (!requireOwnerAction('Penghapusan klien hanya dapat dilakukan oleh Owner.')) return;
       if (confirm('Hapus klien ini?')) {
         db.clients = db.clients.filter(c => c.id !== id);
         saveDB();
@@ -2756,6 +2771,7 @@
     }
 
     function deleteProject(id) {
+      if (!requireOwnerAction('Penghapusan proyek hanya dapat dilakukan oleh Owner.')) return;
       if (confirm('Hapus proyek ini?')) {
         db.projects = db.projects.filter(p => p.id !== id);
         saveDB();
