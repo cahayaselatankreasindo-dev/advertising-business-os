@@ -61,6 +61,16 @@ async function main() {
     'Inventory engine must load before Inventory UI');
   assert.ok(erpHtml.includes('id="supplier-master-app"'), 'Supplier Master page root must exist');
   assert.ok(erpHtml.includes('id="inventory-app"'), 'Inventory page root must exist');
+  assert.ok(erpHtml.includes('lab-erp-assets/material-master.js'), 'Material Master UI must be loaded');
+  assert.ok(erpHtml.includes('id="svc-supplierId"'), 'Services must expose supplier linkage');
+  assert.ok(erpHtml.includes('id="svc-price-source"') && erpHtml.includes('id="svc-price-date"'),
+    'Services must capture item-level price source and date');
+  assert.ok(erpHtml.includes('id="po-supplier-id"'), 'Purchasing must expose supplier selection');
+  assert.ok(erpHtml.includes("db.suppliers.filter(x=>String(x.verificationStatus||'').toLowerCase()==='verified')"),
+    'Purchasing supplier selector must only offer verified suppliers');
+  assert.ok(erpHtml.includes("if (page === 'services') renderServices();") &&
+    erpHtml.includes("if (page === 'purchasing') renderPurchasing();"),
+    'Services and Purchasing navigation must invoke their renderers');
   assert.ok(erpHtml.includes("page === 'suppliers' && window.CSKSupplierMaster"),
     'Supplier Master navigation must invoke its UI');
   assert.ok(erpHtml.includes("page === 'inventory' && typeof window.renderInventory"),
