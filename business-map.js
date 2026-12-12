@@ -235,6 +235,11 @@
       const id = String(invoice && invoice.id || '').trim();
       if (id) invoiceIdCounts.set(id, (invoiceIdCounts.get(id) || 0) + 1);
     });
+    const duplicateInvoiceIds = new Set();
+    invoiceIdCounts.forEach(function (count, id) {
+      if (count > 1) duplicateInvoiceIds.add(id);
+    });
+    summary.duplicateInvoiceCount = duplicateInvoiceIds.size;
     (Array.isArray(invoices) ? invoices : []).forEach(function (invoice) {
       if (!invoice || typeof invoice !== 'object') {
         summary.invalidInvoiceCount += 1;
@@ -258,9 +263,7 @@
         if (invoiceId) nonIssuedInvoiceReasons.set(invoiceId, 'unknownStatus');
         return;
       }
-      if (invoiceId && invoiceIdCounts.get(invoiceId) > 1) {
-        if (!issuedInvoiceIds.has(invoiceId)) summary.duplicateInvoiceCount += 1;
-        issuedInvoiceIds.add(invoiceId);
+      if (invoiceId && duplicateInvoiceIds.has(invoiceId)) {
         nonIssuedInvoiceReasons.set(invoiceId, 'invalid');
         return;
       }
