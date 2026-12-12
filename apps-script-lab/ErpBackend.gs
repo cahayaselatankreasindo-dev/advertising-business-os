@@ -89,8 +89,8 @@ var ERP_FIELD_MAP = {
     fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType"]
   },
   Suppliers: {
-    headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "MOQ", "LeadTimeHari", "SyaratPembayaran", "SyaratPengiriman", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "SumberVerifikasi", "Verifikator", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt"],
-    fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "moq", "leadTimeDays", "paymentTerms", "freightTerms", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "verificationSource", "verifiedBy", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt"]
+    headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "HargaPenawaran", "SatuanHarga", "MataUang", "TanggalPenawaran", "BerlakuSampai", "MOQ", "LeadTimeHari", "SyaratPembayaran", "BiayaPengiriman", "BiayaInstalasi", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt", "SyaratPengiriman", "SumberVerifikasi", "Verifikator"],
+    fields: ["id", "legalName", "displayName", "category", "productService", "technicalSpec", "contactPerson", "phone", "email", "contactSource", "location", "deliveryCoverage", "quotedPrice", "quoteUnit", "currency", "quoteDate", "quoteValidUntil", "moq", "leadTimeDays", "paymentTerms", "freightCost", "installationCost", "qualityNotes", "defectHistory", "lastOrderDate", "projectReference", "internalOwner", "verificationStatus", "lastVerifiedAt", "nextReviewDate", "evidenceReference", "notes", "createdAt", "updatedAt", "freightTerms", "verificationSource", "verifiedBy"]
   },
   Purchase_Orders: {
     headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion"],
@@ -1789,12 +1789,12 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
   });
   var textFields = [
     "legalName", "displayName", "category", "productService", "technicalSpec",
-    "contactPerson", "contactSource", "location", "deliveryCoverage", "paymentTerms",
-    "freightTerms", "qualityNotes", "defectHistory", "projectReference",
+    "contactPerson", "contactSource", "location", "deliveryCoverage", "quoteUnit",
+    "paymentTerms", "freightTerms", "qualityNotes", "defectHistory", "projectReference",
     "internalOwner", "verificationSource", "verifiedBy", "evidenceReference", "notes"
   ];
-  var dateFields = ["lastOrderDate", "lastVerifiedAt", "nextReviewDate"];
-  var numericFields = ["moq", "leadTimeDays"];
+  var dateFields = ["quoteDate", "quoteValidUntil", "lastOrderDate", "lastVerifiedAt", "nextReviewDate"];
+  var numericFields = ["quotedPrice", "moq", "leadTimeDays", "freightCost", "installationCost"];
   incomingSuppliers.forEach(function(supplier) {
     if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("INVALID_SUPPLIER_RECORD");
     var id = String(supplier.id || "");
@@ -1811,29 +1811,34 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
     if (!productService || productService.length > 240) throw new Error("SUPPLIER_PRODUCT_SERVICE_REQUIRED");
     if (allowedStatuses.indexOf(status) < 0) throw new Error("SUPPLIER_STATUS_INVALID");
     if (!String(supplier.verificationStatus || "").trim()) throw new Error("SUPPLIER_STATUS_REQUIRED");
+
     var phone = String(supplier.phone || "");
     if (phone.length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
-    if (phone && (phone !== phone.trim() || !/^\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
-        (phone.match(/\d/g) || []).length < 7 || (phone.match(/\d/g) || []).length > 15)) {
+    if (phone && (phone !== phone.trim() || !/^\\+?[0-9](?:[0-9 ().-]*[0-9])?$/.test(phone) ||
+        (phone.match(/\\d/g) || []).length < 7 || (phone.match(/\\d/g) || []).length > 15)) {
       throw new Error("SUPPLIER_PHONE_INVALID");
     }
     var email = String(supplier.email || "");
     if (email.length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
     if (email && (email !== email.trim() ||
-        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email))) {
       throw new Error("SUPPLIER_EMAIL_INVALID");
     }
+
     textFields.forEach(function(field) {
       var value = String(supplier[field] == null ? "" : supplier[field]);
       if (value.length > (field === "notes" || field === "qualityNotes" || field === "defectHistory" ? 2000 : 500)) {
         throw new Error("SUPPLIER_TEXT_TOO_LONG:" + field);
       }
-      if (/^\s*[=+\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
+      if (/^\\s*[=+\\-@]/.test(value)) throw new Error("SUPPLIER_FORMULA_TEXT_INVALID:" + field);
     });
+    var currency = String(supplier.currency || "").trim().toUpperCase();
+    if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("SUPPLIER_CURRENCY_INVALID");
+
     dateFields.forEach(function(field) {
       if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
       if (supplier[field] instanceof Date) supplier[field] = supplier[field].toISOString().slice(0, 10);
-      else if (/^\d{4}-\d{2}-\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
+      else if (/^\\d{4}-\\d{2}-\\d{2}T/.test(String(supplier[field] || ""))) supplier[field] = String(supplier[field]).slice(0, 10);
     });
     numericFields.forEach(function(field) {
       var value = supplier[field];
@@ -1841,6 +1846,18 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
       var number = Number(value);
       if (!Number.isFinite(number) || number < 0 || number > 1000000000000) throw new Error("SUPPLIER_NUMBER_INVALID:" + field);
     });
+
+    var quotedPrice = Number(supplier.quotedPrice || 0);
+    if (quotedPrice > 0 && (!String(supplier.quoteUnit || "").trim() ||
+        !String(supplier.currency || "").trim() ||
+        !String(supplier.quoteDate || "").trim() ||
+        !String(supplier.evidenceReference || "").trim())) {
+      throw new Error("SUPPLIER_QUOTE_EVIDENCE_REQUIRED");
+    }
+    if (supplier.quoteDate && supplier.quoteValidUntil && String(supplier.quoteValidUntil) < String(supplier.quoteDate)) {
+      throw new Error("SUPPLIER_QUOTE_VALIDITY_RANGE_INVALID");
+    }
+
     var existing = existingById[id];
     if (status === "verified") {
       if (!String(supplier.verificationSource || "").trim()) throw new Error("SUPPLIER_VERIFICATION_SOURCE_REQUIRED");
