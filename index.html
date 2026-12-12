@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CSK Business OS — Cahaya Selatan Kreasindo</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="./csk-modules.css">
   <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -377,6 +378,9 @@
       <button onclick="nav('marketing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-marketing">
         <i class="fa fa-ad w-5 text-pink-400"></i> Pilar 5 · Marketing
       </button>
+      <button onclick="nav('operations')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-cogs w-5 text-orange-400"></i> Operations Suite</button>
+      <button onclick="nav('email-center')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-envelope-o w-5 text-pink-400"></i> Email Marketing</button>
+      <button onclick="nav('personas')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-crosshairs w-5 text-violet-400"></i> Persona B2B</button>
       <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-bar-chart w-5 text-purple-400"></i> Analisis Bisnis
       </button>
@@ -828,6 +832,18 @@
         </div>
       </section>
 
+      <section id="page-operations" class="page-content hidden space-y-5 pillar-riset">
+        <div><span class="pillar-badge p4">Operations</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Business Operations Suite</h1><p class="text-sm text-slate-500">Follow-up, quotation berbasis snapshot HPP, supplier, invoice, QC produksi, dan atribusi campaign. Data modul ini disimpan lokal dan tidak mengubah Google Sheets.</p></div>
+        <div id="csk-operations-root"></div>
+      </section>
+      <section id="page-email-center" class="page-content hidden space-y-5 pillar-riset">
+        <div><span class="pillar-badge p5">Marketing</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Email Marketing Draft Center</h1><p class="text-sm text-slate-500">Segmentasi lead, bukti persetujuan, dan pembuatan draft. Tidak ada pengiriman email otomatis.</p></div>
+        <div id="csk-email-root"></div>
+      </section>
+      <section id="page-personas" class="page-content hidden space-y-5 pillar-riset">
+        <div><span class="pillar-badge p3">Sales Enablement</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Persona Lead B2B</h1><p class="text-sm text-slate-500">Referensi persona, kebutuhan produksi, trigger pembelian, dan pendekatan awal. Rentang nilai merupakan hipotesis, bukan penawaran resmi.</p></div>
+        <div id="csk-persona-root"></div>
+      </section>
       <!-- 9. SETTINGS & CLOUD -->
       <section id="page-settings" class="page-content hidden space-y-6 pillar-riset">
         <div>
@@ -1584,6 +1600,17 @@
         if (page === 'hpp') renderHpp();
         if (page === 'services') renderServices();
         if (page === 'purchasing') renderPurchasing();
+        if (page === 'operations') {
+          if (!window.__cskOperationsMount && window.CSKOperationsUI && window.CSKOperations && window.CSKHPP) {
+            window.__cskOperationsMount = window.CSKOperationsUI.mount(document.getElementById('csk-operations-root'), window.CSKOperations, () => db, window.CSKHPP);
+          } else window.__cskOperationsMount?.refresh?.();
+        }
+        if (page === 'email-center' && !document.getElementById('csk-email-root').dataset.emInit && window.CSKEmailUI && window.CSKEmailMarketing) {
+          window.CSKEmailUI.mount(document.getElementById('csk-email-root'), () => db.leads || [], window.CSKEmailMarketing);
+        }
+        if (page === 'personas' && !document.getElementById('csk-persona-root').dataset.personaMounted && window.CSKLeadPersonas) {
+          window.CSKLeadPersonas.mount(document.getElementById('csk-persona-root'));
+        }
       } catch (error) {
         console.error('CSK page render failed:', page, error);
         if (typeof showToast === 'function') showToast('Halaman terbuka, tetapi data gagal dimuat. Muat ulang halaman.', true);
@@ -3079,6 +3106,13 @@
       pullAndMerge();
     });
   </script>
+  <script src="./hpp-calculator.js"></script>
+  <script src="./hpp-ui.js"></script>
+  <script src="./operations-core.js"></script>
+  <script src="./operations-ui.js"></script>
+  <script src="./email-marketing.js"></script>
+  <script src="./persona-leads.js"></script>
+  <script src="./email-marketing-ui.js"></script>
   <script src="./commercial-documents.js"></script>
   <script src="./crm-upgrade.js"></script>
   <script src="./business-map.js"></script>
