@@ -152,5 +152,7 @@ assert.match(ui, /pay\.ledgerIssueCount/,
   'Sales Order UI must display the number of ledger anomalies');
 assert.match(ui, /pay\.missingLinkedInvoiceCount/,
   'Sales Order UI must surface a missing converted invoice reference');
+assert.match(ui, /pay\.overpaidInvoiceCount/,
+  'Sales Order UI must surface overpaid invoice anomalies');
 
 console.log('Sales Order payment-ledger tests passed.');
