@@ -6,6 +6,8 @@ const html = fs.readFileSync('index.html', 'utf8');
 const guard = fs.readFileSync('security/guard.js', 'utf8');
 const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
+const readme = fs.readFileSync('README.md', 'utf8');
+const pinSetupGuide = fs.readFileSync('security/SETUP-PIN.md', 'utf8');
 const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \{ 'Content-Type': '([^']+)' \}/g)];
 
 assert.equal(noCorsPosts.length, 2, 'standard Production PIN login and authenticated data transport remain available');
@@ -28,6 +30,9 @@ for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
 assert.ok(backend.includes('JSON.parse((e && e.postData && e.postData.contents) || "{}")'), 'Apps Script parses the JSON request body independent of Content-Type');
+assert.ok(readme.includes('Launcher privat PR #66') && readme.includes('`?view=app`'), 'README documents the private Apps Script view=app login flow');
+assert.ok(readme.includes('tidak kompatibel dengan launcher baru') && readme.includes('hanya untuk alur legacy'), 'README distinguishes the legacy Anyone deployment from the private launcher');
+assert.ok(pinSetupGuide.includes('tidak cocok untuk launcher GitHub Pages privat PR #66') && pinSetupGuide.includes('`?view=app`'), 'PIN setup guide warns that the legacy backend is incompatible with the private launcher');
 
 const cacheVersion = sw.match(/const CACHE_NAME = 'csk-business-os-v(\d+)\.(\d+)\.(\d+)';/);
 assert.ok(cacheVersion, 'service worker uses an explicit semantic cache version');
