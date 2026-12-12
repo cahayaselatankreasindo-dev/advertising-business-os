@@ -82,7 +82,7 @@ const frontendContext = {
   },
   saveCount: 0,
   toast: '',
-  saveDB() { this.saveCount++; },
+  saveDB: () => { frontendContext.saveCount++; },
   showToast(message) { this.toast = message; }
 };
 vm.createContext(frontendContext);
