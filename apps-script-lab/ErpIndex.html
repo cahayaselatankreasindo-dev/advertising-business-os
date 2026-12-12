@@ -702,7 +702,7 @@
 
       <!-- SUPPLIER MASTER -->
       <section id="page-suppliers" class="page-content hidden space-y-6 pillar-finance">
-        <div><span class="inline-flex px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Procurement Master Data</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Supplier Master CSK</h1><p class="text-sm text-slate-500">Kelola data pemasok, penawaran, kualitas, dan bukti verifikasi. Hanya Owner yang dapat melihat atau mengubah direktori ini.</p></div>
+        <div><span class="inline-flex px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Procurement Master Data</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Supplier Master CSK</h1><p class="text-sm text-slate-500">Kelola identitas pemasok, syarat pengadaan, kualitas, dan bukti verifikasi. Harga item dikelola pada Master Material/Jasa. Hanya Owner yang dapat melihat atau mengubah direktori ini.</p></div>
         <div id="supplier-master-app" class="space-y-5"><div class="bg-white border rounded-xl p-6 text-sm text-slate-500">Memuat Supplier Master...</div></div>
       </section>
 
@@ -3768,6 +3768,10 @@
     window.CSKSupplierMasterBridge = {
       getData: function () { return { suppliers: db.suppliers || [] }; },
       isOwner: function () { return isOwnerSession(); },
+      getIdentity: function () {
+        return window.CSKAuth && typeof window.CSKAuth.getIdentity === 'function'
+          ? window.CSKAuth.getIdentity() : null;
+      },
       save: async function () {
         if (!isOwnerSession()) throw new Error('FORBIDDEN_SUPPLIER_WRITE');
         saveDB(true);
@@ -3859,7 +3863,7 @@
   <script src="./csk-pdf.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@fc10e8d6b1efc6bd8435d2dc7a473e61a928fddd/lab-erp-assets/material-master.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@1451b0fb2335ebde255a5be6cf74bb2f81732cd7/lab-erp-assets/supplier-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@1798cc80c701bfb404624b13ce01e8abe7f89a56/lab-erp-assets/supplier-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@a539c6f4ce579ce58aa795b3274273a719392b38/lab-erp-assets/commercial-documents.js"></script>
