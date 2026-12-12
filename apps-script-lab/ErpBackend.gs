@@ -1347,9 +1347,6 @@ function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRow
     var existing = existingById[id];
     var supplierId = String(material.supplierId || "").trim();
     var priorSupplierId = String(existing && existing.supplierId || "").trim();
-    if (priorSupplierId && supplierId && supplierId !== priorSupplierId) {
-      throw new Error("MATERIAL_SUPPLIER_IMMUTABLE");
-    }
     if (priorSupplierId && !supplierId) supplierId = priorSupplierId;
     if (supplierId) {
       if (!/^QA-LAB-SUP-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(supplierId)) {
