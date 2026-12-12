@@ -1346,7 +1346,7 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     var supplierName = String(service.supplierName || "").trim();
     var priceSource = String(service.priceSource || "").trim();
     var priceDate = String(service.priceDate || "").trim();
-    if (priceSource.length > 500 || /^\\s*[=+\\-@]/.test(priceSource)) throw new Error("SERVICE_PRICE_SOURCE_INVALID");
+    if (priceSource.length > 500 || /^\s*[=+\-@]/.test(priceSource)) throw new Error("SERVICE_PRICE_SOURCE_INVALID");
     if (priceDate && !erpSupplierIsValidDate_(priceDate)) throw new Error("SERVICE_PRICE_DATE_INVALID");
 
     if (supplierId) {
