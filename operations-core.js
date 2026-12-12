@@ -171,7 +171,13 @@ function newInvoice(state,quoteId,number,issued,due,note){
 function projectProgress(state,projectId){
  const records=state.qc.filter(x=>x.projectId===projectId);
  const latest=new Map();
- records.forEach(x=>latest.set(x.stage,x));
+ records.forEach(function(x){
+  const previous=latest.get(x.stage);
+  const newer=!previous||String(x.date||'')>String(previous.date||'')||
+   (String(x.date||'')===String(previous.date||'')&&String(x.createdAt||'')>String(previous.createdAt||''))||
+   (String(x.date||'')===String(previous.date||'')&&String(x.createdAt||'')===String(previous.createdAt||'')&&String(x.id||'')>String(previous.id||''));
+  if(newer)latest.set(x.stage,x);
+ });
  const done=STAGES.filter(stage=>latest.get(stage)?.status==='done').length;
  return {done,total:STAGES.length,percent:Math.round(done/STAGES.length*100),issues:[...latest.values()].filter(x=>x.status==='issue').length};
 }
