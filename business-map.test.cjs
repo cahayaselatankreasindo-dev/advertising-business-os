@@ -227,6 +227,12 @@ test('invoice aging excludes drafts and cancelled invoices and flags invalid or 
     { id: 'PAY-1', invoiceId: 'INV-1', amount: 100000 },
     { id: 'PAY-1', invoiceId: 'INV-1', amount: 100000 },
     { id: 'PAY-BAD', invoiceId: 'INV-1', amount: 100000.5 },
+    { id: 'PAY-DRAFT', invoiceId: 'DRAFT-1', amount: 100000 },
+    { id: 'PAY-CANCEL', invoiceId: 'CANCEL-1', amount: 50000 },
+    { id: 'PAY-CANCEL-2', invoiceId: 'CANCEL-1', amount: 25000 },
+    { id: 'PAY-UNKNOWN', invoiceId: 'UNKNOWN-1', amount: 20000 },
+    { id: 'PAY-BAD-INVOICE', invoiceId: 'BAD-1', amount: 10000 },
+    { id: 'PAY-ZERO-INVOICE', invoiceId: 'ZERO-1', amount: 5000 },
     { id: 'PAY-ORPHAN', invoiceId: 'MISSING-INVOICE', amount: 50000 }
   ], '2026-12-08');
   assert.equal(result.issuedCount, 1);
@@ -239,7 +245,12 @@ test('invoice aging excludes drafts and cancelled invoices and flags invalid or 
   assert.equal(result.invalidInvoiceCount, 3);
   assert.equal(result.invalidPaymentCount, 1);
   assert.equal(result.duplicatePaymentCount, 1);
-  assert.equal(result.orphanPaymentCount, 1);
+  assert.equal(result.orphanPaymentCount, 1, 'orphan count remains distinct missing invoice IDs');
+  assert.equal(result.nonIssuedInvoicePaymentCount, 6, 'count every valid payment row linked to a non-issued or invalid invoice');
+  assert.equal(result.nonIssuedInvoicePaymentInvoiceCount, 5, 'count distinct non-issued invoice IDs separately');
+  assert.deepEqual(result.nonIssuedInvoicePaymentBreakdown, {
+    draft: 1, cancelled: 2, unknownStatus: 1, invalid: 2
+  });
 });
 
 test('fully settled invoices do not remain in receivables or overdue aging', function () {
