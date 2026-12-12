@@ -64,7 +64,7 @@ assert.equal(
 );
 assert.equal(
   api.testUtils.validateSupplier(Object.assign({}, validCandidate, {
-    currency: 'RUP'
+    currency: 'IDRR'
   })).ok,
   false,
   'Currency must use a three-letter ISO-style code'
