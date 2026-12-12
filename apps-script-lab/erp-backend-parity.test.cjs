@@ -494,6 +494,10 @@ const validSupplier = {
   productService: 'PVC Board', verificationStatus: 'candidate', currency: 'IDR'
 };
 assert.equal(context.erpValidateSuppliersBeforeMerge_([validSupplier]), true);
+assert.equal(context.erpSupplierIsValidDate_('2026-12-10T00:00:00.000Z'), true);
+const isoSupplier = Object.assign({}, validSupplier, { quoteDate: '2026-12-10T00:00:00.000Z' });
+assert.equal(context.erpValidateSuppliersBeforeMerge_([isoSupplier]), true);
+assert.equal(isoSupplier.quoteDate, '2026-12-10', 'ISO timestamps must be normalized to date-only before merge');
 assert.throws(
   () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { verificationStatus: 'verified' })]),
   /SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED/
