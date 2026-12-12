@@ -1430,6 +1430,7 @@
       memory: [],
       marketingSpend: [],
       materials: [],
+      suppliers: [],
       costSheets: [],
       legacyCostings: [],
       projectCosts: [],
@@ -1461,6 +1462,7 @@
           db.memory         = parsed.memory         || [];
           db.marketingSpend = parsed.marketingSpend || [];
           db.materials = parsed.materials || [];
+          db.suppliers = Array.isArray(parsed.suppliers) ? parsed.suppliers : [];
           db.costSheets = parsed.costSheets || [];
           db.legacyCostings = parsed.legacyCostings || [];
           db.projectCosts = parsed.projectCosts || [];
@@ -3127,5 +3129,6 @@
   <script src="./commercial-documents.js"></script>
   <script src="./crm-upgrade.js"></script>
   <script src="./business-map.js"></script>
+  <script src="./supplier-master.js"></script>
 </body>
 </html>
