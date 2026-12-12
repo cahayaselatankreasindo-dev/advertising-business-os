@@ -88,6 +88,10 @@ var ERP_FIELD_MAP = {
     headers: ["ID", "NamaLayanan", "Kategori", "Spesifikasi", "HargaDasar", "UpdatedAt", "SKU", "Satuan", "MetodeCosting", "BiayaDasar", "SupplierID", "SupplierNama", "Status", "Catatan", "Jenis"],
     fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType"]
   },
+  Suppliers: {
+    headers: ["ID", "NamaUsaha", "Kategori", "ProdukJasa", "Spesifikasi", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "MOQ", "LeadTimeHari", "SyaratPembayaran", "KetentuanOngkir", "CatatanKualitas", "CatatanReliabilitas", "StatusVerifikasi", "SumberVerifikasi", "DiverifikasiOleh", "TanggalVerifikasi", "ReviewBerikutnya", "Catatan", "CreatedAt", "UpdatedAt"],
+    fields: ["id", "name", "category", "productsServices", "specification", "contactPerson", "phone", "email", "sourceOfContact", "location", "deliveryCoverage", "minimumOrder", "leadTimeDays", "paymentTerms", "freightTerms", "qualityNotes", "reliabilityNotes", "verificationStatus", "verificationSource", "verifiedBy", "lastVerifiedAt", "nextReviewAt", "notes", "createdAt", "updatedAt"]
+  },
   Purchase_Orders: {
     headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "InventoryControlVersion"],
     fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "inventoryControlVersion"]
@@ -260,6 +264,7 @@ function erpSetupSheet_() {
   erpEnsureSheet_(ss, "Materials", ERP_FIELD_MAP.Materials.headers, true);
   erpEnsureSheet_(ss, "Cost_Sheets", ERP_FIELD_MAP.Cost_Sheets.headers, true);
   erpEnsureSheet_(ss, "Services", ERP_FIELD_MAP.Services.headers, true);
+  erpEnsureSheet_(ss, "Suppliers", ERP_FIELD_MAP.Suppliers.headers, true);
   erpEnsureSheet_(ss, "Purchase_Orders", ERP_FIELD_MAP.Purchase_Orders.headers, true);
   erpEnsureSheet_(ss, "Sales_Orders", ERP_FIELD_MAP.Sales_Orders.headers, true);
   erpEnsureSheet_(ss, "Inventory_Transactions", ERP_FIELD_MAP.Inventory_Transactions.headers, true);
@@ -422,6 +427,7 @@ function erpAssertSyncSchemaReady_(ss, identity, payload) {
     materials: "Materials",
     costSheets: "Cost_Sheets",
     services: "Services",
+    suppliers: "Suppliers",
     purchaseOrders: "Purchase_Orders",
     salesOrders: "Sales_Orders",
     inventoryTransactions: "Inventory_Transactions",
@@ -437,6 +443,7 @@ function erpAssertSyncSchemaReady_(ss, identity, payload) {
     ["Leads", "Clients", "Projects"].forEach(erpAdd_);
     Object.keys(payloadMap).forEach(function (key) {
       if (payload && Object.prototype.hasOwnProperty.call(payload, key) && payload[key] !== undefined) {
+        if (key === "suppliers" && Array.isArray(payload[key]) && payload[key].length === 0) return;
         erpAdd_(payloadMap[key]);
       }
     });
@@ -621,6 +628,7 @@ function erpDoGet_(e) {
       legacyCostings: identity.role === "owner" ? erpReadLegacySheetData_(ss, "Costings") : [],
       projectCosts: identity.role === "owner" ? erpReadLegacySheetData_(ss, "Project_Costs") : [],
       services: erpReadSheetData_(ss, "Services"),
+      suppliers: identity.role === "owner" ? erpReadSheetData_(ss, "Suppliers") : [],
       purchaseOrders: erpReadSheetData_(ss, "Purchase_Orders").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } return x; }),
       salesOrders: erpReadSheetData_(ss, "Sales_Orders").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } try { x.history = JSON.parse(x.historyJson || "[]"); } catch(e) { x.history = []; } x.sourceCostSheetSnapshot = erpParseCostSheetSnapshotValue_(x.sourceCostSheetSnapshotJson); return x; }),
       inventoryTransactions: erpReadSheetData_(ss, "Inventory_Transactions"),
@@ -1303,6 +1311,65 @@ function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
   return true;
 }
 
+// Validate the Owner-only supplier directory before any Safe Sync merge.
+function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
+  if (!Array.isArray(incomingSuppliers)) return true;
+  var allowedCategories = ["material", "fabrication", "printing", "transport", "installation", "other"];
+  var allowedStatuses = ["candidate", "contacted", "quote_received", "verified", "inactive"];
+  var seenIds = Object.create(null);
+  function safeText(value, maxLength, code) {
+    var text = String(value == null ? "" : value).trim();
+    if (text.length > maxLength) throw new Error(code + "_TOO_LONG");
+    if (/^[\\s]*[=+\\-@]/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
+    return text;
+  }
+  function validDate(value) {
+    var text = String(value == null ? "" : value).trim();
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return false;
+    var parsed = new Date(text + "T00:00:00Z");
+    return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
+  }
+  incomingSuppliers.forEach(function(supplier) {
+    if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("SUPPLIER_RECORD_INVALID");
+    var id = safeText(supplier.id, 140, "SUPPLIER_ID");
+    if (!id) throw new Error("SUPPLIER_ID_REQUIRED");
+    if (seenIds[id]) throw new Error("DUPLICATE_SUPPLIER_ID");
+    seenIds[id] = true;
+    if (!safeText(supplier.name, 160, "SUPPLIER_NAME")) throw new Error("SUPPLIER_NAME_REQUIRED");
+    var category = safeText(supplier.category, 40, "SUPPLIER_CATEGORY").toLowerCase();
+    if (allowedCategories.indexOf(category) < 0) throw new Error("SUPPLIER_CATEGORY_INVALID");
+    var status = safeText(supplier.verificationStatus, 32, "SUPPLIER_STATUS").toLowerCase();
+    if (allowedStatuses.indexOf(status) < 0) throw new Error("SUPPLIER_STATUS_INVALID");
+    [
+      ["productsServices", 500], ["specification", 500], ["contactPerson", 120],
+      ["phone", 60], ["email", 160], ["sourceOfContact", 240], ["location", 240],
+      ["deliveryCoverage", 240], ["paymentTerms", 240], ["freightTerms", 240],
+      ["qualityNotes", 500], ["reliabilityNotes", 500], ["verificationSource", 400],
+      ["verifiedBy", 120], ["notes", 1000]
+    ].forEach(function(field) { safeText(supplier[field[0]], field[1], "SUPPLIER_" + field[0].toUpperCase()); });
+    var email = String(supplier.email || "").trim();
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
+    if (supplier.minimumOrder !== "" && supplier.minimumOrder !== null && supplier.minimumOrder !== undefined) {
+      var minimumOrder = Number(supplier.minimumOrder);
+      if (!Number.isFinite(minimumOrder) || minimumOrder < 0) throw new Error("SUPPLIER_MOQ_INVALID");
+    }
+    if (supplier.leadTimeDays !== "" && supplier.leadTimeDays !== null && supplier.leadTimeDays !== undefined) {
+      var leadTimeDays = Number(supplier.leadTimeDays);
+      if (!Number.isInteger(leadTimeDays) || leadTimeDays < 0) throw new Error("SUPPLIER_LEAD_TIME_INVALID");
+    }
+    var lastVerifiedAt = String(supplier.lastVerifiedAt || "").trim();
+    var nextReviewAt = String(supplier.nextReviewAt || "").trim();
+    if (lastVerifiedAt && !validDate(lastVerifiedAt)) throw new Error("SUPPLIER_VERIFICATION_DATE_INVALID");
+    if (nextReviewAt && !validDate(nextReviewAt)) throw new Error("SUPPLIER_REVIEW_DATE_INVALID");
+    if (status === "verified") {
+      if (!safeText(supplier.verificationSource, 400, "SUPPLIER_VERIFICATION_SOURCE")) throw new Error("SUPPLIER_VERIFICATION_SOURCE_REQUIRED");
+      if (!safeText(supplier.verifiedBy, 120, "SUPPLIER_VERIFIED_BY")) throw new Error("SUPPLIER_VERIFIED_BY_REQUIRED");
+      if (!validDate(lastVerifiedAt)) throw new Error("SUPPLIER_VERIFICATION_DATE_REQUIRED");
+    }
+  });
+  return true;
+}
+
 // Atomic stock reservation: all material lines succeed or none are written.
 function erpReserveSalesOrderStock_(ss, salesOrderId, identity) {
   if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_STOCK_RESERVATION");
@@ -1797,6 +1864,7 @@ function erpDoPost_(e) {
           // A validation failure must not leave earlier collections partially written.
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
+           if (payload.suppliers && payload.suppliers.length) erpValidateSuppliersBeforeMerge_(ss, payload.suppliers);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
@@ -1823,6 +1891,7 @@ function erpDoPost_(e) {
           if (payload.materials) {
             mergeSummary.Materials = erpMergeSheet_(ss, "Materials", payload.materials);
           }
+          if (payload.suppliers && payload.suppliers.length) mergeSummary.Suppliers = erpMergeSheet_(ss, "Suppliers", payload.suppliers);
           if (payload.purchaseOrders) mergeSummary.Purchase_Orders = erpMergeSheet_(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
           if (payload.salesOrders) {
             mergeSummary.Sales_Orders = erpMergeSheet_(ss, "Sales_Orders", payload.salesOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); y.historyJson = JSON.stringify(x.history || []); y.sourceCostSheetSnapshotJson = JSON.stringify(x.sourceCostSheetSnapshot || null); return y; }));
@@ -2109,6 +2178,8 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
   // Team members may create and update shared operational records, but deletion is Owner-only.
   // Enforce this on the server so hiding a button cannot be bypassed from the browser.
   if (action === "delete" && role !== "owner") throw new Error("FORBIDDEN_DELETE");
+   if (action === "delete" && String(payload.sheet || "") === "Suppliers") throw new Error("SUPPLIER_DEACTIVATE_INSTEAD");
+   if (["insert","update_status"].indexOf(action) >= 0 && String(payload.sheet || "") === "Suppliers") throw new Error("SUPPLIER_REGISTRY_REQUIRES_SAFE_SYNC");
   if ((action === "insert" || action === "delete") && String(payload.sheet || "") === "Invoice_Payments") throw new Error("PAYMENT_LEDGER_SERVER_ONLY");
   if (action === "insert" && String(payload.sheet || "") === "Finance") throw new Error("FINANCE_WRITE_ENDPOINT_REQUIRED");
   if (String(payload.sheet || "") === "Inventory_Transactions" && action !== "sync_all") throw new Error("INVENTORY_LEDGER_SERVER_ONLY");
@@ -2138,7 +2209,7 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
         Object.prototype.hasOwnProperty.call(payload, "projectCosts")) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
-    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices","salesOrders","inventoryTransactions"];
+    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","suppliers","purchaseOrders","quotationSnapshots","quotations","invoices","salesOrders","inventoryTransactions"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     Object.keys(payload).forEach(function(key) {
@@ -2456,7 +2527,7 @@ function erpCskRevokeSession_(sessionId) { return cskLabLogout_(sessionId); }
 var ERP_SYNC_PAYLOAD_AREAS_ = {
   leads:'Leads', clients:'Clients', projects:'Projects', finance:'Finance', memory:'Memory',
   marketingSpend:'Marketing_Spend', materials:'Materials', costSheets:'Cost_Sheets', services:'Services',
-  purchaseOrders:'Purchase_Orders', quotationSnapshots:'Quotations', quotations:'Commercial_Quotations',
+  suppliers:'Suppliers', purchaseOrders:'Purchase_Orders', quotationSnapshots:'Quotations', quotations:'Commercial_Quotations',
   invoices:'Invoices', salesOrders:'Sales_Orders', inventoryTransactions:'Inventory_Transactions'
 };
 function erpStableRecordFingerprint_(record) {
