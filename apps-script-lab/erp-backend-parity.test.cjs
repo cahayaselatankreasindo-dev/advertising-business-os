@@ -344,9 +344,9 @@ setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
 });
 const validateSuppliers = context.erpValidateSuppliersBeforeMerge_;
 const validateSupplierDate = context.erpSupplierIsValidDate_;
-const ownerIdentity = { email: 'owner@example.test', role: 'owner' };
+const serviceOwnerIdentity = { email: 'owner@example.test', role: 'owner' };
 const validateServices = (rows, suppliers, existing, identity) =>
-  backendServiceValidator(rows, suppliers || [], existing || [], identity || ownerIdentity);
+  backendServiceValidator(rows, suppliers || [], existing || [], identity || serviceOwnerIdentity);
 
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
