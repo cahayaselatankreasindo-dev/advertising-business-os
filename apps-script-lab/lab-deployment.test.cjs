@@ -437,7 +437,7 @@ assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers 
 assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
 assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes must pass server-side validation');
 assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
-assert.match(erpIndex, /@b4eee2aa67877c32e672a1e06653f3c708bda887\\/lab-erp-assets\\/material-master\\.js/, 'Material Master UI must load from an immutable CDN commit');
+assert.match(erpIndex, /@c26c874c72a0e7f602504eab38aa4c97305a19c5\\/lab-erp-assets\\/material-master\\.js/, 'Material Master UI must load from an immutable CDN commit');
 assert.match(erpIndex, /materialSnapshot:\\{[^}]*supplierId:material\\.supplierId/, 'HPP material snapshot must preserve Supplier Master identity');
 assert.match(erpIndex, /suppliers: db\\.suppliers \\|\\| \\[\\]/, 'Material Master bridge must expose Supplier Master rows');
 assert.match(materialMasterUi, /id=\"mm-supplierId\"/, 'Material Master must expose the Supplier Master selector');
