@@ -24,15 +24,19 @@ const privateLogin = guard.slice(privateStart, logoutStart);
 assert.ok(standardLogin.includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'standard login sends credentials to the configured authenticated Apps Script API');
 assert.ok(!standardLogin.includes("searchParams.set('view', 'app')"), 'standard Production login does not redirect to the private app route');
 assert.ok(privateLogin.includes("if (!isPrivateLabUrl(url))"), 'private route rejects non-LAB backend URLs');
+assert.ok(privateLogin.includes("var url = 'https://script.google.com/macros/s/' + PRIVATE_LAB_DEPLOYMENT_ID + '/exec';"), 'private route builds its URL from the approved LAB deployment ID');
+assert.ok(!privateLogin.includes("document.getElementById('csk-backend-url')"), 'private route does not read the Production URL input');
+assert.ok(!privateLogin.includes('safeLocalSet(URL_KEY, url)'), 'private route does not overwrite the saved Production URL');
+assert.ok(!privateLogin.includes('db.settings.googleSheetUrl = url'), 'private route does not overwrite the Production backend setting');
 assert.ok(privateLogin.includes("target.searchParams.set('view', 'app')"), 'private app entry explicitly opens the Apps Script app view');
 assert.ok(privateLogin.includes('window.location.assign(target.toString())'), 'private app action navigates only after explicit selection');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
 assert.ok(backend.includes('JSON.parse((e && e.postData && e.postData.contents) || "{}")'), 'Apps Script parses the JSON request body independent of Content-Type');
-assert.ok(readme.includes('Launcher privat PR #66') && readme.includes('`?view=app`'), 'README documents the private Apps Script view=app login flow');
-assert.ok(readme.includes('tidak kompatibel dengan launcher baru') && readme.includes('hanya untuk alur legacy'), 'README distinguishes the legacy Anyone deployment from the private launcher');
-assert.ok(pinSetupGuide.includes('tidak cocok untuk launcher GitHub Pages privat PR #66') && pinSetupGuide.includes('`?view=app`'), 'PIN setup guide warns that the legacy backend is incompatible with the private launcher');
+assert.ok(readme.includes('Production (default)') && readme.includes('Private LAB') && readme.includes('`?view=app`'), 'README documents both Production and private LAB login paths');
+assert.ok(readme.includes('Buka Aplikasi Privat LAB') && readme.includes('tidak mengubah URL Production'), 'README explains that the private LAB entry leaves Production configuration unchanged');
+assert.ok(pinSetupGuide.includes('Production') && pinSetupGuide.includes('private LAB') && pinSetupGuide.includes('`?view=app`'), 'PIN setup guide distinguishes Production setup from private LAB access');
 
 const cacheVersion = sw.match(/const CACHE_NAME = 'csk-business-os-v(\d+)\.(\d+)\.(\d+)';/);
 assert.ok(cacheVersion, 'service worker uses an explicit semantic cache version');
