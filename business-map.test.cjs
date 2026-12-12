@@ -336,8 +336,28 @@ test('invoice aging rejects unsafe integer totals and payment accumulation overf
     { id: 'PAY-2', invoiceId: 'INV-SAFE', amount: 1 }
   ], '2026-12-08');
   assert.equal(result.invalidInvoiceCount, 1);
-  assert.equal(result.overpaidCount, 1);
+  assert.equal(result.invalidPaymentCount, 1);
+  assert.equal(result.overpaidCount, 0);
+  assert.equal(result.totalPaid, 0);
   assert.equal(result.totalOutstanding, 0);
   assert.equal(result.overdueCount, 0);
+});
+
+test('duplicate invoice IDs are excluded instead of accepting the first row by input order', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-DUP', status: 'sent', total: 500000, dueDate: '2026-12-01' },
+    { id: 'INV-DUP', status: 'sent', total: 900000, dueDate: '2026-12-20' },
+    { id: 'INV-OK', status: 'sent', total: 250000, dueDate: '2026-12-20' }
+  ], [
+    { id: 'PAY-DUP', invoiceId: 'INV-DUP', amount: 100000 },
+    { id: 'PAY-OK', invoiceId: 'INV-OK', amount: 50000 }
+  ], '2026-12-08');
+  assert.equal(result.duplicateInvoiceCount, 1);
+  assert.equal(result.issuedCount, 1);
+  assert.equal(result.totalInvoiced, 250000);
+  assert.equal(result.totalPaid, 50000);
+  assert.equal(result.totalOutstanding, 200000);
+  assert.equal(result.overdueCount, 0);
+  assert.equal(result.nonIssuedInvoicePaymentCount, 1);
 });
 
