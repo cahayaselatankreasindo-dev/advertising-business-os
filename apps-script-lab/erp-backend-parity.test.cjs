@@ -480,7 +480,7 @@ const fullSyncPayload = {
   materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
   costSheets: [{ id: 'QA-LAB-COST-COMMIT' }],
   services: [{ id: 'QA-LAB-SVC-COMMIT', name: 'Service Test', category: 'Jasa', basePrice: 100000, costPrice: 0, unit: 'job', recordType: 'service', status: 'active' }],
-  suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
+  suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board', verificationStatus: 'candidate' }],
   purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
   salesOrders: [{ id: 'SO-QA-LAB-COMMIT-01' }],
   inventoryTransactions: [{ id: 'QA-LAB-ITX-COMMIT' }],
