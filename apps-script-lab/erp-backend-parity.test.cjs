@@ -549,6 +549,15 @@ const legacyUnlinkedService = Object.assign({}, validService, {
 assert.equal(validateServices([legacyUnlinkedService], [], []), true);
 assert.equal(legacyUnlinkedService.supplierName, 'Legacy Supplier Label',
   'Legacy unlinked supplier labels must not be silently cleared');
+assert.throws(
+  () => validateServices([Object.assign({}, legacyUnlinkedService, { supplierName: '=HYPERLINK(A1)' })], [], []),
+  /SERVICE_FORMULA_TEXT_INVALID:supplierName/,
+  'Manual legacy supplier labels must remain formula-safe'
+);
+assert.throws(
+  () => validateServices([validService, Object.assign({}, validService)], [serviceSupplier], []),
+  /SERVICE_DUPLICATE_ID/
+);
 
 const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
