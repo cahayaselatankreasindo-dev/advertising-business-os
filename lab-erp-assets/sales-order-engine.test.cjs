@@ -64,6 +64,12 @@ const awaitingOrder = { id: 'SO-QA-LAB-00000001', status: 'awaiting_dp', dpRequi
 }
 
 {
+  const missing = engine.summarizePayments({ ...quote, convertedInvoiceId: 'QA-LAB-INV-MISSING' }, [], []);
+  assert.equal(missing.missingLinkedInvoiceCount, 1);
+  assert.equal(missing.ledgerVerified, false);
+}
+
+{
   const unknown = { ...draftInvoice, status: 'approved' };
   const summary = engine.summarizePayments(quote, [unknown], []);
   assert.equal(summary.unknownInvoiceStatusCount, 1);
