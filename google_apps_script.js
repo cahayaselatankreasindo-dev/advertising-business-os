@@ -1079,7 +1079,13 @@ function cskAssertPayloadAllowed_(identity, payload) {
       if (allowed.indexOf(key) < 0) throw new Error("FORBIDDEN_COLLECTION:" + key);
     });
     allowed.forEach(function(key) {
-      if (Object.prototype.hasOwnProperty.call(payload, key) && !Array.isArray(payload[key])) throw new Error("INVALID_COLLECTION:" + key);
+      if (!Object.prototype.hasOwnProperty.call(payload, key)) return;
+      if (!Array.isArray(payload[key])) throw new Error("INVALID_COLLECTION:" + key);
+      payload[key].forEach(function(item, index) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          throw new Error("INVALID_RECORD:" + key + ":" + index);
+        }
+      });
     });
     return true;
   }
