@@ -198,6 +198,9 @@
     var next=String(nextStatus||'');
     if(!TRANSITIONS[current]||TRANSITIONS[current].indexOf(next)<0)return{ok:false,reason:'Perubahan status '+(LABELS[current]||current)+' ke '+(LABELS[next]||next)+' tidak diizinkan.'};
     summary=summary||{};
+    if(next!=='awaiting_dp'&&next!=='cancelled'&&summary.ledgerVerified===false){
+      return{ok:false,reason:'Ledger invoice dan pembayaran memiliki '+n(summary.ledgerIssueCount)+' anomali. Rekonsiliasi data sebelum melepas atau menutup produksi.'};
+    }
     if(next!=='awaiting_dp'&&next!=='cancelled'&&n(order.dpRequiredAmount)>n(summary.paid)){
       return{ok:false,reason:'Produksi belum dapat dilepas. DP terverifikasi '+Math.round(n(summary.paid)).toLocaleString('id-ID')+' dari '+Math.round(n(order.dpRequiredAmount)).toLocaleString('id-ID')+'.'};
     }
