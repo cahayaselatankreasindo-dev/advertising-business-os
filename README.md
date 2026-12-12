@@ -57,7 +57,7 @@ Operating System Manajemen Bisnis & Pencatatan Terpadu — **The Scales Advertis
 
 ## 🔐 Autentikasi dan Hak Akses
 
-Aplikasi menggunakan login email + PIN. Peran ditentukan dan diverifikasi oleh backend Apps Script; pilihan role pada antarmuka bukan mekanisme keamanan.
+Aplikasi menyediakan dua jalur akses. **Production (default):** pengguna memasukkan URL Web App Production, email, dan PIN pada halaman GitHub Pages. Frontend mengirim permintaan login ke API Production, lalu backend memverifikasi sesi dan RBAC. **Private LAB:** pengguna memilih tombol terpisah **Buka Aplikasi Privat LAB**. Tombol ini membuka deployment LAB yang telah ditetapkan dengan `?view=app`; pengguna memasukkan email dan PIN pada halaman Apps Script privat melalui `google.script.run`. Jalur LAB tidak mengirim kredensial melalui halaman GitHub Pages. Peran tetap ditentukan dan diverifikasi oleh backend; pilihan role pada antarmuka bukan mekanisme keamanan.
 
 - **Owner** dapat mengakses seluruh modul dan data.
 - **Tim** hanya dapat mengakses Leads, Clients, dan Projects untuk operasional.
@@ -68,7 +68,7 @@ Aplikasi menggunakan login email + PIN. Peran ditentukan dan diverifikasi oleh b
 - Sesi berlaku maksimal 30 menit sejak aktivitas terakhir. PIN dan session ID tidak disimpan di localStorage.
 - Cold email otomatis maupun manual dinonaktifkan. Tidak ada email yang dikirim oleh fitur tersebut.
 
-Google Apps Script Web App harus dapat menerima request publik agar halaman login dapat menghubungi backend. Data tetap dilindungi oleh verifikasi email, PIN, sesi, dan RBAC di server. Jangan membagikan PIN Owner atau URL pengelolaan Apps Script.
+Isi kolom URL Web App dengan URL Production `/exec` untuk login standar. Tombol **Buka Aplikasi Privat LAB** menggunakan deployment ID LAB yang sudah diizinkan dan tidak membaca atau mengubah URL Production. Backend `apps-script/Code.gs` adalah API Production dan memang tidak menyajikan `?view=app`; halaman privat tersebut hanya tersedia pada backend LAB. Pertahankan akses LAB sesuai manifest privat dan jangan ubah menjadi `Anyone`. Jangan membagikan PIN Owner atau URL pengelolaan Apps Script.
 
 ---
 
@@ -113,7 +113,9 @@ Aplikasi kini mendukung **tarik-tambah** data antara HP dan PC:
 
 ---
 
-## 📊 Cara Menghubungkan ke Google Sheets (Database Gratis)
+## 📊 Konfigurasi Production Backend (Google Sheets + Apps Script)
+
+> **Catatan:** Langkah 1–11 di bawah mengonfigurasi API Production dan login email/PIN standar. Pengaturan akses **Anyone** hanya berlaku untuk endpoint API Production yang tetap memverifikasi PIN, sesi, dan RBAC. Jangan menerapkan pengaturan ini pada deployment LAB privat. Tombol **Buka Aplikasi Privat LAB** memakai deployment LAB yang telah diizinkan secara terpisah dan tidak mengubah URL Production.
 
 1. Gunakan Google Spreadsheet database CSK yang sudah ada. **Jangan buat spreadsheet baru jika database lama masih dipakai.** Jika belum ada, buat spreadsheet bernama `Database CSK Business OS`.
 2. Buka **Extensions → Apps Script**.
@@ -124,12 +126,12 @@ Aplikasi kini mendukung **tarik-tambah** data antara HP dan PC:
 7. Pilih **CSK Security → Setup PIN Owner & Tim**. Masukkan dua PIN berbeda (masing-masing 8–12 digit). **Jangan jalankan fungsi dialog ini melalui tombol Run di Apps Script Editor** karena dialog Spreadsheet memerlukan konteks UI.
 8. Klik **Deploy → New deployment → Web app**:
    - Execute as: **Me**
-   - Who has access: **Anyone** (data tetap memerlukan email + PIN dan sesi yang diverifikasi backend).
-9. Deploy dan salin URL Web App yang berakhiran `/exec`.
-10. Buka aplikasi. Masukkan URL Web App, email terdaftar, dan PIN pada layar login.
+   - Who has access: **Anyone** *(khusus API Production; jangan gunakan pengaturan ini untuk deployment LAB privat).*
+9. Deploy dan salin URL Web App Production yang berakhiran `/exec`, lalu simpan pada kolom URL Web App di halaman login GitHub Pages.
+10. Buka GitHub Pages. Masukkan URL Production, email terdaftar, dan PIN, lalu klik **Masuk**. Untuk menguji LAB, klik tombol terpisah **Buka Aplikasi Privat LAB**; tombol ini membuka deployment LAB yang telah ditetapkan tanpa mengubah URL Production.
 11. Opsional: jalankan **`installAutoTrigger`** sekali untuk otomasi Deal Menang.
 
-**Pemisahan deployment:** GitHub Pages menerbitkan frontend dari branch `main`. Perubahan file Apps Script di GitHub tidak otomatis memperbarui deployment Web App. Setelah backend diperbarui di Apps Script Editor, buka **Deploy → Manage deployments → Edit → New version → Deploy**. URL `/exec` yang sudah digunakan aplikasi biasanya tetap sama saat deployment yang sama diperbarui.
+**Pemisahan deployment:** GitHub Pages menerbitkan frontend dari branch `main`. Backend Production menggunakan API pada `apps-script/Code.gs`; private LAB memakai project Apps Script terpisah dari branch `lab/session-auth-bridge-20261129` dan deployment privat yang menyajikan `?view=app`. Perubahan file di GitHub tidak otomatis memperbarui deployment mana pun. Perbarui LAB hanya melalui workflow LAB yang disiapkan. Jangan mengubah deployment Production saat menguji LAB.
 
 **Tidak memerlukan Google Cloud OAuth, domain, hosting berbayar, atau API token bersama.** Jangan bagikan PIN Owner. Untuk mengganti PIN yang sudah terpasang, gunakan `rotateCSKPinCredentialsFromPrompt`. Data Owner tidak disimpan permanen di browser; Google Sheets menjadi sumber data utama. Pastikan sinkronisasi berhasil sebelum keluar dari aplikasi.
 

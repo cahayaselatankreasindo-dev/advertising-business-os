@@ -1,6 +1,8 @@
-# Setup CSK Business OS — Google Sheets + Apps Script + PIN
+# Setup CSK Business OS — Production Google Sheets + Apps Script + PIN
 
 Arsitektur ini menggunakan Google Sheets sebagai database dan Google Apps Script sebagai backend. Tidak membutuhkan Google Cloud OAuth, domain, server hosting berbayar, atau API token bersama.
+
+> **Catatan kompatibilitas:** Panduan ini mengonfigurasi backend Production `apps-script/Code.gs` untuk login email/PIN standar dari halaman GitHub Pages. Deployment Production menggunakan endpoint API yang memverifikasi PIN dan sesi. Tombol **Buka Aplikasi Privat LAB** adalah jalur terpisah yang membuka deployment LAB yang telah ditetapkan dengan `?view=app`; pengguna login pada halaman Apps Script privat. Jangan menerapkan pengaturan akses **Anyone** dari panduan ini ke deployment LAB. Tombol LAB tidak mengubah URL Production.
 
 ## Akun dan peran
 
@@ -21,7 +23,7 @@ Role ditentukan oleh backend dari email yang login. Dropdown role di antarmuka b
    - Execute as: **Me**
    - Who has access: **Anyone**
 8. Deploy dan salin URL yang berakhiran `/exec`.
-9. Buka aplikasi CSK. Tempel URL pada layar login, lalu masuk menggunakan email dan PIN.
+9. Buka halaman GitHub Pages CSK. Tempel URL Production pada kolom URL Web App, masukkan email dan PIN, lalu klik **Masuk**. Untuk private LAB, gunakan tombol terpisah **Buka Aplikasi Privat LAB**; jangan mengganti URL Production dengan URL LAB.
 
 ## Memisahkan pembaruan frontend dan backend
 
