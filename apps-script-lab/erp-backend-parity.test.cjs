@@ -502,7 +502,7 @@ for (const field of ['freightTerms','verificationSource','verifiedBy','lastVerif
 }
 assert.equal(supplierFields.length, supplierHeaders.length, 'Supplier headers and fields must remain aligned');
 assert.deepEqual(
-  supplierFields.slice(0, 34),
+  Array.from(supplierFields.slice(0, 34)),
   ['id','legalName','displayName','category','productService','technicalSpec','contactPerson','phone','email','contactSource','location','deliveryCoverage','quotedPrice','quoteUnit','currency','quoteDate','quoteValidUntil','moq','leadTimeDays','paymentTerms','freightCost','installationCost','qualityNotes','defectHistory','lastOrderDate','projectReference','internalOwner','verificationStatus','lastVerifiedAt','nextReviewDate','evidenceReference','notes','createdAt','updatedAt'],
   'Existing Supplier Master column order must remain unchanged'
 );
