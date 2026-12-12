@@ -214,7 +214,7 @@ assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lea
   '-1+1',
   '@SUM(1,1)',
   '  =1+1',
-  '\\t+HYPERLINK("https://evil.example","click")'
+  '\t+HYPERLINK("https://evil.example","click")'
 ].forEach(value => {
   assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
     submissionId: 'submission-id-123456', name: value, phone: '08123456789', intakeType: 'quick_contact'
