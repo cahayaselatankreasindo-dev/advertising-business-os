@@ -1356,6 +1356,11 @@ function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRow
       if (!supplier) throw new Error("MATERIAL_SUPPLIER_NOT_FOUND");
       var supplierStatus = String(supplier.verificationStatus || "candidate").trim().toLowerCase();
       var isExistingLink = priorSupplierId === supplierId;
+      if (priorSupplierId && supplierId !== priorSupplierId) {
+        var sourceChanged = String(material.priceSource || "").trim() !== String(existing && existing.priceSource || "").trim();
+        var dateChanged = String(material.priceDate || "").trim() !== String(existing && existing.priceDate || "").trim();
+        if (!sourceChanged && !dateChanged) throw new Error("MATERIAL_SUPPLIER_CHANGE_REQUIRES_NEW_PRICE_PROVENANCE");
+      }
       if (!isExistingLink && supplierStatus !== "verified") {
         throw new Error(supplierStatus === "inactive"
           ? "MATERIAL_SUPPLIER_INACTIVE"
