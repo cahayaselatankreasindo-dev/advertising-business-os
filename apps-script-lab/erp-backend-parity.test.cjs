@@ -158,8 +158,9 @@ const validLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(validLedger.ledgerVerified, true, 'a valid draft invoice payment remains payable');
 assert.equal(validLedger.paid, 300000);
 assert.equal(validLedger.invoiceTotal, 1000000);
+const overpaidQuote = { id: ledgerQuote.id, convertedInvoiceId: '' };
 const overpaidInvoiceLedger = context.erpSummarizeSalesOrderPaymentLedger_(
-  ledgerQuote,
+  overpaidQuote,
   [
     { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-A', total: 500000 },
     { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-B', total: 500000 }
@@ -174,7 +175,7 @@ assert.equal(overpaidInvoiceLedger.invoiceTotal, 1000000);
 assert.equal(overpaidInvoiceLedger.overpaidInvoiceCount, 1);
 assert.equal(overpaidInvoiceLedger.ledgerVerified, false);
 const clientOverpaidInvoiceLedger = salesOrderEngine.summarizePayments(
-  ledgerQuote,
+  overpaidQuote,
   [
     { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-A', total: 500000 },
     { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-B', total: 500000 }
