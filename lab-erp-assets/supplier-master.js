@@ -48,6 +48,8 @@ function validateSupplier(record){
   });
   var email=String(row.email||'').trim();
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))errors.push('Format email tidak valid.');
+  var currency=String(row.currency||'').trim().toUpperCase();
+  if(currency&&!/^[A-Z]{3}$/.test(currency))errors.push('Mata uang harus memakai kode tiga huruf, misalnya IDR atau USD.');
   ['quoteDate','quoteValidUntil','lastOrderDate','lastVerifiedAt','nextReviewDate'].forEach(function(field){
     if(!validDate(row[field]))errors.push('Tanggal '+field+' tidak valid. Gunakan YYYY-MM-DD.');
   });
