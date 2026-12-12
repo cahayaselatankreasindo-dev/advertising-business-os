@@ -139,6 +139,12 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
   assert.ok(index.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + pinnedAssetCommit + '/' + asset),
     'private LAB must load the pinned, versioned ' + asset + ' asset');
 }
+const salesOrderEngineCommit = 'b5809083d676211c64680f6ffd3569eadcd52360';
+const salesOrdersCommit = '4886c5b168e6819b8a863cc517f546bf517ea01a';
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrderEngineCommit + '/lab-erp-assets/sales-order-engine.js'),
+  'private LAB must load the verified Sales Order ledger engine');
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrdersCommit + '/lab-erp-assets/sales-orders.js'),
+  'private LAB must load the verified Sales Order UI');
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
 assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?height:\s*24px/,
