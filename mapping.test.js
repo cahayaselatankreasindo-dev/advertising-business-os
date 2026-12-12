@@ -235,7 +235,7 @@ const FIELD_MAP = sandbox.FIELD_MAP;
 eq(typeof FIELD_MAP, 'object', 'FIELD_MAP diekspor sebagai objek');
 if (FIELD_MAP) {
   eq(Object.keys(FIELD_MAP).sort(),
-    ['Clients','Commercial_Quotations','Cost_Sheets','Finance','Invoice_Payments','Invoices','Leads','Marketing_Spend','Materials','Memory','Projects','Purchase_Orders','Quotations','Services'].sort(),
+    ['Clients','Commercial_Quotations','Cost_Sheets','Finance','Invoice_Payments','Invoices','Leads','Marketing_Spend','Materials','Memory','Projects','Purchase_Orders','Quotations','Services','Suppliers'].sort(),
     'FIELD_MAP mencakup 14 tab');
   eq(FIELD_MAP.Leads.headers.slice(-3),
     ['NextFollowUp','LastContactAt','FollowUpNote'],
@@ -305,6 +305,7 @@ const postRes = callDoPost({
   finance: [{ id: 'F9', date: '2026-09-10', type: 'expense', category: 'Operasional', amount: 100000, description: 'd' }],
   memory: [{ id: 'M9', date: '2026-09-10', category: 'SOP', title: 't', content: 'c' }],
   marketingSpend: [{ id: 'K9', date: '2026-09-10', platform: 'TikTok Ads', campaign: 'k', budget: 200000, spent: 100000, leadsGenerated: 5, notes: '' }],
+  suppliers: [{ id: 'SUP-1', legalName: 'PT Vendor Uji', displayName: 'Vendor Uji', category: 'material', productService: 'Akrilik', technicalSpec: '3 mm', contactPerson: 'Rina', phone: '0812', email: 'vendor@example.test', location: 'Jakarta', verificationStatus: 'pending', updatedAt: '2026-12-12T00:00:00.000Z' }],
 });
 eq(postRes.status, 'success', 'sync_all status success');
 
@@ -331,6 +332,9 @@ eq(newFinRow[4], 100000, 'sync new Finance: Nominal di kolom E');
 
 const newMkRow = findRow('Marketing_Spend', 'K9');
 eq(newMkRow[6], 5, 'sync new Marketing: LeadsDihasilkan di kolom G');
+const newSupplierRow = findRow('Suppliers', 'SUP-1');
+eq(newSupplierRow[1], 'PT Vendor Uji', 'sync new Supplier: legalName masuk ke kolom NamaBadanUsaha');
+eq(newSupplierRow[6], 'Rina', 'sync new Supplier: contactPerson masuk ke kolom PIC');
 
 // (c) sync_all ID yang SUDAH ADA -> diupdate, bukan diduplikasi
 const leadsBefore2 = sheets['Leads'].rows.length;
