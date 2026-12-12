@@ -364,6 +364,10 @@ const validateSupplierDate = context.erpSupplierIsValidDate_;
 const serviceOwnerIdentity = { email: 'owner@example.test', role: 'owner' };
 const validateServices = (rows, suppliers, existing, identity) =>
   backendServiceValidator(rows, suppliers || [], existing || [], identity || serviceOwnerIdentity);
+const validateMaterials = (rows, suppliers, existingMaterials, existingSuppliers) => {
+  setBackendGlobal('erpReadSheetData_', (_ss, sheetName) => sheetName === 'Materials' ? (existingMaterials || []) : sheetName === 'Suppliers' ? (existingSuppliers || []) : []);
+  return backendMaterialValidator({}, rows, suppliers || []);
+};
 
 const materialSupplier = {
   id: 'QA-LAB-SUP-MATERIAL-001',
@@ -436,10 +440,6 @@ assert.throws(
   () => validateMaterials([Object.assign({}, validMaterial, { priceSource: '=IMPORTXML(A1)' })], [materialSupplier], []),
   /MATERIAL_PRICE_SOURCE_INVALID/
 );
-const validateMaterials = (rows, suppliers, existingMaterials, existingSuppliers) => {
-  setBackendGlobal('erpReadSheetData_', (_ss, sheetName) => sheetName === 'Materials' ? (existingMaterials || []) : sheetName === 'Suppliers' ? (existingSuppliers || []) : []);
-  return backendMaterialValidator({}, rows, suppliers || []);
-};
 
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
