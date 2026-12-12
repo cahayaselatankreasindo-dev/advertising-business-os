@@ -287,9 +287,9 @@ assert.throws(
   'formula-like supplier text is rejected'
 );
 assert.match(erpIndex, /id="page-suppliers"/, 'Owner supplier register page exists');
-assert.match(erpIndex, /nav\\('suppliers'\\)/, 'supplier register has a navigation entry');
+assert.ok(erpIndex.includes("nav('suppliers')"), 'supplier register has a navigation entry');
 assert.match(erpIndex, /supplier-registry\\.js/, 'supplier registry helper is loaded by the LAB UI');
-assert.match(safeSync, /suppliers:\\s*\\{\\s*sheet:\\s*'Suppliers'\\s*\\}/, 'Safe Sync includes the Suppliers collection');
+assert.ok(safeSync.includes("suppliers: { sheet: 'Suppliers' }"), 'Safe Sync includes the Suppliers collection');
 assert.match(privateGuard, /'suppliers'/, 'private session guard includes supplier role restrictions');
 
 let currentRows = [];
