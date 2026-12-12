@@ -1072,8 +1072,11 @@ function cskAssertPayloadAllowed_(identity, payload) {
     var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
+    var controlKeys = ["action", "sessionId"];
     Object.keys(payload).forEach(function(key) {
-      if (ownerCollections.indexOf(key) >= 0 && allowed.indexOf(key) < 0) throw new Error("FORBIDDEN_COLLECTION:" + key);
+      if (controlKeys.indexOf(key) >= 0) return;
+      if (ownerCollections.indexOf(key) < 0) throw new Error("UNKNOWN_COLLECTION:" + key);
+      if (allowed.indexOf(key) < 0) throw new Error("FORBIDDEN_COLLECTION:" + key);
     });
     allowed.forEach(function(key) {
       if (Object.prototype.hasOwnProperty.call(payload, key) && !Array.isArray(payload[key])) throw new Error("INVALID_COLLECTION:" + key);
