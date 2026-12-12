@@ -1317,10 +1317,10 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
   var allowedCategories = ["material", "fabrication", "printing", "transport", "installation", "other"];
   var allowedStatuses = ["candidate", "contacted", "quote_received", "verified", "inactive"];
   var seenIds = Object.create(null);
-  function safeText(value, maxLength, code) {
+  function safeText(value, maxLength, code, allowLeadingPlus) {
     var text = String(value == null ? "" : value).trim();
     if (text.length > maxLength) throw new Error(code + "_TOO_LONG");
-    if (/^\s*=/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
+    if (/^[\\s]*[=+\\-@]/.test(text) && !(allowLeadingPlus && /^\\+[\\d\\s().-]+$/.test(text))) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
     return text;
   }
   function validDate(value) {
@@ -1346,7 +1346,7 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
       ["deliveryCoverage", 240], ["paymentTerms", 240], ["freightTerms", 240],
       ["qualityNotes", 500], ["reliabilityNotes", 500], ["verificationSource", 400],
       ["verifiedBy", 120], ["notes", 1000]
-    ].forEach(function(field) { safeText(supplier[field[0]], field[1], "SUPPLIER_" + field[0].toUpperCase()); });
+    ].forEach(function(field) { safeText(supplier[field[0]], field[1], "SUPPLIER_" + field[0].toUpperCase(), field[0] === "phone"); });
     var email = String(supplier.email || "").trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
     if (supplier.minimumOrder !== "" && supplier.minimumOrder !== null && supplier.minimumOrder !== undefined) {
