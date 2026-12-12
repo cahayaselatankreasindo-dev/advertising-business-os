@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'sw.js'
       - 'csk-modules.css'
       - 'hpp-calculator.js'
       - 'hpp-ui.js'
