@@ -160,6 +160,9 @@ jobs:
           node --check lab-erp-assets/inventory-engine.js
           node --check lab-erp-assets/inventory-ui.test.cjs
           node lab-erp-assets/inventory-ui.test.cjs
+          node --check lab-erp-assets/supplier-registry.js
+          node --check lab-erp-assets/supplier-registry.test.cjs
+          node lab-erp-assets/supplier-registry.test.cjs
           node sync-safe-erp.test.cjs
           node apps-script-lab/lab-deployment.test.cjs
           node apps-script-lab/tinyfish-service.test.cjs
