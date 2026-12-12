@@ -183,6 +183,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Browser test private photo LAB project handoff
         run: node operations-photo-lab.browser.test.cjs
+      - name: Browser test ERP LAB Supplier, Inventory and Project Delivery UI
+        run: node lab-erp-assets/erp-ui.browser.test.cjs
       - name: Upload browser preview screenshots
         if: always()
         uses: actions/upload-artifact@v4
