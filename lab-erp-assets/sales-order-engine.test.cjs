@@ -135,5 +135,7 @@ assert.match(ui, /Ledger pembayaran perlu rekonsiliasi/,
   'Sales Order UI must surface payment-ledger anomalies to Owner');
 assert.match(ui, /pay\.ledgerIssueCount/,
   'Sales Order UI must display the number of ledger anomalies');
+assert.match(ui, /pay\.missingLinkedInvoiceCount/,
+  'Sales Order UI must surface a missing converted invoice reference');
 
 console.log('Sales Order payment-ledger tests passed.');
