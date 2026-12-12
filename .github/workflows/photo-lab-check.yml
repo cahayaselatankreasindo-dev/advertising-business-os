@@ -34,7 +34,7 @@ jobs:
         run: node photo-lab.test.cjs
       - name: Validate quotation, DP and settlement calculations
         run: node invoice.test.cjs
-      - name: Validate Business Map metrics and project profitability
+      - name: Validate Business Map, invoice aging and project profitability
         run: node business-map.test.cjs
       - name: Validate Apps Script POST transport
         run: node sync.test.cjs

@@ -186,6 +186,7 @@
       cancelledCount: 0,
       unknownStatusCount: 0,
       invalidInvoiceCount: 0,
+      duplicateInvoiceCount: 0,
       invalidPaymentCount: 0,
       duplicatePaymentCount: 0,
       orphanPaymentCount: 0,
@@ -197,6 +198,7 @@
     };
     const paymentTotals = new Map();
     const paymentCounts = new Map();
+    const overflowedPaymentInvoices = new Set();
     const seenPaymentIds = new Set();
     (Array.isArray(payments) ? payments : []).forEach(function (payment) {
       if (!payment || typeof payment !== 'object') {
@@ -215,13 +217,29 @@
         return;
       }
       seenPaymentIds.add(paymentId);
-      paymentTotals.set(invoiceId, (paymentTotals.get(invoiceId) || 0) + paid);
+      const nextPaid = (paymentTotals.get(invoiceId) || 0) + paid;
+      if (!Number.isSafeInteger(nextPaid)) {
+        summary.invalidPaymentCount += 1;
+        overflowedPaymentInvoices.add(invoiceId);
+        return;
+      }
+      paymentTotals.set(invoiceId, nextPaid);
       paymentCounts.set(invoiceId, (paymentCounts.get(invoiceId) || 0) + 1);
     });
 
     const knownInvoiceIds = new Set();
     const issuedInvoiceIds = new Set();
     const nonIssuedInvoiceReasons = new Map();
+    const invoiceIdCounts = new Map();
+    (Array.isArray(invoices) ? invoices : []).forEach(function (invoice) {
+      const id = String(invoice && invoice.id || '').trim();
+      if (id) invoiceIdCounts.set(id, (invoiceIdCounts.get(id) || 0) + 1);
+    });
+    const duplicateInvoiceIds = new Set();
+    invoiceIdCounts.forEach(function (count, id) {
+      if (count > 1) duplicateInvoiceIds.add(id);
+    });
+    summary.duplicateInvoiceCount = duplicateInvoiceIds.size;
     (Array.isArray(invoices) ? invoices : []).forEach(function (invoice) {
       if (!invoice || typeof invoice !== 'object') {
         summary.invalidInvoiceCount += 1;
@@ -245,6 +263,10 @@
         if (invoiceId) nonIssuedInvoiceReasons.set(invoiceId, 'unknownStatus');
         return;
       }
+      if (invoiceId && duplicateInvoiceIds.has(invoiceId)) {
+        nonIssuedInvoiceReasons.set(invoiceId, 'invalid');
+        return;
+      }
       const rawTotal = Number(invoice.total);
       if (!invoiceId || !Number.isSafeInteger(rawTotal) || rawTotal <= 0 || issuedInvoiceIds.has(invoiceId)) {
         summary.invalidInvoiceCount += 1;
@@ -252,8 +274,22 @@
         return;
       }
       issuedInvoiceIds.add(invoiceId);
+      if (overflowedPaymentInvoices.has(invoiceId)) {
+        summary.invalidPaymentCount += 0;
+        nonIssuedInvoiceReasons.set(invoiceId, 'invalid');
+        issuedInvoiceIds.delete(invoiceId);
+        return;
+      }
       const paid = paymentTotals.get(invoiceId) || 0;
       const balance = Math.max(0, rawTotal - paid);
+      if (!Number.isSafeInteger(summary.totalInvoiced + rawTotal) ||
+          !Number.isSafeInteger(summary.totalPaid + paid) ||
+          !Number.isSafeInteger(summary.totalOutstanding + balance)) {
+        summary.invalidInvoiceCount += 1;
+        issuedInvoiceIds.delete(invoiceId);
+        nonIssuedInvoiceReasons.set(invoiceId, 'invalid');
+        return;
+      }
       summary.issuedCount += 1;
       summary.totalInvoiced += rawTotal;
       summary.totalPaid += paid;
