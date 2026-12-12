@@ -265,7 +265,7 @@ async function main() {
       'let poLines = [];',
       'let qaRole = "owner";',
       'function isOwnerSession() { return qaRole === "owner"; }',
-      'function escapeInvoiceHtml(value) { const text = String(value == null ? "" : value); return text.replace(/[&<>"]/g, function(ch) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\\"":"&quot;" })[ch]; }).split(String.fromCharCode(39)).join("&#39;"); }',
+      'function escapeInvoiceHtml(value) { const text = String(value == null ? "" : value); return text.replace(/[&<>"]/g, function(ch) { if (ch === "&") return "&amp;"; if (ch === "<") return "&lt;"; if (ch === ">") return "&gt;"; return "&quot;"; }).split(String.fromCharCode(39)).join("&#39;"); }',
       'function formatRp(value) { return "Rp " + Number(value || 0).toLocaleString("id-ID"); }',
       'function showToast(message, isError) { window.__qaToast = { message, isError: !!isError }; const el = document.getElementById("toast-msg"); if (el) el.textContent = message; }',
       'function saveDB() { window.__qaSaveCount = (window.__qaSaveCount || 0) + 1; }',
