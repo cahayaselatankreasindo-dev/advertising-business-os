@@ -22,7 +22,7 @@ test('project scoping prevents costs from leaking across projects',()=>{
 });
 test('summary handles missing or zero HPP and contract value without divide-by-zero',()=>{
  const x=cost.summarizeProject([row()],{projectId:'P-1',hppTotal:0,contractValue:0});
- assert.equal(x.variance,350000);assert.equal(x.variancePct,null);assert.equal(x.actualProfit,0);assert.equal(x.actualMarginPct,null);
+ assert.equal(x.variance,350000);assert.equal(x.variancePct,null);assert.equal(x.actualProfit,-350000);assert.equal(x.actualMarginPct,null);
  const y=cost.summarizeProject([],{projectId:'P-1'});assert.equal(y.hppTotal,null);assert.equal(y.actualProfit,null);
 });
 test('invalid and duplicate records are excluded deterministically with anomaly reasons',()=>{
