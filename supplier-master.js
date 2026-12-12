@@ -22,6 +22,7 @@
     if (!item.legalName) return 'Nama badan usaha wajib diisi.';
     if (!item.category) return 'Kategori supplier wajib dipilih.';
     if (!item.productService) return 'Produk atau jasa yang disuplai wajib diisi.';
+    if (item.verificationStatus === 'verified' && !item.verificationSource && !item.evidenceReference) return 'Supplier terverifikasi wajib memiliki sumber verifikasi atau referensi bukti.';
     if (item.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email)) return 'Format email supplier tidak valid.';
     if (item.leadTimeDays && !/^\d+$/.test(item.leadTimeDays)) return 'Lead time harus berupa angka nol atau lebih.';
     if (item.lastOrderDate && !/^\d{4}-\d{2}-\d{2}$/.test(item.lastOrderDate)) return 'Tanggal order terakhir tidak valid.';
