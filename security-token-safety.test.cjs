@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
 const sync = fs.readFileSync('sync-safe.js', 'utf8');
 const backend = fs.readFileSync('google_apps_script.js', 'utf8');
@@ -24,3 +25,38 @@ assert.match(labCode, /case "read"/);
 assert.match(guard, /action === "read"/);
 assert.match(readme, /memori tab selama sesi aktif/);
 console.log('Security token transport contract passed');
+
+
+function extractFunction(source, name) {
+  const start = source.indexOf('function ' + name + '(');
+  assert.notEqual(start, -1, 'missing function ' + name);
+  const brace = source.indexOf('{', start);
+  let depth = 0;
+  for (let i = brace; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    else if (source[i] === '}') {
+      depth--;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error('unterminated function ' + name);
+}
+
+const roleContext = {};
+vm.createContext(roleContext);
+vm.runInContext(extractFunction(backend, 'isOwnerOnlyAction_'), roleContext);
+assert.equal(roleContext.isOwnerOnlyAction_('owner'), false);
+assert.equal(roleContext.isOwnerOnlyAction_('team'), true);
+
+const deleteCase = backend.slice(backend.indexOf('case "delete":'), backend.indexOf('case "insert":'));
+assert.match(deleteCase, /isOwnerOnlyAction_\(role\)/, 'record deletion is Owner-only');
+assert.match(html, /function isOwnerSession\(\) \{\s*return serverRole === 'owner';\s*\}/);
+assert.match(html, /function convertLeadToWon\(id\) \{[\s\S]*?requireOwnerAction\('Konversi Deal/);
+assert.match(html, /function deleteLead\(id\) \{\s*if \(!requireOwnerAction/);
+assert.match(html, /function deleteClient\(id\) \{\s*if \(!requireOwnerAction/);
+assert.match(html, /function deleteProject\(id\) \{\s*if \(!requireOwnerAction/);
+assert.match(html, /isOwnerSession\(\) \? '<button onclick="deleteLead/);
+assert.match(html, /isOwnerSession\(\) \? '<button onclick="deleteClient/);
+assert.match(html, /isOwnerSession\(\) \? '<button onclick="deleteProject/);
+
+console.log('Owner-only deletion and Deal Won authorization regression checks passed.');
