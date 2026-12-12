@@ -21,6 +21,7 @@ const erpIndex = read('ErpIndex.html');
 const erpBackend = read('ErpBackend.gs');
 const supplierMasterUi = read('../lab-erp-assets/supplier-master.js');
 const materialMasterUi = read('../lab-erp-assets/material-master.js');
+const projectDeliveryEngine = read('../lab-erp-assets/project-delivery.js');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
