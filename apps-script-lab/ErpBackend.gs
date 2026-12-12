@@ -1349,7 +1349,7 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
       var value = String(service[field[0]] == null ? "" : service[field[0]]);
       if (field[2] && !value.trim()) throw new Error("SERVICE_FIELD_REQUIRED:" + field[0]);
       if (value.length > field[1]) throw new Error("SERVICE_FIELD_TOO_LONG:" + field[0]);
-      if (/^\\s*[=+\\-@]/.test(value)) throw new Error("SERVICE_FORMULA_TEXT_INVALID:" + field[0]);
+      if (/^\s*[=+\-@]/.test(value)) throw new Error("SERVICE_FORMULA_TEXT_INVALID:" + field[0]);
     });
 
     var basePrice = service.basePrice === "" || service.basePrice == null ? 0 : Number(service.basePrice);
