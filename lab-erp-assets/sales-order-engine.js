@@ -48,26 +48,110 @@
     var percent=Math.min(99,Math.max(0,n(dpPercent)));
     return Math.round(amount*percent/100);
   }
+  var PAYABLE_INVOICE_STATUSES=new Set(['draft','sent','partial','paid','unpaid']);
   function summarizePayments(quotation,invoices,payments){
     var quoteId=String(quotation&&quotation.id||'');
+    var convertedInvoiceId=String(quotation&&quotation.convertedInvoiceId||'').trim();
     var linked=(Array.isArray(invoices)?invoices:[]).filter(function(invoice){
       return String(invoice.sourceQuotationId||invoice.quotationId||'')===quoteId ||
-        String(quotation&&quotation.convertedInvoiceId||'')===String(invoice.id);
+        (convertedInvoiceId && String(invoice.id||'')===convertedInvoiceId);
     });
-    var ids=new Set(linked.map(function(invoice){return String(invoice.id);}));
-    var paid=(Array.isArray(payments)?payments:[]).filter(function(payment){return ids.has(String(payment.invoiceId));})
-      .reduce(function(sum,payment){return sum+Math.max(0,n(payment.amount));},0);
-    var invoiceTotal=linked.reduce(function(sum,invoice){return sum+Math.max(0,n(invoice.total));},0);
+    var linkedInvoiceIds=new Set();
+    if(convertedInvoiceId)linkedInvoiceIds.add(convertedInvoiceId);
+    var invoiceIdCounts=new Map();
+    (Array.isArray(invoices)?invoices:[]).forEach(function(invoice){
+      var id=String(invoice&&invoice.id||'').trim();
+      if(id)invoiceIdCounts.set(id,(invoiceIdCounts.get(id)||0)+1);
+    });
+    linked.forEach(function(invoice){
+      var id=String(invoice&&invoice.id||'').trim();
+      if(!id)return;
+      linkedInvoiceIds.add(id);
+    });
+    var duplicateInvoiceIds=new Set();
+    var eligibleInvoiceIds=new Set();
+    var invoiceTotalsById=new Map();
+    var missingLinkedInvoiceCount=convertedInvoiceId&&!invoiceIdCounts.has(convertedInvoiceId)?1:0;
+    var invoiceCount=0,invoiceTotal=0,invalidInvoiceCount=0,duplicateInvoiceCount=0;
+    var cancelledInvoiceCount=0,unknownInvoiceStatusCount=0;
+    linked.forEach(function(invoice){
+      var id=String(invoice&&invoice.id||'').trim();
+      if(!id){invalidInvoiceCount+=1;return;}
+      if(invoiceIdCounts.get(id)>1){
+        if(!duplicateInvoiceIds.has(id)){duplicateInvoiceIds.add(id);duplicateInvoiceCount+=1;}
+        return;
+      }
+      var status=String(invoice.status||'').trim().toLowerCase();
+      if(status==='cancelled'||status==='canceled'){cancelledInvoiceCount+=1;return;}
+      if(!PAYABLE_INVOICE_STATUSES.has(status)){unknownInvoiceStatusCount+=1;return;}
+      var total=Number(invoice.total);
+      if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(invoiceTotal+total)){
+        invalidInvoiceCount+=1;return;
+      }
+      eligibleInvoiceIds.add(id);
+      invoiceTotalsById.set(id,total);
+      invoiceCount+=1;
+      invoiceTotal+=total;
+    });
+
+    var paymentRows=Array.isArray(payments)?payments:[];
+    var paymentIdCounts=new Map();
+    paymentRows.forEach(function(payment){
+      var id=String(payment&&payment.id||'').trim();
+      if(id)paymentIdCounts.set(id,(paymentIdCounts.get(id)||0)+1);
+    });
+    var paid=0,invalidPaymentCount=0,duplicatePaymentCount=0,nonPayableInvoicePaymentCount=0;
+    var paidTotalsByInvoice=new Map();
+    paymentRows.forEach(function(payment){
+      var invoiceId=String(payment&&payment.invoiceId||'').trim();
+      if(!linkedInvoiceIds.has(invoiceId))return;
+      var paymentId=String(payment&&payment.id||'').trim();
+      var amount=Number(payment&&payment.amount);
+      if(!paymentId||!Number.isSafeInteger(amount)||amount<=0){
+        invalidPaymentCount+=1;return;
+      }
+      if(paymentIdCounts.get(paymentId)>1){
+        duplicatePaymentCount+=1;return;
+      }
+      if(!eligibleInvoiceIds.has(invoiceId)){
+        nonPayableInvoicePaymentCount+=1;return;
+      }
+      if(!Number.isSafeInteger(paid+amount)){
+        invalidPaymentCount+=1;return;
+      }
+      paid+=amount;
+      paidTotalsByInvoice.set(invoiceId,(paidTotalsByInvoice.get(invoiceId)||0)+amount);
+    });
+    var overpaidInvoiceCount=0;
+    eligibleInvoiceIds.forEach(function(invoiceId){
+      if((paidTotalsByInvoice.get(invoiceId)||0)>(invoiceTotalsById.get(invoiceId)||0))overpaidInvoiceCount+=1;
+    });
+    var ledgerVerified=!(
+      invalidInvoiceCount||duplicateInvoiceCount||unknownInvoiceStatusCount||missingLinkedInvoiceCount||
+      invalidPaymentCount||duplicatePaymentCount||nonPayableInvoicePaymentCount||overpaidInvoiceCount
+    );
     var required=calculateDeposit(quotation&&quotation.total,quotation&&quotation.dpPercent);
     return{
-      invoiceCount:linked.length,
+      invoiceCount:invoiceCount,
       invoiceTotal:invoiceTotal,
       paid:paid,
       invoiceBalance:Math.max(0,invoiceTotal-paid),
       depositRequired:required,
       depositShortfall:Math.max(0,required-paid),
-      depositSatisfied:paid>=required,
-      fullyPaid:linked.length>0&&paid>=invoiceTotal
+      depositSatisfied:ledgerVerified&&paid>=required,
+      fullyPaid:invoiceCount>0&&ledgerVerified&&paid>=invoiceTotal,
+      ledgerVerified:ledgerVerified,
+      ledgerIssueCount:invalidInvoiceCount+duplicateInvoiceCount+unknownInvoiceStatusCount+missingLinkedInvoiceCount+
+        invalidPaymentCount+duplicatePaymentCount+nonPayableInvoicePaymentCount+overpaidInvoiceCount,
+      invalidInvoiceCount:invalidInvoiceCount,
+      duplicateInvoiceCount:duplicateInvoiceCount,
+      unknownInvoiceStatusCount:unknownInvoiceStatusCount,
+      missingLinkedInvoiceCount:missingLinkedInvoiceCount,
+      cancelledInvoiceCount:cancelledInvoiceCount,
+      invalidPaymentCount:invalidPaymentCount,
+      duplicatePaymentCount:duplicatePaymentCount,
+      nonPayableInvoicePaymentCount:nonPayableInvoicePaymentCount,
+      overpaidInvoiceCount:overpaidInvoiceCount
     };
   }
   function nextOrderNumber(orders,date){
@@ -128,6 +212,9 @@
     var next=String(nextStatus||'');
     if(!TRANSITIONS[current]||TRANSITIONS[current].indexOf(next)<0)return{ok:false,reason:'Perubahan status '+(LABELS[current]||current)+' ke '+(LABELS[next]||next)+' tidak diizinkan.'};
     summary=summary||{};
+    if(next!=='awaiting_dp'&&next!=='cancelled'&&summary.ledgerVerified===false){
+      return{ok:false,reason:'Ledger invoice dan pembayaran memiliki '+n(summary.ledgerIssueCount)+' anomali. Rekonsiliasi data sebelum melepas atau menutup produksi.'};
+    }
     if(next!=='awaiting_dp'&&next!=='cancelled'&&n(order.dpRequiredAmount)>n(summary.paid)){
       return{ok:false,reason:'Produksi belum dapat dilepas. DP terverifikasi '+Math.round(n(summary.paid)).toLocaleString('id-ID')+' dari '+Math.round(n(order.dpRequiredAmount)).toLocaleString('id-ID')+'.'};
     }
