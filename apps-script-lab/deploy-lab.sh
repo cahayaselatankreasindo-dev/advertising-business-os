@@ -57,6 +57,7 @@ node lab-role-storage.test.cjs
 node lab-deployment.test.cjs
 node ../lab-erp-assets/supplier-master.test.cjs
 node ../lab-erp-assets/material-master.test.cjs
+node ../lab-erp-assets/project-delivery.test.cjs
 node tinyfish-service.test.cjs
 
 if [ "$MODE" = "preflight" ]; then

@@ -21,6 +21,7 @@ const erpIndex = read('ErpIndex.html');
 const erpBackend = read('ErpBackend.gs');
 const supplierMasterUi = read('../lab-erp-assets/supplier-master.js');
 const materialMasterUi = read('../lab-erp-assets/material-master.js');
+const projectDeliveryEngine = read('../lab-erp-assets/project-delivery.js');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
@@ -448,9 +449,13 @@ assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers 
 assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
 assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes must pass server-side validation');
 assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
+assert.ok(erpIndex.includes('@8e94be4403d22da7cdd203055bb5c9676308f94f/lab-erp-assets/project-delivery.js'), 'Project Delivery engine must load from an immutable CDN commit');
+assert.match(erpIndex, /Project Delivery Checklist/, 'Projects UI must render the expanded delivery checklist');
+assert.match(projectDeliveryEngine, /Material & HPP/, 'Project Delivery engine must include material and HPP preparation');
+assert.match(projectDeliveryEngine, /Serah Terima/, 'Project Delivery engine must include handover acceptance');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
-for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', 'tinyfish-service.test.cjs']) {
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', '../lab-erp-assets/project-delivery.test.cjs', 'tinyfish-service.test.cjs']) {
   assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
   assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
 }
