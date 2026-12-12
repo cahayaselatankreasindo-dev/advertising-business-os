@@ -158,6 +158,34 @@ const validLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(validLedger.ledgerVerified, true, 'a valid draft invoice payment remains payable');
 assert.equal(validLedger.paid, 300000);
 assert.equal(validLedger.invoiceTotal, 1000000);
+const overpaidInvoiceLedger = context.erpSummarizeSalesOrderPaymentLedger_(
+  ledgerQuote,
+  [
+    { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-A', total: 500000 },
+    { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-B', total: 500000 }
+  ],
+  [
+    { id: 'QA-LAB-PAY-LEDGER-A', invoiceId: 'QA-LAB-INV-LEDGER-A', amount: 600000 },
+    { id: 'QA-LAB-PAY-LEDGER-B', invoiceId: 'QA-LAB-INV-LEDGER-B', amount: 400000 }
+  ]
+);
+assert.equal(overpaidInvoiceLedger.paid, 1000000);
+assert.equal(overpaidInvoiceLedger.invoiceTotal, 1000000);
+assert.equal(overpaidInvoiceLedger.overpaidInvoiceCount, 1);
+assert.equal(overpaidInvoiceLedger.ledgerVerified, false);
+const clientOverpaidInvoiceLedger = salesOrderEngine.summarizePayments(
+  ledgerQuote,
+  [
+    { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-A', total: 500000 },
+    { ...ledgerInvoice, id: 'QA-LAB-INV-LEDGER-B', total: 500000 }
+  ],
+  [
+    { id: 'QA-LAB-PAY-LEDGER-A', invoiceId: 'QA-LAB-INV-LEDGER-A', amount: 600000 },
+    { id: 'QA-LAB-PAY-LEDGER-B', invoiceId: 'QA-LAB-INV-LEDGER-B', amount: 400000 }
+  ]
+);
+assert.equal(clientOverpaidInvoiceLedger.overpaidInvoiceCount, overpaidInvoiceLedger.overpaidInvoiceCount);
+assert.equal(clientOverpaidInvoiceLedger.ledgerVerified, overpaidInvoiceLedger.ledgerVerified);
 const clientValidLedger = salesOrderEngine.summarizePayments(ledgerQuote, [ledgerInvoice], [validLedgerPayment]);
 assert.equal(clientValidLedger.paid, validLedger.paid);
 assert.equal(clientValidLedger.invoiceTotal, validLedger.invoiceTotal);
@@ -333,6 +361,7 @@ try {
 assert.match(backend, /DUPLICATE_PAYMENT_ID_IN_LEDGER/);
 assert.match(backend, /INVOICE_STATUS_NOT_PAYABLE/);
 assert.match(backend, /INVOICE_PAYMENT_LEDGER_INVALID/);
+assert.match(backend, /overpaidInvoiceCount/);
 
 const owner = { email: 'owner@example.test', role: 'owner' };
 const team = { email: 'team@example.test', role: 'team' };
