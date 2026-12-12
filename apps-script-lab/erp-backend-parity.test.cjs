@@ -17,6 +17,7 @@ const labGuard = fs.readFileSync(path.join(root, 'LabRequestGuard.gs'), 'utf8');
 const erpIndex = fs.readFileSync(path.join(root, 'ErpIndex.html'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf8');
 const safeSync = fs.readFileSync(path.join(root, '..', 'sync-safe-erp.js'), 'utf8');
+const materialMaster = fs.readFileSync(path.join(root, '..', 'lab-erp-assets', 'material-master.js'), 'utf8');
 
 assert.match(erpIndex, /function cskScopedStorage\(prefix\)/);
 assert.ok(erpIndex.includes('id="svc-supplierId"'), 'Services editor must select suppliers from Supplier Master');
@@ -32,6 +33,9 @@ assert.match(erpIndex, /parsedPriceDate\.getTime\(\)/);
 assert.match(erpIndex, /item\.serviceSnapshot\.unitCostUsed=number/);
 assert.match(erpIndex, /JSON\.parse\(JSON\.stringify\(x\)\)/);
 assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
+assert.match(materialMaster, /id="mm-supplier-id"/, 'Material Master must offer Supplier Master selection');
+assert.match(materialMaster, /supplierName:supplier,supplierId:supplierId/, 'Material Master must save the selected supplier reference');
+assert.match(erpIndex, /materials: db\.materials \|\| \[\], suppliers: db\.suppliers \|\| \[\]/, 'Material Master bridge must expose Owner supplier records');
 assert.match(backend, /erpValidateServicesBeforeMerge_\(payload\.services,[\s\S]*?identity\)/);
 assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
 assert.match(erpIndex, /setItem: \(key, value\) => localStorage\.setItem\(prefix \+ key, value\)/);
@@ -90,6 +94,7 @@ const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before 
 const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
 const backendServiceValidator = context.erpValidateServicesBeforeMerge_; // Keep the real Services provenance validator before installing preflight spies.
 const backendPurchaseOrderSupplierValidator = context.erpValidatePurchaseOrderSuppliersBeforeMerge_; // Preserve the real PO supplier validator for direct contract tests.
+const backendMaterialSupplierValidator = context.erpValidateMaterialSuppliersBeforeMerge_; // Preserve the real Material Master supplier validator for direct contract tests.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
@@ -907,6 +912,95 @@ assert.match(erpIndex, /supplierId,date:document\.getElementById\('po-date'\)/,
   'new Purchase Orders must persist the selected supplier ID');
 assert.match(backend, /erpValidatePurchaseOrderReceiptStatuses_\(ss, payload\.purchaseOrders, payload\.inventoryTransactions \|\| \[\], payload\.suppliers \|\| \[\]\)/,
   'same-batch Supplier Master records must be available to Purchase Order validation');
+
+const linkedMaterial = {
+  id: 'QA-LAB-MAT-SUP-LINK-001',
+  supplierId: verifiedPoSupplier.id,
+  supplierName: 'Nama supplier palsu dari client',
+  status: 'draft'
+};
+assert.equal(
+  backendMaterialSupplierValidator([linkedMaterial], [verifiedPoSupplier], []),
+  true,
+  'a material may link to a verified Supplier Master record'
+);
+assert.equal(linkedMaterial.supplierName, 'Supplier Terverifikasi',
+  'the backend must derive linked material supplier names from Supplier Master');
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-MISSING', supplierId: 'QA-LAB-SUP-MISSING-001', supplierName: 'Vendor' }],
+    [verifiedPoSupplier], []
+  ),
+  /MATERIAL_SUPPLIER_NOT_FOUND/
+);
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-CANDIDATE', supplierId: validSupplier.id, supplierName: 'Vendor' }],
+    [validSupplier], []
+  ),
+  /MATERIAL_SUPPLIER_NOT_VERIFIED/
+);
+const inactiveMaterialSupplier = Object.assign({}, verifiedPoSupplier, { verificationStatus: 'inactive' });
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-INACTIVE', supplierId: inactiveMaterialSupplier.id, supplierName: 'Vendor' }],
+    [inactiveMaterialSupplier], []
+  ),
+  /MATERIAL_SUPPLIER_INACTIVE/
+);
+const legacyLinkedMaterial = {
+  id: 'QA-LAB-MAT-SUP-LEGACY-001',
+  supplierId: verifiedPoSupplier.id,
+  supplierName: 'Old supplier label',
+  status: 'active'
+};
+const incomingLegacyMaterial = {
+  id: legacyLinkedMaterial.id,
+  supplierId: '',
+  supplierName: 'Client attempted to unlink'
+};
+assert.equal(
+  backendMaterialSupplierValidator([incomingLegacyMaterial], [inactiveMaterialSupplier], [legacyLinkedMaterial]),
+  true,
+  'an archived supplier remains valid for its existing historical material'
+);
+assert.equal(incomingLegacyMaterial.supplierId, verifiedPoSupplier.id,
+  'an existing material supplier link must not be silently removed');
+assert.equal(incomingLegacyMaterial.supplierName, 'Supplier Terverifikasi',
+  'historical material supplier names remain canonical');
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: legacyLinkedMaterial.id, supplierId: 'QA-LAB-SUP-OTHER-001', supplierName: 'Other' }],
+    [verifiedPoSupplier, Object.assign({}, verifiedPoSupplier, { id: 'QA-LAB-SUP-OTHER-001', displayName: 'Other' })],
+    [legacyLinkedMaterial]
+  ),
+  /MATERIAL_SUPPLIER_IMMUTABLE/
+);
+assert.equal(
+  backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-MANUAL-001', supplierName: 'Vendor manual lama', status: 'draft' }],
+    [], []
+  ),
+  true,
+  'manual supplier names remain supported for legacy materials'
+);
+assert.equal(
+  backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-DRAFT-001', supplierName: '', status: 'draft' }],
+    [], []
+  ),
+  true,
+  'draft materials may remain without a supplier until price verification'
+);
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{ id: 'QA-LAB-MAT-SUP-FORMULA-001', supplierName: '=IMPORTXML(A1)', status: 'draft' }],
+    [], []
+  ),
+  /MATERIAL_SUPPLIER_INVALID/
+);
+assert.match(backend, /erpValidateMaterialsBeforeMerge_\(ss, payload\.materials, payload\.suppliers \|\| \[\]\)/,
+  'same-batch Supplier Master records must be available to Material Master validation');
 
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
