@@ -17,6 +17,7 @@ const labGuard = fs.readFileSync(path.join(root, 'LabRequestGuard.gs'), 'utf8');
 const erpIndex = fs.readFileSync(path.join(root, 'ErpIndex.html'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, 'AppsScriptBridge.html'), 'utf8');
 const safeSync = fs.readFileSync(path.join(root, '..', 'sync-safe-erp.js'), 'utf8');
+const salesOrderEngine = require(path.join(root, '..', 'lab-erp-assets', 'sales-order-engine.js'));
 
 assert.match(erpIndex, /function cskScopedStorage\(prefix\)/);
 assert.match(erpIndex, /getItem: key => localStorage\.getItem\(prefix \+ key\)/);
@@ -157,6 +158,10 @@ const validLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(validLedger.ledgerVerified, true, 'a valid draft invoice payment remains payable');
 assert.equal(validLedger.paid, 300000);
 assert.equal(validLedger.invoiceTotal, 1000000);
+const clientValidLedger = salesOrderEngine.summarizePayments(ledgerQuote, [ledgerInvoice], [validLedgerPayment]);
+assert.equal(clientValidLedger.paid, validLedger.paid);
+assert.equal(clientValidLedger.invoiceTotal, validLedger.invoiceTotal);
+assert.equal(clientValidLedger.ledgerVerified, validLedger.ledgerVerified);
 
 const duplicateLedger = context.erpSummarizeSalesOrderPaymentLedger_(
   ledgerQuote, [ledgerInvoice], [validLedgerPayment, { ...validLedgerPayment }]
@@ -164,6 +169,12 @@ const duplicateLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 assert.equal(duplicateLedger.paid, 0, 'duplicate payment IDs must not inflate DP');
 assert.equal(duplicateLedger.duplicatePaymentCount, 2);
 assert.equal(duplicateLedger.ledgerVerified, false);
+const clientDuplicateLedger = salesOrderEngine.summarizePayments(
+  ledgerQuote, [ledgerInvoice], [validLedgerPayment, { ...validLedgerPayment }]
+);
+assert.equal(clientDuplicateLedger.paid, duplicateLedger.paid);
+assert.equal(clientDuplicateLedger.duplicatePaymentCount, duplicateLedger.duplicatePaymentCount);
+assert.equal(clientDuplicateLedger.ledgerVerified, duplicateLedger.ledgerVerified);
 
 const invalidAmountLedger = context.erpSummarizeSalesOrderPaymentLedger_(
   ledgerQuote, [ledgerInvoice], [
@@ -192,6 +203,11 @@ const missingInvoiceLedger = context.erpSummarizeSalesOrderPaymentLedger_(
 );
 assert.equal(missingInvoiceLedger.missingLinkedInvoiceCount, 1);
 assert.equal(missingInvoiceLedger.ledgerVerified, false);
+const clientMissingLedger = salesOrderEngine.summarizePayments(
+  { id: ledgerQuote.id, convertedInvoiceId: 'QA-LAB-INV-MISSING' }, [], []
+);
+assert.equal(clientMissingLedger.missingLinkedInvoiceCount, missingInvoiceLedger.missingLinkedInvoiceCount);
+assert.equal(clientMissingLedger.ledgerVerified, missingInvoiceLedger.ledgerVerified);
 
 const savedPaymentRead = context.erpReadSheetData_;
 const savedPaymentEnsure = context.erpEnsureSheet_;
