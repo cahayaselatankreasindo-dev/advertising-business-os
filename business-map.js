@@ -16,6 +16,7 @@
   });
   const ACTIVE_LEAD_STATUSES = new Set(['new', 'contacted', 'nego']);
   const ACTIVE_PROJECT_STATUSES = new Set(['plan', 'ongoing', 'review']);
+  const ISSUED_INVOICE_STATUSES = new Set(['sent', 'partial', 'paid', 'unpaid']);
 
   function dateKey(value) {
     if (value instanceof Date && !isNaN(value.getTime())) {
@@ -147,6 +148,170 @@
     return queue;
   }
 
+  function dayDistance(startValue, endValue) {
+    const start = dateKey(startValue);
+    const end = dateKey(endValue);
+    if (!start || !end) return 0;
+    return Math.max(0, Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000));
+  }
+
+  function buildInvoiceAging(invoices, payments, todayValue) {
+    const today = dateKey(todayValue) || currentDateKey();
+    const summary = {
+      today: today,
+      issuedCount: 0,
+      paidCount: 0,
+      outstandingCount: 0,
+      totalInvoiced: 0,
+      totalPaid: 0,
+      totalOutstanding: 0,
+      overdue: [],
+      dueToday: [],
+      upcoming: [],
+      unscheduled: [],
+      overdueCount: 0,
+      overdueBalance: 0,
+      dueTodayCount: 0,
+      dueTodayBalance: 0,
+      upcomingCount: 0,
+      upcomingBalance: 0,
+      unscheduledCount: 0,
+      unscheduledBalance: 0,
+      overdueBuckets: {
+        days1to7: { count: 0, balance: 0 },
+        days8to30: { count: 0, balance: 0 },
+        days31Plus: { count: 0, balance: 0 }
+      },
+      excludedDraftCount: 0,
+      cancelledCount: 0,
+      unknownStatusCount: 0,
+      invalidInvoiceCount: 0,
+      invalidPaymentCount: 0,
+      duplicatePaymentCount: 0,
+      orphanPaymentCount: 0,
+      overpaidCount: 0,
+      paymentStatusMismatchCount: 0
+    };
+    const paymentTotals = new Map();
+    const seenPaymentIds = new Set();
+    (Array.isArray(payments) ? payments : []).forEach(function (payment) {
+      if (!payment || typeof payment !== 'object') {
+        summary.invalidPaymentCount += 1;
+        return;
+      }
+      const paymentId = String(payment.id || '').trim();
+      const invoiceId = String(payment.invoiceId || '').trim();
+      const paid = Number(payment.amount);
+      if (!paymentId || !invoiceId || !Number.isSafeInteger(paid) || paid <= 0) {
+        summary.invalidPaymentCount += 1;
+        return;
+      }
+      if (seenPaymentIds.has(paymentId)) {
+        summary.duplicatePaymentCount += 1;
+        return;
+      }
+      seenPaymentIds.add(paymentId);
+      paymentTotals.set(invoiceId, (paymentTotals.get(invoiceId) || 0) + paid);
+    });
+
+    const knownInvoiceIds = new Set();
+    const issuedInvoiceIds = new Set();
+    (Array.isArray(invoices) ? invoices : []).forEach(function (invoice) {
+      if (!invoice || typeof invoice !== 'object') {
+        summary.invalidInvoiceCount += 1;
+        return;
+      }
+      const invoiceId = String(invoice.id || '').trim();
+      if (invoiceId) knownInvoiceIds.add(invoiceId);
+      const status = normalizeStatus(invoice.status);
+      if (status === 'draft') {
+        summary.excludedDraftCount += 1;
+        return;
+      }
+      if (status === 'cancelled' || status === 'canceled') {
+        summary.cancelledCount += 1;
+        return;
+      }
+      if (!ISSUED_INVOICE_STATUSES.has(status)) {
+        summary.unknownStatusCount += 1;
+        return;
+      }
+      const rawTotal = Number(invoice.total);
+      if (!invoiceId || !Number.isSafeInteger(rawTotal) || rawTotal <= 0 || issuedInvoiceIds.has(invoiceId)) {
+        summary.invalidInvoiceCount += 1;
+        return;
+      }
+      issuedInvoiceIds.add(invoiceId);
+      const paid = paymentTotals.get(invoiceId) || 0;
+      const balance = Math.max(0, rawTotal - paid);
+      summary.issuedCount += 1;
+      summary.totalInvoiced += rawTotal;
+      summary.totalPaid += paid;
+      summary.totalOutstanding += balance;
+      if (paid > rawTotal) summary.overpaidCount += 1;
+      if ((status === 'paid' && balance > 0) || (status === 'partial' && paid === 0) || (status === 'unpaid' && paid > 0)) {
+        summary.paymentStatusMismatchCount += 1;
+      }
+      if (balance === 0) {
+        summary.paidCount += 1;
+        return;
+      }
+      const dueDate = dateKey(invoice.dueDate);
+      const item = {
+        id: invoiceId,
+        docNo: String(invoice.docNo || invoiceId),
+        client: String(invoice.client || ''),
+        projectName: String(invoice.projectName || ''),
+        total: rawTotal,
+        paid: paid,
+        balance: balance,
+        dueDate: dueDate
+      };
+      if (!dueDate) {
+        summary.unscheduled.push(item);
+      } else if (dueDate < today) {
+        item.daysOverdue = dayDistance(dueDate, today);
+        summary.overdue.push(item);
+      } else if (dueDate === today) {
+        summary.dueToday.push(item);
+      } else {
+        item.daysUntilDue = dayDistance(today, dueDate);
+        summary.upcoming.push(item);
+      }
+    });
+
+    summary.orphanPaymentCount = Array.from(paymentTotals.keys()).filter(function (invoiceId) {
+      return !knownInvoiceIds.has(invoiceId);
+    }).length;
+    function sortInvoices(a, b) {
+      return String(a.dueDate || '').localeCompare(String(b.dueDate || '')) ||
+        a.client.localeCompare(b.client, 'id') ||
+        a.docNo.localeCompare(b.docNo, 'id');
+    }
+    summary.overdue.sort(sortInvoices);
+    summary.dueToday.sort(sortInvoices);
+    summary.upcoming.sort(sortInvoices);
+    summary.unscheduled.sort(function (a, b) {
+      return a.client.localeCompare(b.client, 'id') || a.docNo.localeCompare(b.docNo, 'id');
+    });
+    summary.overdueCount = summary.overdue.length;
+    summary.dueTodayCount = summary.dueToday.length;
+    summary.upcomingCount = summary.upcoming.length;
+    summary.unscheduledCount = summary.unscheduled.length;
+    summary.outstandingCount = summary.overdueCount + summary.dueTodayCount + summary.upcomingCount + summary.unscheduledCount;
+    summary.overdueBalance = sum(summary.overdue, 'balance');
+    summary.dueTodayBalance = sum(summary.dueToday, 'balance');
+    summary.upcomingBalance = sum(summary.upcoming, 'balance');
+    summary.unscheduledBalance = sum(summary.unscheduled, 'balance');
+    summary.overdue.forEach(function (item) {
+      const bucket = item.daysOverdue <= 7 ? summary.overdueBuckets.days1to7 :
+        item.daysOverdue <= 30 ? summary.overdueBuckets.days8to30 : summary.overdueBuckets.days31Plus;
+      bucket.count += 1;
+      bucket.balance += item.balance;
+    });
+    return summary;
+  }
+
   function calculateMetrics(data, options) {
     const source = data || {};
     const opts = options || {};
@@ -209,6 +374,7 @@
       marketingSpend: comparisonMarketingSpend
     };
     const followUps = buildFollowUpQueue(source.leads, today);
+    const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
@@ -247,12 +413,28 @@
       detail: 'Finance memiliki pengeluaran kategori iklan dan Marketing Spend juga memiliki biaya pada periode yang sama.',
       action: 'Rekonsiliasi transaksi sebelum menggabungkan kedua sumber. Business Map tidak menjumlahkannya.', route: 'finance', count: null
     });
+    if (invoiceAging.overdueCount) diagnostics.push({
+      key: 'overdue-invoices', priority: 'high', title: 'Tagihan invoice melewati jatuh tempo',
+      detail: invoiceAging.overdueCount + ' invoice memiliki sisa tagihan setelah tanggal jatuh tempo.',
+      action: 'Tinjau saldo tagihan dan tindak lanjuti pelanggan melalui Commercial Document Center.', route: 'documents', count: invoiceAging.overdueCount
+    });
+    if (invoiceAging.unscheduledCount) diagnostics.push({
+      key: 'invoice-without-due-date', priority: 'medium', title: 'Invoice belum memiliki jatuh tempo',
+      detail: invoiceAging.unscheduledCount + ' invoice terbit masih memiliki saldo tanpa tanggal jatuh tempo yang valid.',
+      action: 'Periksa tanggal jatuh tempo pada dokumen invoice.', route: 'documents', count: invoiceAging.unscheduledCount
+    });
+    if (invoiceAging.invalidInvoiceCount || invoiceAging.invalidPaymentCount || invoiceAging.duplicatePaymentCount || invoiceAging.orphanPaymentCount || invoiceAging.overpaidCount || invoiceAging.paymentStatusMismatchCount || invoiceAging.unknownStatusCount) diagnostics.push({
+      key: 'invoice-ledger-data-quality', priority: 'caution', title: 'Perlu rekonsiliasi data invoice',
+      detail: 'Ditemukan anomali pada status, nominal, atau relasi invoice dan ledger pembayaran. Saldo yang tidak dapat diverifikasi tidak boleh dianggap lunas.',
+      action: 'Periksa dokumen dan Invoice_Payments sebelum memakai angka ini sebagai dasar penagihan.', route: 'documents', count: invoiceAging.invalidInvoiceCount + invoiceAging.invalidPaymentCount + invoiceAging.duplicatePaymentCount + invoiceAging.orphanPaymentCount + invoiceAging.overpaidCount + invoiceAging.paymentStatusMismatchCount + invoiceAging.unknownStatusCount
+    });
 
     return {
       period: period,
       comparison: comparison,
       today: today,
       followUps: followUps,
+      invoiceAging: invoiceAging,
       leadCount: leads.length,
       leadCounts: leadCounts,
       activeLeadCount: activeLeads.length,
@@ -362,6 +544,41 @@
       '<p class="mt-3 text-[10px] text-stone-400">Hanya status new, contacted, dan nego yang dihitung. Lead won/lost atau status tidak dikenal dikecualikan. Data kosong tidak dianggap sebagai jadwal.</p>' +
       '<button type="button" onclick="nav(\'leads\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka CRM untuk tindak lanjut</button></section>';
 
+    const invoiceAging = metrics.invoiceAging;
+    function invoiceRows(items, type) {
+      if (!items.length) return '<p class="text-xs text-stone-400">Tidak ada invoice pada kategori ini.</p>';
+      return items.slice(0, 6).map(function (item) {
+        const detail = type === 'overdue'
+          ? 'Terlambat ' + item.daysOverdue + ' hari · jatuh tempo ' + item.dueDate
+          : type === 'dueToday'
+            ? 'Jatuh tempo hari ini'
+            : type === 'upcoming'
+              ? 'Jatuh tempo ' + item.dueDate
+              : 'Tanggal jatuh tempo belum diisi';
+        return '<article class="flex items-start justify-between gap-3 py-2 border-b border-stone-100 last:border-0"><div class="min-w-0"><div class="text-xs font-semibold text-stone-800 break-words">' + escapeHtml(item.docNo) + '</div><div class="mt-1 text-[11px] text-stone-600 break-words">' + escapeHtml(item.client || 'Klien belum diisi') + (item.projectName ? ' · ' + escapeHtml(item.projectName) : '') + '</div><div class="mt-1 text-[10px] text-stone-500">' + escapeHtml(detail) + '</div></div><strong class="text-xs text-stone-900 whitespace-nowrap">' + formatRp(item.balance) + '</strong></article>';
+      }).join('') + (items.length > 6 ? '<p class="pt-2 text-[10px] text-stone-400">+' + (items.length - 6) + ' invoice lainnya.</p>' : '');
+    }
+    const overdueBuckets = invoiceAging.overdueBuckets;
+    const invoiceAgingSection =
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Piutang Invoice & Aging</h2><p class="mt-1 text-[11px] text-stone-500">Posisi sisa tagihan per ' + escapeHtml(metrics.today) + ' · tidak dibatasi filter periode transaksi</p></div><span class="text-[10px] text-stone-400">Sumber: Invoices + Invoice_Payments</span></div>' +
+      '<div class="grid grid-cols-2 xl:grid-cols-5 gap-2 mt-3">' +
+      '<div class="rounded-lg bg-slate-50 p-3"><div class="text-[10px] uppercase text-slate-500">Total sisa tagihan</div><div class="mt-1 text-base sm:text-lg font-bold break-words">' + formatRp(invoiceAging.totalOutstanding) + '</div><div class="text-[10px] text-slate-500 mt-1">' + invoiceAging.outstandingCount + ' invoice terbuka</div></div>' +
+      '<div class="rounded-lg bg-red-50 p-3"><div class="text-[10px] uppercase text-red-700">Terlambat</div><div class="mt-1 text-base sm:text-lg font-bold text-red-800 break-words">' + formatRp(invoiceAging.overdueBalance) + '</div><div class="text-[10px] text-red-700 mt-1">' + invoiceAging.overdueCount + ' invoice</div></div>' +
+      '<div class="rounded-lg bg-amber-50 p-3"><div class="text-[10px] uppercase text-amber-700">Jatuh tempo hari ini</div><div class="mt-1 text-base sm:text-lg font-bold text-amber-800 break-words">' + formatRp(invoiceAging.dueTodayBalance) + '</div><div class="text-[10px] text-amber-700 mt-1">' + invoiceAging.dueTodayCount + ' invoice</div></div>' +
+      '<div class="rounded-lg bg-emerald-50 p-3"><div class="text-[10px] uppercase text-emerald-700">Mendatang</div><div class="mt-1 text-base sm:text-lg font-bold text-emerald-800 break-words">' + formatRp(invoiceAging.upcomingBalance) + '</div><div class="text-[10px] text-emerald-700 mt-1">' + invoiceAging.upcomingCount + ' invoice</div></div>' +
+      '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Tanpa jatuh tempo</div><div class="mt-1 text-base sm:text-lg font-bold break-words">' + formatRp(invoiceAging.unscheduledBalance) + '</div><div class="text-[10px] text-stone-500 mt-1">' + invoiceAging.unscheduledCount + ' invoice</div></div></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mt-4">' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-red-700 mb-1">Terlambat</h3>' + invoiceRows(invoiceAging.overdue, 'overdue') + '</div>' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-amber-700 mb-1">Jatuh tempo hari ini</h3>' + invoiceRows(invoiceAging.dueToday, 'dueToday') + '</div>' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-emerald-700 mb-1">Mendatang</h3>' + invoiceRows(invoiceAging.upcoming, 'upcoming') + '</div>' +
+      '<div><h3 class="text-[11px] font-semibold uppercase text-stone-500 mb-1">Belum dijadwalkan</h3>' + invoiceRows(invoiceAging.unscheduled, 'unscheduled') + '</div></div>' +
+      '<div class="grid grid-cols-3 gap-2 mt-4">' +
+      '<div class="rounded-lg bg-red-50/70 p-2"><div class="text-[10px] text-red-700">1–7 hari</div><b class="block text-xs text-red-800">' + overdueBuckets.days1to7.count + ' · ' + formatRp(overdueBuckets.days1to7.balance) + '</b></div>' +
+      '<div class="rounded-lg bg-amber-50/70 p-2"><div class="text-[10px] text-amber-700">8–30 hari</div><b class="block text-xs text-amber-800">' + overdueBuckets.days8to30.count + ' · ' + formatRp(overdueBuckets.days8to30.balance) + '</b></div>' +
+      '<div class="rounded-lg bg-stone-50 p-2"><div class="text-[10px] text-stone-600">Lebih dari 30 hari</div><b class="block text-xs text-stone-800">' + overdueBuckets.days31Plus.count + ' · ' + formatRp(overdueBuckets.days31Plus.balance) + '</b></div></div>' +
+      '<p class="mt-3 text-[10px] text-stone-400">Hanya invoice berstatus sent atau status pembayaran legacy yang dihitung. Draft dan cancelled dikecualikan. Sisa tagihan = total invoice dikurangi pembayaran pada ledger. Nilai invoice bukan kas masuk.</p>' +
+      '<button type="button" onclick="nav(\\'documents\\')" class="mt-3 text-xs font-semibold text-orange-700 underline underline-offset-2">Buka Commercial Document Center</button></section>';
+
     const content = root.document.getElementById('bm-content');
     if (!content) return metrics;
     function comparisonCard(label, current, previous, formatter) {
@@ -383,6 +600,7 @@
         metricCard('Proyek aktif', String(metrics.activeProjectCount), 'Status plan, ongoing, dan review.', 'Projects · status saat ini') +
       '</div>' +
       followUpSection +
+      invoiceAgingSection +
       '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Perbandingan periode</h2><p class="mt-1 text-[11px] text-stone-500">Periode terpilih: ' + escapeHtml(metrics.period.startDate) + ' s.d. ' + escapeHtml(metrics.period.endDate) + ' · pembanding berdurasi sama: ' + escapeHtml(metrics.comparison.startDate) + ' s.d. ' + escapeHtml(metrics.comparison.endDate) + '</p></div><span class="text-[10px] text-stone-400">Sumber: Leads, Finance, Marketing Spend</span></div><div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">' +
         comparisonCard('Lead masuk', metrics.leadCount, metrics.comparison.leadCount, function (value) { return String(value); }) +
         comparisonCard('Kas diterima', metrics.cashReceived, metrics.comparison.cashReceived, formatRp) +
@@ -420,6 +638,7 @@
     mapProjectStatus: mapProjectStatus,
     groupCampaigns: groupCampaigns,
     buildFollowUpQueue: buildFollowUpQueue,
+    buildInvoiceAging: buildInvoiceAging,
     calculateMetrics: calculateMetrics,
     renderBusinessMap: renderBusinessMap
   };
