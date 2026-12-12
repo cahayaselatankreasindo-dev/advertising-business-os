@@ -2297,7 +2297,7 @@
       const priceDate=owner?document.getElementById('svc-price-date').value:(existing&&existing.priceDate||'');
       if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual dasar, dan biaya HPP yang valid.',true);
       if(supplierId&&!supplier&&!existing)return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia.',true);
-      if(supplierId&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
+      if((supplierId||supplierName)&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
       if(priceSource.length>500||/^\s*[=+\-@]/.test(priceSource))return showToast('Sumber harga tidak valid.',true);
       if(priceDate&&!/^\d{4}-\d{2}-\d{2}$/.test(priceDate))return showToast('Tanggal harga harus valid.',true);
       const now=new Date().toISOString();
