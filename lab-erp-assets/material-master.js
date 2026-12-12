@@ -16,7 +16,7 @@ function renderSupplierOptions(selectedId){
  var select=el('mm-supplier-id'),input=el('mm-supplier');
  if(!select||!input)return;
  var suppliers=(data().suppliers||[]).filter(function(s){return String(s.verificationStatus||'').toLowerCase()==='verified'||String(s.id)===String(selectedId||'');});
- select.innerHTML='<option value="">Supplier Master (opsional)</option>'+suppliers.map(function(s){return'<option value="'+esc(s.id)+'">'+esc(s.displayName||s.legalName||s.id)+(String(s.verificationStatus||'').toLowerCase()==='verified'?'':' · arsip')+'</option>';}).join('');
+ select.innerHTML='<option value="">Supplier Master (opsional)</option>'+suppliers.map(function(s){return'<option value="'+esc(s.id)+'">'+esc(s.displayName||s.legalName||s.id)+(String(s.verificationStatus||'').toLowerCase()==='verified'?'':' · '+String(s.verificationStatus||'candidate'))+'</option>';}).join('');
  select.value=suppliers.some(function(s){return String(s.id)===String(selectedId||'');})?String(selectedId):'';
  var selected=suppliers.find(function(s){return String(s.id)===String(select.value);});
  if(selected){input.value=selected.displayName||selected.legalName||'';input.readOnly=true;}else input.readOnly=false;
