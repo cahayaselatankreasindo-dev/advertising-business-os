@@ -607,6 +607,34 @@ assert.equal(validateService([{
   status: 'active'
 }], [], { email: 'team@example.test', role: 'team' }), true, 'Internal non-supplier costs do not require supplier provenance');
 
+assert.throws(
+  () => validateService([{
+    id: 'QA-LAB-SVC-INTERNAL-INCOMPLETE',
+    name: 'Internal cost with partial source',
+    category: 'Internal',
+    basePrice: 100000,
+    costPrice: 50000,
+    supplierId: '',
+    supplierName: '',
+    priceSource: 'Internal estimate',
+    priceDate: '',
+    status: 'active'
+  }], []),
+  /SERVICE_PRICE_PROVENANCE_INCOMPLETE/
+);
+assert.equal(validateService([{
+  id: 'QA-LAB-SVC-LEGACY-NAME-001',
+  name: 'Legacy supplier service',
+  category: 'Fabrikasi',
+  basePrice: 180000,
+  costPrice: 120000,
+  supplierId: '',
+  supplierName: 'Supplier lama yang belum dimigrasikan',
+  priceSource: 'Quotation lama QT-001',
+  priceDate: '2026-12-01',
+  status: 'active'
+}], []), true, 'Legacy name-only supplier links remain supported with complete provenance');
+
 assert.equal(validateService([{
   id: 'QA-LAB-SVC-SAME-BATCH-001',
   name: 'Same batch service',
