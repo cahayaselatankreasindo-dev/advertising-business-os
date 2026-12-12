@@ -14,6 +14,8 @@ on:
       - 'photo-lab/**'
       - 'photo-lab.test.cjs'
       - 'invoice.test.cjs'
+      - 'business-map.js'
+      - 'business-map.test.cjs'
       - 'sync.test.cjs'
       - '.github/workflows/photo-lab-check.yml'
 jobs:
@@ -32,5 +34,7 @@ jobs:
         run: node photo-lab.test.cjs
       - name: Validate quotation, DP and settlement calculations
         run: node invoice.test.cjs
+      - name: Validate Business Map and invoice aging calculations
+        run: node business-map.test.cjs
       - name: Validate Apps Script POST transport
         run: node sync.test.cjs

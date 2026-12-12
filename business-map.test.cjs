@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const businessMap = require('./business-map.js');
 const appHtml = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
+const businessMapSource = fs.readFileSync(require('node:path').join(__dirname, 'business-map.js'), 'utf8');
 
 const sample = {
   leads: [
@@ -183,4 +184,180 @@ test('app inline script parses and legacy unverified ROI labels are absent', fun
   assert.ok(appHtml.includes("cpl === null ? 'Belum tersedia'"), 'zero denominator is not shown as zero CPL');
 });
 
+
+test('invoice aging calculates receivables from issued invoices and the payment ledger', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-1', docNo: 'INV-001', status: 'sent', total: 1000000, dueDate: '2026-12-07', client: 'PT Alpha', projectName: 'Booth Alpha' },
+    { id: 'INV-2', docNo: 'INV-002', status: 'sent', total: 500000, dueDate: '2026-12-08', client: 'PT Beta' },
+    { id: 'INV-3', docNo: 'INV-003', status: 'sent', total: 750000, dueDate: '2026-12-10', client: 'PT Gamma' },
+    { id: 'INV-4', docNo: 'INV-004', status: 'sent', total: 300000, dueDate: '', client: 'PT Delta' },
+    { id: 'INV-5', docNo: 'INV-005', status: 'sent', total: 200000, dueDate: '2026-12-01', client: 'PT Epsilon' }
+  ], [
+    { id: 'PAY-1', invoiceId: 'INV-1', amount: 250000 },
+    { id: 'PAY-2', invoiceId: 'INV-5', amount: 200000 }
+  ], '2026-12-08');
+  assert.equal(result.issuedCount, 5);
+  assert.equal(result.paidCount, 1);
+  assert.equal(result.outstandingCount, 4);
+  assert.equal(result.totalInvoiced, 2750000);
+  assert.equal(result.totalPaid, 450000);
+  assert.equal(result.totalOutstanding, 2300000);
+  assert.equal(result.overdueCount, 1);
+  assert.equal(result.overdueBalance, 750000);
+  assert.equal(result.overdue[0].daysOverdue, 1);
+  assert.equal(result.dueTodayCount, 1);
+  assert.equal(result.dueTodayBalance, 500000);
+  assert.equal(result.upcomingCount, 1);
+  assert.equal(result.upcomingBalance, 750000);
+  assert.equal(result.unscheduledCount, 1);
+  assert.equal(result.unscheduledBalance, 300000);
+  assert.deepEqual(result.overdueBuckets.days1to7, { count: 1, balance: 750000 });
+});
+
+test('invoice aging excludes drafts and cancelled invoices and flags invalid or duplicate ledger data', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'DRAFT-1', status: 'draft', total: 500000, dueDate: '2026-12-01' },
+    { id: 'CANCEL-1', status: 'cancelled', total: 400000, dueDate: '2026-12-01' },
+    { id: 'UNKNOWN-1', status: 'approved', total: 300000, dueDate: '2026-12-01' },
+    { id: 'BAD-1', status: 'sent', total: 'not-a-number', dueDate: '2026-12-01' },
+    { id: 'ZERO-1', status: 'sent', total: 0, dueDate: '2026-12-01' },
+    { id: '', status: 'sent', total: 100000, dueDate: '2026-12-01' },
+    { id: 'INV-1', status: 'sent', total: 1000000, dueDate: '2026-12-20' }
+  ], [
+    { id: 'PAY-1', invoiceId: 'INV-1', amount: 100000 },
+    { id: 'PAY-1', invoiceId: 'INV-1', amount: 100000 },
+    { id: 'PAY-BAD', invoiceId: 'INV-1', amount: 100000.5 },
+    { id: 'PAY-DRAFT', invoiceId: 'DRAFT-1', amount: 100000 },
+    { id: 'PAY-CANCEL', invoiceId: 'CANCEL-1', amount: 50000 },
+    { id: 'PAY-CANCEL-2', invoiceId: 'CANCEL-1', amount: 25000 },
+    { id: 'PAY-UNKNOWN', invoiceId: 'UNKNOWN-1', amount: 20000 },
+    { id: 'PAY-BAD-INVOICE', invoiceId: 'BAD-1', amount: 10000 },
+    { id: 'PAY-ZERO-INVOICE', invoiceId: 'ZERO-1', amount: 5000 },
+    { id: 'PAY-ORPHAN', invoiceId: 'MISSING-INVOICE', amount: 50000 }
+  ], '2026-12-08');
+  assert.equal(result.issuedCount, 1);
+  assert.equal(result.totalInvoiced, 1000000);
+  assert.equal(result.totalPaid, 100000);
+  assert.equal(result.totalOutstanding, 900000);
+  assert.equal(result.excludedDraftCount, 1);
+  assert.equal(result.cancelledCount, 1);
+  assert.equal(result.unknownStatusCount, 1);
+  assert.equal(result.invalidInvoiceCount, 3);
+  assert.equal(result.invalidPaymentCount, 1);
+  assert.equal(result.duplicatePaymentCount, 1);
+  assert.equal(result.orphanPaymentCount, 1, 'orphan count remains distinct missing invoice IDs');
+  assert.equal(result.nonIssuedInvoicePaymentCount, 6, 'count every valid payment row linked to a non-issued or invalid invoice');
+  assert.equal(result.nonIssuedInvoicePaymentInvoiceCount, 5, 'count distinct non-issued invoice IDs separately');
+  assert.deepEqual(result.nonIssuedInvoicePaymentBreakdown, {
+    draft: 1, cancelled: 2, unknownStatus: 1, invalid: 2
+  });
+});
+
+test('fully settled invoices do not remain in receivables or overdue aging', function () {
+  const result = businessMap.buildInvoiceAging(
+    [{ id: 'INV-PAID', status: 'sent', total: 250000, dueDate: '2026-12-01' }],
+    [{ id: 'PAY-FULL', invoiceId: 'INV-PAID', amount: 250000 }],
+    '2026-12-08'
+  );
+  assert.equal(result.issuedCount, 1);
+  assert.equal(result.paidCount, 1);
+  assert.equal(result.outstandingCount, 0);
+  assert.equal(result.totalOutstanding, 0);
+  assert.equal(result.overdueCount, 0);
+});
+
+test('overdue invoice aging separates 1-7, 8-30, and over-30-day buckets', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-7', status: 'sent', total: 100000, dueDate: '2026-12-01' },
+    { id: 'INV-30', status: 'sent', total: 200000, dueDate: '2026-11-20' },
+    { id: 'INV-31', status: 'sent', total: 300000, dueDate: '2026-10-01' }
+  ], [], '2026-12-08');
+  assert.deepEqual(result.overdueBuckets.days1to7, { count: 1, balance: 100000 });
+  assert.deepEqual(result.overdueBuckets.days8to30, { count: 1, balance: 200000 });
+  assert.deepEqual(result.overdueBuckets.days31Plus, { count: 1, balance: 300000 });
+});
+
+test('Business Map receivables remain a current balance outside the selected transaction period', function () {
+  const result = businessMap.calculateMetrics({
+    leads: [], projects: [], finance: [], marketingSpend: [],
+    invoices: [{ id: 'INV-OLD', status: 'sent', total: 125000, date: '2025-01-01', dueDate: '2026-12-07' }],
+    invoicePayments: []
+  }, { startDate: '2026-12-01', endDate: '2026-12-08', today: '2026-12-08' });
+  assert.equal(result.invoiceAging.totalOutstanding, 125000);
+  assert.ok(result.diagnostics.some(item => item.key === 'overdue-invoices'));
+});
+
+test('invoice aging does not mutate frozen invoice or payment records', function () {
+  const invoices = Object.freeze([
+    Object.freeze({ id: 'INV-FROZEN', status: 'sent', total: 500000, dueDate: '2026-12-07' })
+  ]);
+  const payments = Object.freeze([
+    Object.freeze({ id: 'PAY-FROZEN', invoiceId: 'INV-FROZEN', amount: 125000 })
+  ]);
+  const before = JSON.stringify({ invoices, payments });
+  businessMap.buildInvoiceAging(invoices, payments, '2026-12-08');
+  assert.equal(JSON.stringify({ invoices, payments }), before);
+});
+
+test('Business Map exposes invoice aging with source and cash distinction labels', function () {
+  assert.ok(businessMapSource.includes('buildInvoiceAging(source.invoices, source.invoicePayments, today)'));
+  assert.ok(businessMapSource.includes('Piutang Invoice & Aging'));
+  assert.ok(businessMapSource.includes('Sumber: Invoices + Invoice_Payments'));
+  assert.ok(businessMapSource.includes('Nilai invoice bukan kas masuk.'));
+});
+
 console.log('Business Map v1 tests completed.');
+
+test('invoice aging covers exact 7/8 and 30/31 day boundaries plus due-today and invalid dates', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'DUE-TODAY', status: 'sent', total: 110000, dueDate: '2026-12-08' },
+    { id: 'AGE-7', status: 'sent', total: 120000, dueDate: '2026-12-01' },
+    { id: 'AGE-8', status: 'sent', total: 130000, dueDate: '2026-11-30' },
+    { id: 'AGE-30', status: 'sent', total: 140000, dueDate: '2026-11-08' },
+    { id: 'AGE-31', status: 'sent', total: 150000, dueDate: '2026-11-07' },
+    { id: 'BAD-DATE', status: 'sent', total: 160000, dueDate: '2026-02-30' }
+  ], [], '2026-12-08');
+  assert.equal(result.dueTodayCount, 1);
+  assert.equal(result.dueTodayBalance, 110000);
+  assert.equal(result.overdueCount, 4);
+  assert.deepEqual(result.overdueBuckets.days1to7, { count: 1, balance: 120000 });
+  assert.deepEqual(result.overdueBuckets.days8to30, { count: 2, balance: 270000 });
+  assert.deepEqual(result.overdueBuckets.days31Plus, { count: 1, balance: 150000 });
+  assert.equal(result.unscheduledCount, 1);
+  assert.equal(result.unscheduled[0].id, 'BAD-DATE');
+});
+
+test('invoice aging rejects unsafe integer totals and payment accumulation overflow', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-SAFE', status: 'sent', total: Number.MAX_SAFE_INTEGER, dueDate: '2026-12-20' },
+    { id: 'INV-UNSAFE', status: 'sent', total: Number.MAX_SAFE_INTEGER + 1, dueDate: '2026-12-20' }
+  ], [
+    { id: 'PAY-1', invoiceId: 'INV-SAFE', amount: Number.MAX_SAFE_INTEGER },
+    { id: 'PAY-2', invoiceId: 'INV-SAFE', amount: 1 }
+  ], '2026-12-08');
+  assert.equal(result.invalidInvoiceCount, 1);
+  assert.equal(result.invalidPaymentCount, 1);
+  assert.equal(result.overpaidCount, 0);
+  assert.equal(result.totalPaid, 0);
+  assert.equal(result.totalOutstanding, 0);
+  assert.equal(result.overdueCount, 0);
+});
+
+test('duplicate invoice IDs are excluded instead of accepting the first row by input order', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-DUP', status: 'sent', total: 500000, dueDate: '2026-12-01' },
+    { id: 'INV-DUP', status: 'sent', total: 900000, dueDate: '2026-12-20' },
+    { id: 'INV-OK', status: 'sent', total: 250000, dueDate: '2026-12-20' }
+  ], [
+    { id: 'PAY-DUP', invoiceId: 'INV-DUP', amount: 100000 },
+    { id: 'PAY-OK', invoiceId: 'INV-OK', amount: 50000 }
+  ], '2026-12-08');
+  assert.equal(result.duplicateInvoiceCount, 1);
+  assert.equal(result.issuedCount, 1);
+  assert.equal(result.totalInvoiced, 250000);
+  assert.equal(result.totalPaid, 50000);
+  assert.equal(result.totalOutstanding, 200000);
+  assert.equal(result.overdueCount, 0);
+  assert.equal(result.nonIssuedInvoicePaymentCount, 1);
+});
+
