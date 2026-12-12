@@ -2240,7 +2240,7 @@
       el.innerHTML=rows.map(x=>{
         const id=escapeInvoiceHtml(x.id);
         const supplier=x.supplierName?'<div class="text-[10px] text-slate-500">Supplier: '+escapeInvoiceHtml(x.supplierName)+'</div>':'';
-        const provenance=Number(x.costPrice)>0&&x.supplierId
+        const provenance=Number(x.costPrice)>0&&(x.supplierId||x.supplierName)
           ?'<div class="text-[10px] text-slate-500">Sumber biaya: '+escapeInvoiceHtml(x.priceSource||'Belum dicatat')+' · Tanggal: '+escapeInvoiceHtml(x.priceDate||'Belum dicatat')+'</div>'
           :'';
         return '<article class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3 min-w-0"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-semibold text-sm text-stone-900 break-words">'+escapeInvoiceHtml(x.name)+'</h3><div class="inline-flex mt-2 px-2 py-1 rounded-full bg-violet-50 text-violet-700 text-[10px] font-semibold">'+escapeInvoiceHtml(x.category)+'</div><div class="text-[10px] text-slate-500 mt-1">'+(x.recordType==='product'?'Produk':'Jasa')+'</div></div><b class="text-sm whitespace-nowrap">'+formatRp(x.basePrice)+'</b></div><div class="text-[11px] text-slate-500">Satuan: '+escapeInvoiceHtml(x.unit||'job')+' · Biaya dasar / HPP: '+formatRp(x.costPrice||0)+'</div>'+supplier+provenance+'<p class="text-xs text-stone-600 whitespace-pre-wrap break-words">'+escapeInvoiceHtml(x.spec||'Belum ada spesifikasi')+'</p><div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100"><button onclick="editService(\''+id+'\')" class="min-h-9 rounded-lg border border-stone-200 bg-white text-xs font-semibold">Edit layanan</button><button onclick="deleteService(\''+id+'\')" class="min-h-9 rounded-lg border border-red-100 bg-red-50 text-xs font-semibold text-red-600">Hapus</button></div></article>';
@@ -2266,6 +2266,14 @@
       document.getElementById('svc-price-source').value=item.priceSource||'';
       document.getElementById('svc-price-date').value=item.priceDate||'';
       renderServiceSupplierOptions(item.supplierId||'');
+      if(!item.supplierId&&item.supplierName){
+        const select=document.getElementById('svc-supplier');
+        const legacyOption=document.createElement('option');
+        legacyOption.value='__legacy__';
+        legacyOption.textContent='Legacy: '+item.supplierName+' (belum ditautkan ke Supplier Master)';
+        select.insertBefore(legacyOption,select.children[1]||null);
+        select.value='__legacy__';
+      }
       const button=document.getElementById('svc-save-button');if(button)button.textContent='Simpan perubahan';
       const cancel=document.getElementById('svc-cancel-button');if(cancel)cancel.classList.remove('hidden');
       document.getElementById('service-editor').scrollIntoView({behavior:'smooth',block:'start'});
@@ -2280,10 +2288,11 @@
       const basePrice=Number(document.getElementById('svc-price').value);
       const costPrice=Number(document.getElementById('svc-cost').value);
       const owner=isOwnerSession();
-      const selectedSupplierId=owner?document.getElementById('svc-supplier').value:(existing&&existing.supplierId||'');
+      const selectedSupplierValue=owner?document.getElementById('svc-supplier').value:(existing&&existing.supplierId||'');
+      const selectedSupplierId=selectedSupplierValue==='__legacy__'?'':selectedSupplierValue;
       const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(selectedSupplierId));
       const supplierId=selectedSupplierId||'';
-      const supplierName=supplier?(supplier.displayName||supplier.legalName||''):(owner?'':(existing&&existing.supplierName||''));
+      const supplierName=supplier?(supplier.displayName||supplier.legalName||''):(selectedSupplierValue==='__legacy__'?(existing&&existing.supplierName||''):(owner?'':(existing&&existing.supplierName||'')));
       const priceSource=owner?document.getElementById('svc-price-source').value.trim():(existing&&existing.priceSource||'');
       const priceDate=owner?document.getElementById('svc-price-date').value:(existing&&existing.priceDate||'');
       if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual dasar, dan biaya HPP yang valid.',true);
