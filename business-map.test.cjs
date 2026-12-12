@@ -307,3 +307,37 @@ test('Business Map exposes invoice aging with source and cash distinction labels
 });
 
 console.log('Business Map v1 tests completed.');
+
+test('invoice aging covers exact 7/8 and 30/31 day boundaries plus due-today and invalid dates', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'DUE-TODAY', status: 'sent', total: 110000, dueDate: '2026-12-08' },
+    { id: 'AGE-7', status: 'sent', total: 120000, dueDate: '2026-12-01' },
+    { id: 'AGE-8', status: 'sent', total: 130000, dueDate: '2026-11-30' },
+    { id: 'AGE-30', status: 'sent', total: 140000, dueDate: '2026-11-08' },
+    { id: 'AGE-31', status: 'sent', total: 150000, dueDate: '2026-11-07' },
+    { id: 'BAD-DATE', status: 'sent', total: 160000, dueDate: '2026-02-30' }
+  ], [], '2026-12-08');
+  assert.equal(result.dueTodayCount, 1);
+  assert.equal(result.dueTodayBalance, 110000);
+  assert.equal(result.overdueCount, 4);
+  assert.deepEqual(result.overdueBuckets.days1to7, { count: 1, balance: 120000 });
+  assert.deepEqual(result.overdueBuckets.days8to30, { count: 2, balance: 270000 });
+  assert.deepEqual(result.overdueBuckets.days31Plus, { count: 1, balance: 150000 });
+  assert.equal(result.unscheduledCount, 1);
+  assert.equal(result.unscheduled[0].id, 'BAD-DATE');
+});
+
+test('invoice aging rejects unsafe integer totals and payment accumulation overflow', function () {
+  const result = businessMap.buildInvoiceAging([
+    { id: 'INV-SAFE', status: 'sent', total: Number.MAX_SAFE_INTEGER, dueDate: '2026-12-20' },
+    { id: 'INV-UNSAFE', status: 'sent', total: Number.MAX_SAFE_INTEGER + 1, dueDate: '2026-12-20' }
+  ], [
+    { id: 'PAY-1', invoiceId: 'INV-SAFE', amount: Number.MAX_SAFE_INTEGER },
+    { id: 'PAY-2', invoiceId: 'INV-SAFE', amount: 1 }
+  ], '2026-12-08');
+  assert.equal(result.invalidInvoiceCount, 1);
+  assert.equal(result.overpaidCount, 1);
+  assert.equal(result.totalOutstanding, 0);
+  assert.equal(result.overdueCount, 0);
+});
+
