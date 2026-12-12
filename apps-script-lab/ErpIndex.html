@@ -2483,7 +2483,7 @@
         const material=db.materials.find(x=>x.id===id);
         if(!isMaterialSelectable(material)) return showToast('Material belum aktif atau data supplier, harga, dan konversinya belum terverifikasi.',true);
         const unitPrice=Number(material.unitPrice);
-        hppLines.push({itemType:'material',materialId:material.id,name:material.name,unit:material.unit,qty,unitPrice,subtotal:qty*unitPrice,materialSnapshot:{sku:material.sku||'',name:material.name,category:material.category||'',spec:material.spec||'',color:material.color||'',thicknessMm:material.thicknessMm||'',unit:material.unit,purchaseUnit:material.purchaseUnit||'',purchasePrice:Number(material.purchasePrice)||0,conversionFactor:Number(material.conversionFactor)||0,wasteRate:Number(material.wasteRate)||0,supplierName:material.supplierName||'',priceSource:material.priceSource||'',priceDate:material.priceDate||'',unitPrice,updatedAt:material.updatedAt||''}});
+        hppLines.push({itemType:'material',materialId:material.id,name:material.name,unit:material.unit,qty,unitPrice,subtotal:qty*unitPrice,materialSnapshot:{sku:material.sku||'',name:material.name,category:material.category||'',spec:material.spec||'',color:material.color||'',thicknessMm:material.thicknessMm||'',unit:material.unit,purchaseUnit:material.purchaseUnit||'',purchasePrice:Number(material.purchasePrice)||0,conversionFactor:Number(material.conversionFactor)||0,wasteRate:Number(material.wasteRate)||0,supplierId:material.supplierId||'',supplierName:material.supplierName||'',priceSource:material.priceSource||'',priceDate:material.priceDate||'',unitPrice,updatedAt:material.updatedAt||''}});
       }
       renderHppEstimate();
     }
@@ -3989,7 +3989,7 @@
   </script>
   <script src="./csk-pdf.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@b5d01750103dfe21058e28136db286c6b6c513fd/lab-erp-assets/material-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@8032c8029cd3067f9705fb4c686d61ea1ff2d453/lab-erp-assets/material-master.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@9813254e7f44f6f2063ec93bd6e3651985060243/lab-erp-assets/supplier-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
