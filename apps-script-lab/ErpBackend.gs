@@ -1320,7 +1320,7 @@ function erpValidateSuppliersBeforeMerge_(ss, incomingSuppliers) {
   function safeText(value, maxLength, code) {
     var text = String(value == null ? "" : value).trim();
     if (text.length > maxLength) throw new Error(code + "_TOO_LONG");
-    if (/^[\s]*[=+\-@]/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
+    if (/^\s*=/.test(text)) throw new Error("SUPPLIER_FORMULA_TEXT_NOT_ALLOWED");
     return text;
   }
   function validDate(value) {
@@ -2688,6 +2688,7 @@ function cskLabGuardErpPost_(payload, identity) {
     return true;
   }
   if (action === "delete") {
+    if (String(payload.sheet || "") === "Suppliers") throw new Error("SUPPLIER_DEACTIVATE_INSTEAD");
     var deleteSheets = Object.keys(ERP_SYNC_PAYLOAD_AREAS_).map(function(key){return ERP_SYNC_PAYLOAD_AREAS_[key];});
     if (deleteSheets.indexOf(String(payload.sheet || "")) < 0) throw new Error("LAB guard: ERP delete sheet not permitted.");
     cskLabGuardErpId_(payload.id);
