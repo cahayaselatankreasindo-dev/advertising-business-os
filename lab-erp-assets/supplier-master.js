@@ -116,12 +116,9 @@ function notify(message,isError){
 function saveRows(nextRows){
   var b=bridge();
   if(!b)throw new Error('Koneksi Supplier Master belum siap.');
-  var before=getRows().slice();
+  // Keep Safe Sync's durable pending queue intact if the network is unavailable.
   b.replaceSuppliers(nextRows);
-  return Promise.resolve(b.save()).catch(function(error){
-    b.replaceSuppliers(before);
-    throw error;
-  });
+  return Promise.resolve(b.save());
 }
 function supplierId(name){
   var slug=String(name||'supplier').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,36)||'SUPPLIER';
@@ -210,7 +207,8 @@ function saveForm(){
     render();
     notify(existing?'Supplier berhasil diperbarui dan diverifikasi ulang.':'Supplier berhasil ditambahkan ke Master Supplier.');
   }).catch(function(error){
-    notify('Supplier belum tersimpan di Google Sheets: '+String(error&&error.message||error),true);
+    render();
+    notify('Supplier belum terverifikasi di Google Sheets. Perubahan tetap berada di antrean Safe Sync: '+String(error&&error.message||error),true);
   });
 }
 function archiveSupplier(id){
@@ -227,7 +225,8 @@ function archiveSupplier(id){
     render();
     notify(nextStatus==='inactive'?'Supplier diarsipkan.':'Supplier dikembalikan ke Candidate.');
   }).catch(function(error){
-    notify('Perubahan status belum tersimpan: '+String(error&&error.message||error),true);
+    render();
+    notify('Perubahan status belum terverifikasi di Google Sheets. Perubahan tetap berada di antrean Safe Sync: '+String(error&&error.message||error),true);
   });
 }
 function render(){
