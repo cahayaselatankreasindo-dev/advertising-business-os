@@ -74,6 +74,7 @@ vm.createContext(context);
 vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
 const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
+const backendPurchaseOrderSupplierValidator = context.erpValidatePurchaseOrderSuppliersBeforeMerge_; // Preserve the real PO supplier validator for direct contract tests.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
@@ -113,6 +114,8 @@ assert.deepEqual(
   expectedClientAreas.slice().sort(),
   'client sync must expose the 16 supported writable ERP collections'
 );
+assert.equal(context.ERP_FIELD_MAP.Purchase_Orders.fields.includes('supplierId'), true, 'Purchase Orders must persist the Supplier Master reference');
+assert.equal(context.ERP_FIELD_MAP.Purchase_Orders.headers.at(-1), 'SupplierID', 'SupplierID must be appended without shifting legacy Purchase Orders columns');
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Invoice_Payments'), false);
 assert.equal(Object.values(context.ERP_SYNC_PAYLOAD_AREAS_).includes('Inventory_Reservations'), false);
 
@@ -604,6 +607,99 @@ assert.throws(
   () => validateSuppliers([validSupplier, validSupplier], ownerIdentity, []),
   /SUPPLIER_DUPLICATE_ID/
 );
+
+const verifiedPoSupplier = Object.assign({}, verifiedSupplier, {
+  displayName: 'Supplier Terverifikasi',
+  verificationStatus: 'verified'
+});
+const linkedPO = {
+  id: 'QA-LAB-PO-SUP-LINK-001',
+  supplierId: verifiedPoSupplier.id,
+  supplier: 'Nama supplier palsu dari client',
+  status: 'draft'
+};
+assert.equal(
+  backendPurchaseOrderSupplierValidator([linkedPO], [verifiedPoSupplier], []),
+  true,
+  'a new PO may link to a verified Supplier Master record'
+);
+assert.equal(linkedPO.supplier, 'Supplier Terverifikasi',
+  'the backend must derive the PO supplier name from Supplier Master');
+
+assert.throws(
+  () => backendPurchaseOrderSupplierValidator(
+    [{ id: 'QA-LAB-PO-SUP-MISSING', supplierId: 'QA-LAB-SUP-MISSING-001', supplier: 'Vendor' }],
+    [verifiedPoSupplier], []
+  ),
+  /PURCHASE_ORDER_SUPPLIER_NOT_FOUND/
+);
+assert.throws(
+  () => backendPurchaseOrderSupplierValidator(
+    [{ id: 'QA-LAB-PO-SUP-CANDIDATE', supplierId: validSupplier.id, supplier: 'Vendor' }],
+    [validSupplier], []
+  ),
+  /PURCHASE_ORDER_SUPPLIER_NOT_VERIFIED/
+);
+const inactivePoSupplier = Object.assign({}, verifiedPoSupplier, { verificationStatus: 'inactive' });
+assert.throws(
+  () => backendPurchaseOrderSupplierValidator(
+    [{ id: 'QA-LAB-PO-SUP-INACTIVE', supplierId: inactivePoSupplier.id, supplier: 'Vendor' }],
+    [inactivePoSupplier], []
+  ),
+  /PURCHASE_ORDER_SUPPLIER_INACTIVE/
+);
+
+const legacyLinkedPO = {
+  id: 'QA-LAB-PO-SUP-LEGACY-001',
+  supplierId: verifiedPoSupplier.id,
+  supplier: 'Old supplier label',
+  status: 'received'
+};
+const incomingLegacyPO = {
+  id: legacyLinkedPO.id,
+  supplierId: '',
+  supplier: 'Client attempted to unlink',
+  status: 'received'
+};
+assert.equal(
+  backendPurchaseOrderSupplierValidator([incomingLegacyPO], [inactivePoSupplier], [legacyLinkedPO]),
+  true,
+  'an archived supplier remains valid for its existing historical PO'
+);
+assert.equal(incomingLegacyPO.supplierId, verifiedPoSupplier.id,
+  'an existing supplier link must not be silently removed by an older client');
+assert.equal(incomingLegacyPO.supplier, 'Supplier Terverifikasi',
+  'historical PO supplier display names remain canonical');
+
+assert.throws(
+  () => backendPurchaseOrderSupplierValidator(
+    [{ id: legacyLinkedPO.id, supplierId: 'QA-LAB-SUP-OTHER-001', supplier: 'Other' }],
+    [verifiedPoSupplier, Object.assign({}, verifiedPoSupplier, { id: 'QA-LAB-SUP-OTHER-001', displayName: 'Other' })],
+    [legacyLinkedPO]
+  ),
+  /PURCHASE_ORDER_SUPPLIER_IMMUTABLE/
+);
+assert.equal(
+  backendPurchaseOrderSupplierValidator(
+    [{ id: 'QA-LAB-PO-SUP-MANUAL-001', supplier: 'Vendor manual lama', status: 'draft' }],
+    [], []
+  ),
+  true,
+  'legacy free-text supplier names remain supported'
+);
+assert.throws(
+  () => backendPurchaseOrderSupplierValidator(
+    [{ id: 'QA-LAB-PO-SUP-FORMULA-001', supplier: '=IMPORTXML(A1)', status: 'draft' }],
+    [], []
+  ),
+  /PURCHASE_ORDER_SUPPLIER_INVALID/
+);
+assert.match(erpIndex, /id="po-supplier-id"/,
+  'Purchasing UI must offer Supplier Master selection');
+assert.match(erpIndex, /supplierId,date:document\.getElementById\('po-date'\)/,
+  'new Purchase Orders must persist the selected supplier ID');
+assert.match(backend, /erpValidatePurchaseOrderReceiptStatuses_\(ss, payload\.purchaseOrders, payload\.inventoryTransactions \|\| \[\], payload\.suppliers \|\| \[\]\)/,
+  'same-batch Supplier Master records must be available to Purchase Order validation');
 
 const login = context.cskLabErpApiRequest_({
   clientMode: 'erp', action: 'login', email: 'owner@example.test',
