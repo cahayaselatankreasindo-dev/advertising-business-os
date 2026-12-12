@@ -2283,7 +2283,7 @@
       const selectedSupplierId=owner?document.getElementById('svc-supplier').value:(existing&&existing.supplierId||'');
       const supplier=(db.suppliers||[]).find(x=>String(x.id)===String(selectedSupplierId));
       const supplierId=selectedSupplierId||'';
-      const supplierName=supplier?(supplier.displayName||supplier.legalName||''):(existing&&existing.supplierName||'');
+      const supplierName=supplier?(supplier.displayName||supplier.legalName||''):(owner?'':(existing&&existing.supplierName||''));
       const priceSource=owner?document.getElementById('svc-price-source').value.trim():(existing&&existing.priceSource||'');
       const priceDate=owner?document.getElementById('svc-price-date').value:(existing&&existing.priceDate||'');
       if(!name||!category||!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual dasar, dan biaya HPP yang valid.',true);
