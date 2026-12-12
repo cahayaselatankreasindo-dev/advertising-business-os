@@ -18,6 +18,8 @@ const session = read('LabSessionAuth.gs');
 const tinyfish = read('TinyFishService.gs');
 const index = read('Index.html');
 const erpIndex = read('ErpIndex.html');
+const erpBackend = read('ErpBackend.gs');
+const supplierMasterUi = read('../lab-erp-assets/supplier-master.js');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
@@ -426,6 +428,14 @@ assert.doesNotMatch(index.replace(legacyMigration[0], ''), /localStorage\.(?:get
 assert.match(index, /cskStorage\.getItem\(DB_KEY\)/);
 assert.match(index, /cskStorage\.getItem\('csk_business_os_conflict_recovery_v1'\)/);
 assert.match(index, /cskStorage\.setItem\('csk_business_os_conflict_recovery_v1'/);
+assert.match(erpIndex, /id="page-suppliers"/, 'private ERP shell must include the Supplier Master page');
+assert.match(erpIndex, /window\.CSKSupplierMasterBridge/, 'Supplier Master must use the ERP bridge');
+assert.match(erpIndex, /supplier-master\.js/, 'Supplier Master UI must load as a pinned static asset');
+assert.match(erpIndex, /402ec5f3e89b8efe7861b1124839bddd6270f7ad\/sync-safe-erp\.js/, 'ERP shell must load the supplier-aware Safe Sync contract');
+assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers sheet');
+assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
+assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes must pass server-side validation');
+assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
 for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', 'tinyfish-service.test.cjs']) {
