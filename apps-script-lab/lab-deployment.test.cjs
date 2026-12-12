@@ -437,9 +437,13 @@ assert.match(erpBackend, /Suppliers:\s*\{/, 'ERP backend must map the Suppliers 
 assert.match(erpBackend, /SUPPLIER_ARCHIVE_ONLY/, 'supplier records must be archived instead of hard-deleted');
 assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes must pass server-side validation');
 assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
+assert.match(erpIndex, /@5ad8b8e30648bc919ec497c3e37943883db7a3d4\\/lab-erp-assets\\/material-master\\.js/, 'Material Master UI must load from an immutable CDN commit');
+assert.match(erpIndex, /materialSnapshot:\\{supplierId:material\\.supplierId/, 'HPP material snapshot must preserve Supplier Master identity');
+assert.match(erpIndex, /suppliers: db\\.suppliers \\|\\| \\[\\]/, 'Material Master bridge must expose Supplier Master rows');
+assert.match(materialMasterUi, /id=\"mm-supplierId\"/, 'Material Master must expose the Supplier Master selector');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
-for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', 'tinyfish-service.test.cjs']) {
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', 'tinyfish-service.test.cjs']) {
   assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
   assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
 }
