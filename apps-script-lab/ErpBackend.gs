@@ -85,8 +85,8 @@ var ERP_FIELD_MAP = {
     fields: ["id", "projectId", "projectName", "itemsJson", "materialTotal", "labor", "other", "margin", "total", "price", "profit", "updatedAt"]
   },
   Services: {
-    headers: ["ID", "NamaLayanan", "Kategori", "Spesifikasi", "HargaDasar", "UpdatedAt", "SKU", "Satuan", "MetodeCosting", "BiayaDasar", "SupplierID", "SupplierNama", "Status", "Catatan", "Jenis"],
-    fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType"]
+    headers: ["ID", "NamaLayanan", "Kategori", "Spesifikasi", "HargaDasar", "UpdatedAt", "SKU", "Satuan", "MetodeCosting", "BiayaDasar", "SupplierID", "SupplierNama", "Status", "Catatan", "Jenis", "SumberHarga", "TanggalHarga"],
+    fields: ["id", "name", "category", "spec", "basePrice", "updatedAt", "sku", "unit", "costingMethod", "costPrice", "supplierId", "supplierName", "status", "notes", "recordType", "priceSource", "priceDate"]
   },
   Suppliers: {
     headers: ["ID", "NamaUsaha", "NamaTampilan", "Kategori", "ProdukJasa", "SpesifikasiTeknis", "NamaKontak", "Telepon", "Email", "SumberKontak", "Lokasi", "CakupanPengiriman", "MOQ", "LeadTimeHari", "SyaratPembayaran", "SyaratPengiriman", "CatatanKualitas", "RiwayatCacatRework", "TanggalOrderTerakhir", "ReferensiProyek", "PICInternal", "StatusVerifikasi", "SumberVerifikasi", "Verifikator", "TanggalVerifikasi", "TinjauanBerikutnya", "ReferensiBukti", "Catatan", "CreatedAt", "UpdatedAt"],
@@ -1314,6 +1314,69 @@ function erpValidateMaterialsBeforeMerge_(ss, incomingMaterials) {
   return true;
 }
 
+// Supplier-linked service costs need their own item-level price provenance.
+// basePrice remains CSK's selling price; costPrice remains the service cost used by HPP.
+function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers) {
+  if (!Array.isArray(incomingServices)) return true;
+  var suppliersById = Object.create(null);
+  var existingServicesById = Object.create(null);
+  erpReadSheetData_(ss, "Suppliers").forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  (Array.isArray(incomingSuppliers) ? incomingSuppliers : []).forEach(function(supplier) {
+    if (supplier && supplier.id) suppliersById[String(supplier.id)] = supplier;
+  });
+  erpReadSheetData_(ss, "Services").forEach(function(service) {
+    if (service && service.id) existingServicesById[String(service.id)] = service;
+  });
+  var seen = Object.create(null);
+  incomingServices.forEach(function(service) {
+    if (!service || typeof service !== "object" || Array.isArray(service)) throw new Error("SERVICE_RECORD_INVALID");
+    var id = String(service.id || "").trim();
+    if (!id) throw new Error("SERVICE_ID_REQUIRED");
+    if (seen[id]) throw new Error("SERVICE_DUPLICATE_ID:" + id);
+    seen[id] = true;
+
+    var basePrice = service.basePrice === "" || service.basePrice == null ? 0 : Number(service.basePrice);
+    var costPrice = service.costPrice === "" || service.costPrice == null ? 0 : Number(service.costPrice);
+    if (!Number.isFinite(basePrice) || basePrice < 0 || basePrice > 1000000000000) throw new Error("SERVICE_BASE_PRICE_INVALID");
+    if (!Number.isFinite(costPrice) || costPrice < 0 || costPrice > 1000000000000) throw new Error("SERVICE_COST_PRICE_INVALID");
+
+    var supplierId = String(service.supplierId || "").trim();
+    var supplierName = String(service.supplierName || "").trim();
+    var priceSource = String(service.priceSource || "").trim();
+    var priceDate = String(service.priceDate || "").trim();
+    if (priceSource.length > 500 || /^\\s*[=+\\-@]/.test(priceSource)) throw new Error("SERVICE_PRICE_SOURCE_INVALID");
+    if (priceDate && !erpSupplierIsValidDate_(priceDate)) throw new Error("SERVICE_PRICE_DATE_INVALID");
+
+    if (supplierId) {
+      var supplier = suppliersById[supplierId];
+      if (!supplier) throw new Error("SERVICE_SUPPLIER_REFERENCE_INVALID");
+      var priorService = existingServicesById[id];
+      var priorSupplierId = String(priorService && priorService.supplierId || "").trim();
+      if (String(supplier.verificationStatus || "").toLowerCase() === "inactive" && priorSupplierId !== supplierId) {
+        throw new Error("SERVICE_SUPPLIER_INACTIVE");
+      }
+      service.supplierName = String(supplier.displayName || supplier.legalName || supplierName).trim();
+    } else if (supplierName && costPrice > 0 && (!priceSource || !priceDate)) {
+      // Legacy name-only links remain readable, but a recorded cost still needs provenance.
+      throw new Error("SERVICE_PRICE_PROVENANCE_REQUIRED");
+    }
+
+    var supplierLinked = !!supplierId || !!supplierName;
+    if (supplierLinked && costPrice > 0) {
+      if (!priceSource) throw new Error("SERVICE_PRICE_SOURCE_REQUIRED");
+      if (!priceDate) throw new Error("SERVICE_PRICE_DATE_REQUIRED");
+    }
+    if (!costPrice && !priceDate) {
+      // Unknown supplier price is allowed only while no service cost is recorded.
+      service.priceSource = "";
+      service.priceDate = "";
+    }
+  });
+  return true;
+}
+
 // Atomic stock reservation: all material lines succeed or none are written.
 function erpReserveSalesOrderStock_(ss, salesOrderId, identity) {
   if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_STOCK_RESERVATION");
@@ -1906,6 +1969,7 @@ function erpDoPost_(e) {
           if (payload.finance) erpValidateFinanceBeforeMerge_(ss, payload.finance);
           if (payload.materials) erpValidateMaterialsBeforeMerge_(ss, payload.materials);
           if (payload.suppliers) erpValidateSuppliersBeforeMerge_(payload.suppliers, identity, erpReadSheetData_(ss, "Suppliers"));
+          if (payload.services) erpValidateServicesBeforeMerge_(ss, payload.services, payload.suppliers || []);
           if (payload.purchaseOrders) erpValidatePurchaseOrderReceiptStatuses_(ss, payload.purchaseOrders, payload.inventoryTransactions || []);
           if (payload.inventoryTransactions) erpValidateInventoryTransactionsBeforeMerge_(ss, payload.inventoryTransactions, payload.purchaseOrders || [], payload.salesOrders || [], payload.materials || [], payload.projects || []);
           if (payload.salesOrders) erpValidateSalesOrdersBeforeMerge_(ss, payload.salesOrders, payload.projects || [], payload.costSheets || [], payload.quotations || [], payload.invoices || []);
