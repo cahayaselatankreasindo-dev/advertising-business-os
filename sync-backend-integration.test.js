@@ -695,6 +695,17 @@ test('Team token cannot read private modules or trigger Owner-only project autom
   });
   assert.equal(financeDelete.code,'FORBIDDEN');
 
+  const teamInsertWon = api.post({
+    action:'insert', token:teamToken, sheet:'Leads',
+    data:{id:'TEST-TEAM-INSERT-WON',date:'2026-11-03',name:'Team insert won test',status:'won',value:100},
+    expectedAbsent:true
+  });
+  assert.equal(teamInsertWon.status,'error');
+  assert.equal(teamInsertWon.code,'FORBIDDEN',
+    'Team cannot insert a Lead directly in Deal Won status');
+  assert.equal(api.tables.Leads.getLastRow(),1,
+    'a rejected Team Deal Won insert must not create a Lead');
+
   for (const sheet of ['Leads', 'Clients', 'Projects']) {
     const blockedDelete = api.post({
       action:'delete', token:teamToken, sheet, id:'TEAM-DELETE-BLOCKED',
