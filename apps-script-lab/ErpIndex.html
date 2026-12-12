@@ -2250,6 +2250,7 @@
       ['svc-id','svc-name','svc-category','svc-spec','svc-unit','svc-cost','svc-price','svc-price-source','svc-price-date'].forEach(id=>{
         const node=document.getElementById(id);if(node)node.value='';
       });
+      const costInput=document.getElementById('svc-cost');if(costInput)costInput.disabled=false;
       renderServiceSupplierOptions('');
       const button=document.getElementById('svc-save-button');if(button)button.textContent='Tambah layanan';
       const cancel=document.getElementById('svc-cancel-button');if(cancel)cancel.classList.add('hidden');
@@ -2263,6 +2264,7 @@
       document.getElementById('svc-unit').value=item.unit||'job';
       document.getElementById('svc-price').value=String(item.basePrice==null?'':item.basePrice);
       document.getElementById('svc-cost').value=String(item.costPrice==null?'':item.costPrice);
+      document.getElementById('svc-cost').disabled=!isOwnerSession()&&!!(item.supplierId||item.supplierName);
       document.getElementById('svc-price-source').value=item.priceSource||'';
       document.getElementById('svc-price-date').value=item.priceDate||'';
       renderServiceSupplierOptions(item.supplierId||'');
