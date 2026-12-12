@@ -248,6 +248,7 @@ function setupSheet() {
   const marketingHeaders = ["ID", "Tanggal", "Platform", "Kampanye", "Budget", "Terpakai", "LeadsDihasilkan", "Catatan"];
   ensureSheet(ss, "Marketing_Spend", marketingHeaders);
   ensureSheet(ss, "Materials", FIELD_MAP.Materials.headers);
+  ensureSheet(ss, "Suppliers", FIELD_MAP.Suppliers.headers);
   ensureSheet(ss, "Cost_Sheets", FIELD_MAP.Cost_Sheets.headers);
   ensureSheet(ss, "Services", FIELD_MAP.Services.headers);
   ensureSheet(ss, "Purchase_Orders", FIELD_MAP.Purchase_Orders.headers);
@@ -1068,7 +1069,7 @@ function cskAssertPayloadAllowed_(identity, payload) {
         Object.prototype.hasOwnProperty.call(payload, "projectCosts")) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
-    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
+    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     Object.keys(payload).forEach(function(key) {
