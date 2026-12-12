@@ -129,6 +129,8 @@ assert.doesNotMatch(
 assert.match(source, /if\(!b\|\|!b\.isOwner\(\)\)/, 'Supplier Master mutations must be Owner-only');
 assert.match(source, /sm-verificationSource/);
 assert.match(source, /sm-verifiedBy/);
+assert.match(source, /sameVerificationBasis[\s\S]*verificationSource[\s\S]*evidenceReference/, 'changing supplier verification evidence must require fresh verification');
+assert.match(source, /if\(!priorVerified&&existing[\s\S]*row\.lastVerifiedAt=todayLocal\(\)/, 'changed verification evidence must refresh the verification date');
 assert.match(source, /getIdentity/);
 assert.doesNotMatch(source, /localStorage\.(?:getItem|setItem|removeItem)\(/);
 console.log('CSK Supplier Master UI validation tests passed.');
