@@ -13,7 +13,7 @@ function normalizeMaterialCode(value){
  const prefix=CODE_PREFIXES.find(p=>raw===p||raw.startsWith(p+' '));
  if(!prefix)throw Error('Prefix kode material tidak dikenal.');
  const suffix=raw.slice(prefix.length).trim();
- if(suffix&&!/^[A-Z0-9][A-Z0-9 ._/-]{0,35}$/.test(suffix))throw Error('Suffix kode material tidak valid.');
+ if(suffix&&!/^[A-Z0-9][A-Z0-9 *._/-]{0,35}$/.test(suffix))throw Error('Suffix kode material tidak valid.');
  return prefix+(suffix?' '+suffix.replace(/\s+/g,' '):'');
 }
 function validateMaterial(input,options={}){
