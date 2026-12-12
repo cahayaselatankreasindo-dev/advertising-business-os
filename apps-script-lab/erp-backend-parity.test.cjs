@@ -497,7 +497,7 @@ assert.throws(
   /SERVICE_SUPPLIER_NOT_FOUND/
 );
 assert.throws(
-  () => validateServices([Object.assign({}, validService, { priceSource: '' })], [serviceSupplier], []),
+  () => validateServices([Object.assign({}, validService, { priceSource: '', priceDate: '' })], [serviceSupplier], []),
   /SERVICE_PRICE_PROVENANCE_REQUIRED/
 );
 assert.throws(
