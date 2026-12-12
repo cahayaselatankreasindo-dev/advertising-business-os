@@ -24,6 +24,8 @@ assert.ok(erpIndex.includes('id="svc-supplierId"'), 'Services editor must select
 assert.ok(erpIndex.includes('id="svc-price-source"'), 'Services editor must capture cost source');
 assert.ok(erpIndex.includes('id="svc-price-date"'), 'Services editor must capture cost source date');
 assert.ok(erpIndex.includes('serviceSnapshot:{supplierId:service.supplierId'), 'HPP service line must snapshot supplier and price provenance');
+assert.ok(erpIndex.includes('materialSnapshot:{supplierId:material.supplierId'), 'HPP material line must snapshot supplier identity and price provenance');
+assert.ok(erpIndex.includes('suppliers: db.suppliers || []'), 'Material Master bridge must expose Supplier Master rows');
 assert.match(erpIndex, /select\.disabled=!owner/);
 assert.match(erpIndex, /input\.disabled=!owner/);
 assert.match(erpIndex, /costInput\.disabled=!isOwnerSession\(\)&&!!\(item\.supplierId\|\|item\.supplierName\)/);
@@ -93,6 +95,8 @@ vm.runInContext(backend, context, { filename: 'ErpBackend.gs' });
 const backendErpDoPost = context.erpDoPost_; // Preserve real dispatcher before the transport stub is rebound.
 const backendInventoryValidator = context.erpValidateInventoryTransactionsBeforeMerge_; // Keep the real validator before installing preflight spies.
 const backendServiceValidator = context.erpValidateServicesBeforeMerge_; // Keep the real Services provenance validator before installing preflight spies.
+const backendMaterialValidator = context.erpValidateMaterialsBeforeMerge_; // Preserve Material Master Safe Sync validation.
+const backendMaterialSupplierValidator = context.erpValidateMaterialSuppliersBeforeMerge_; // Preserve canonical supplier resolution for direct tests.
 const backendPurchaseOrderSupplierValidator = context.erpValidatePurchaseOrderSuppliersBeforeMerge_; // Preserve the real PO supplier validator for direct contract tests.
 const backendMaterialSupplierValidator = context.erpValidateMaterialSuppliersBeforeMerge_; // Preserve the real Material Master supplier validator for direct contract tests.
 
@@ -365,6 +369,82 @@ const validateSupplierDate = context.erpSupplierIsValidDate_;
 const serviceOwnerIdentity = { email: 'owner@example.test', role: 'owner' };
 const validateServices = (rows, suppliers, existing, identity) =>
   backendServiceValidator(rows, suppliers || [], existing || [], identity || serviceOwnerIdentity);
+const validateMaterials = (rows, suppliers, existingMaterials, existingSuppliers) => {
+  setBackendGlobal('erpReadSheetData_', (_ss, sheetName) => sheetName === 'Materials' ? (existingMaterials || []) : sheetName === 'Suppliers' ? (existingSuppliers || []) : []);
+  return backendMaterialValidator({}, rows, suppliers || []);
+};
+
+const materialSupplier = {
+  id: 'QA-LAB-SUP-MATERIAL-001',
+  legalName: 'PT Supplier Material',
+  displayName: 'Supplier Material',
+  verificationStatus: 'verified'
+};
+const validMaterial = {
+  id: 'QA-LAB-MAT-VALID-001',
+  sku: 'PVC-VALID-001',
+  name: 'PVC Board Nulite 5 mm',
+  category: 'PVC Board',
+  status: 'active',
+  unit: 'sheet',
+  purchaseUnit: 'sheet',
+  conversionFactor: 1,
+  purchasePrice: 175000,
+  unitPrice: 175000,
+  wasteRate: 0,
+  supplierId: materialSupplier.id,
+  supplierName: 'Client-supplied forged supplier',
+  priceSource: 'Quotation Q-MAT-001',
+  priceDate: '2026-12-13'
+};
+assert.equal(validateMaterials([validMaterial], [materialSupplier], []), true);
+assert.equal(validMaterial.supplierName, 'Supplier Material',
+  'Material supplier name must be derived from Supplier Master');
+assert.equal(validMaterial.supplierId, materialSupplier.id);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: 'QA-LAB-SUP-MISSING-MAT' })], [materialSupplier], []),
+  /MATERIAL_SUPPLIER_NOT_FOUND/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial)], [Object.assign({}, materialSupplier, { verificationStatus: 'candidate' })], []),
+  /MATERIAL_SUPPLIER_NOT_VERIFIED/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial)], [Object.assign({}, materialSupplier, { verificationStatus: 'inactive' })], []),
+  /MATERIAL_SUPPLIER_INACTIVE/
+);
+assert.equal(
+  validateMaterials([Object.assign({}, validMaterial)], [Object.assign({}, materialSupplier, { verificationStatus: 'inactive' })], [{ id: validMaterial.id, supplierId: materialSupplier.id }]),
+  true,
+  'Existing historical links to archived suppliers remain valid'
+);
+const replacementSupplier = {
+  id: 'QA-LAB-SUP-MATERIAL-002',
+  legalName: 'PT Supplier Baru',
+  displayName: 'Supplier Baru',
+  verificationStatus: 'verified'
+};
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { supplierId: replacementSupplier.id })], [materialSupplier, replacementSupplier], [{ id: validMaterial.id, supplierId: materialSupplier.id }]),
+  /MATERIAL_SUPPLIER_IMMUTABLE/
+);
+const legacyUnlinkedMaterial = Object.assign({}, validMaterial, {
+  id: 'QA-LAB-MAT-LEGACY-001',
+  sku: 'PVC-LEGACY-001',
+  supplierId: '',
+  supplierName: 'Legacy supplier label'
+});
+assert.equal(validateMaterials([legacyUnlinkedMaterial], [], []), true);
+assert.equal(legacyUnlinkedMaterial.supplierName, 'Legacy supplier label',
+  'Legacy unlinked material supplier labels must remain intact');
+assert.throws(
+  () => validateMaterials([Object.assign({}, legacyUnlinkedMaterial, { supplierName: '=HYPERLINK(A1)' })], [], []),
+  /MATERIAL_SUPPLIER_INVALID/
+);
+assert.throws(
+  () => validateMaterials([Object.assign({}, validMaterial, { priceSource: '=IMPORTXML(A1)' })], [materialSupplier], []),
+  /MATERIAL_PRICE_SOURCE_INVALID/
+);
 
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
@@ -432,7 +512,13 @@ for (const [area, row] of [
 const eventOrder = [];
 preflightFailure = '';
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => eventOrder.push('validate:finance'));
-setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => eventOrder.push('validate:materials'));
+let validatedMaterialBatch = null;
+setBackendGlobal('erpValidateMaterialsBeforeMerge_', (...args) => {
+  eventOrder.push('validate:materials');
+  const result = backendMaterialValidator(...args);
+  validatedMaterialBatch = args[1].map(material => Object.assign({}, material));
+  return result;
+});
 setBackendGlobal('erpValidateSuppliersBeforeMerge_', () => eventOrder.push('validate:suppliers'));
 let validatedServiceBatch = null;
 setBackendGlobal('erpValidateServicesBeforeMerge_', (...args) => {
@@ -476,7 +562,7 @@ const fullSyncPayload = {
   finance: [{ id: 'QA-LAB-FIN-COMMIT' }],
   memory: [{ id: 'QA-LAB-MEM-COMMIT' }],
   marketingSpend: [{ id: 'QA-LAB-MKT-COMMIT' }],
-  materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
+  materials: [{ id: 'QA-LAB-MAT-COMMIT', sku: 'PVC-COMMIT', name: 'PVC Board', category: 'PVC', status: 'active', unit: 'sheet', purchaseUnit: 'sheet', conversionFactor: 1, purchasePrice: 175000, unitPrice: 175000, wasteRate: 0, supplierId: 'QA-LAB-SUP-COMMIT', supplierName: 'Forged material supplier name', priceSource: 'Quotation Q-MAT-001', priceDate: '2026-12-13' }],
   costSheets: [{
     id: 'QA-LAB-COST-COMMIT',
     projectId: 'QA-LAB-PROJECT-COMMIT',
@@ -492,6 +578,13 @@ const fullSyncPayload = {
         catalogBasePrice: 150000,
         catalogCostPrice: 75000,
         unitCostUsed: 75000
+      }
+    }, {
+      itemType: 'material', materialId: 'QA-LAB-MAT-COMMIT', unitPrice: 175000,
+      materialSnapshot: {
+        supplierId: 'QA-LAB-SUP-COMMIT', supplierName: 'Verified Supplier Test',
+        priceSource: 'Quotation Q-MAT-001', priceDate: '2026-12-13',
+        purchasePrice: 175000, unitPrice: 175000
       }
     }]
   }],
@@ -649,6 +742,9 @@ const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
 }).getContent());
 assert.equal(fullSyncResult.status, 'success');
+assert.equal(validatedMaterialBatch.length, 1);
+assert.equal(validatedMaterialBatch[0].supplierName, 'Verified Supplier Test', 'Safe Sync must resolve material supplier from the same incoming Supplier Master batch');
+assert.equal(validatedMaterialBatch[0].supplierId, 'QA-LAB-SUP-COMMIT');
 assert.equal(validatedServiceBatch.length, 1);
 assert.equal(validatedServiceBatch[0].supplierName, 'Verified Supplier Test',
   'Safe Sync must resolve the service supplier from the same incoming Supplier Master batch');
@@ -658,13 +754,19 @@ assert.equal(validatedServiceBatch[0].basePrice, 150000);
 assert.equal(validatedServiceBatch[0].costPrice, 75000);
 assert.ok(capturedCostSheet && typeof capturedCostSheet.itemsJson === 'string',
   'Cost_Sheets sync must serialize nested HPP items into ItemsJSON');
-const persistedServiceSnapshot = JSON.parse(capturedCostSheet.itemsJson)[0].serviceSnapshot;
+const persistedCostItems = JSON.parse(capturedCostSheet.itemsJson);
+const persistedServiceSnapshot = persistedCostItems[0].serviceSnapshot;
 assert.equal(persistedServiceSnapshot.supplierId, 'QA-LAB-SUP-COMMIT');
 assert.equal(persistedServiceSnapshot.priceSource, 'Quotation Q-SVC-001');
 assert.equal(persistedServiceSnapshot.priceDate, '2026-12-13');
 assert.equal(persistedServiceSnapshot.catalogBasePrice, 150000);
 assert.equal(persistedServiceSnapshot.catalogCostPrice, 75000);
 assert.equal(persistedServiceSnapshot.unitCostUsed, 75000);
+const persistedMaterialSnapshot = persistedCostItems[1].materialSnapshot;
+assert.equal(persistedMaterialSnapshot.supplierId, 'QA-LAB-SUP-COMMIT');
+assert.equal(persistedMaterialSnapshot.supplierName, 'Verified Supplier Test');
+assert.equal(persistedMaterialSnapshot.priceSource, 'Quotation Q-MAT-001');
+assert.equal(persistedMaterialSnapshot.priceDate, '2026-12-13');
 const firstWrite = eventOrder.findIndex(item => item.startsWith('write:'));
 assert.ok(firstWrite > 0);
 assert.ok(
