@@ -149,7 +149,12 @@ assert.deepEqual(serviceFields.slice(0, 15), [
 assert.match(erpIndex, /id="svc-supplier"/);
 assert.match(erpIndex, /id="svc-price-source"/);
 assert.match(erpIndex, /id="svc-price-date"/);
+assert.match(erpIndex, /select\.disabled=!owner/);
+assert.match(erpIndex, /source\.disabled=!owner/);
+assert.match(erpIndex, /date\.disabled=!owner/);
 assert.match(erpIndex, /serviceSnapshot:\{supplierId:service\.supplierId\|\|''/);
+assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
+assert.match(backend, /erpValidateServicesBeforeMerge_\(ss, payload\.services, payload\.suppliers \|\| \[\], identity\)/);
 assert.match(erpIndex, /basePrice,costPrice/);
 assert.match(backend, /if \(payload\.services\) erpValidateServicesBeforeMerge_\(/);
 
