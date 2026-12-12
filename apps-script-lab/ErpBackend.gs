@@ -1802,6 +1802,9 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
     if (!category || category.length > 80) throw new Error("SUPPLIER_CATEGORY_REQUIRED");
     if (!productService || productService.length > 240) throw new Error("SUPPLIER_PRODUCT_SERVICE_REQUIRED");
     if (allowedStatuses.indexOf(status) < 0) throw new Error("SUPPLIER_STATUS_INVALID");
+    if (!String(supplier.verificationStatus || "").trim()) throw new Error("SUPPLIER_STATUS_REQUIRED");
+    if (String(supplier.phone || "").length > 40) throw new Error("SUPPLIER_PHONE_TOO_LONG");
+    if (String(supplier.email || "").length > 180) throw new Error("SUPPLIER_EMAIL_TOO_LONG");
     textFields.forEach(function(field) {
       var value = String(supplier[field] == null ? "" : supplier[field]);
       if (value.length > (field === "notes" || field === "qualityNotes" || field === "defectHistory" ? 2000 : 500)) {
@@ -1811,6 +1814,8 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers) {
     });
     var email = String(supplier.email || "").trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("SUPPLIER_EMAIL_INVALID");
+    var currency = String(supplier.currency || "").trim().toUpperCase();
+    if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error("SUPPLIER_CURRENCY_INVALID");
     dateFields.forEach(function(field) {
       if (!erpSupplierIsValidDate_(supplier[field])) throw new Error("SUPPLIER_DATE_INVALID:" + field);
     });
@@ -2242,7 +2247,7 @@ function erpCskAssertPayloadAllowed_(identity, payload) {
     if (allowedSheets.indexOf(sheet) < 0) throw new Error("FORBIDDEN_SHEET");
     if (action === "insert") {
       if (["Invoices","Commercial_Quotations"].indexOf(sheet) >= 0) throw new Error("COMMERCIAL_DOCUMENT_REQUIRES_SYNC");
-      if (["Materials","Cost_Sheets","Services","Purchase_Orders","Quotations","Sales_Orders"].indexOf(sheet) >= 0) {
+      if (["Materials","Cost_Sheets","Services","Suppliers","Purchase_Orders","Quotations","Sales_Orders"].indexOf(sheet) >= 0) {
         throw new Error("ERP_COLLECTION_REQUIRES_SYNC");
       }
       var data = payload.data || {};
