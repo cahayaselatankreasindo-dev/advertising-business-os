@@ -820,7 +820,8 @@ function publicLeadIntake_(payload) {
   function cleanText(value, max, field) {
     var text = String(value == null ? "" : value).trim();
     if (text.length > max) throw new Error("FIELD_TOO_LONG:" + field);
-    if (text.charAt(0) === "=") throw new Error("UNSAFE_SPREADSHEET_VALUE:" + field);
+    // Phone is validated by a strict numeric allowlist immediately after this helper.
+    if (field !== "phone" && /^[\s]*[=+\-@]/.test(text)) throw new Error("UNSAFE_SPREADSHEET_VALUE:" + field);
     return text;
   }
   var projectType = cleanText(input.projectType, 120, "projectType");
