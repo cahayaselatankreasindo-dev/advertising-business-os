@@ -492,35 +492,116 @@ assert.throws(
   'an opening stock movement must not accept an unknown material'
 );
 
+const supplierFields = context.ERP_FIELD_MAP.Suppliers.fields;
+for (const field of ['quotedPrice','quoteUnit','currency','quoteDate','quoteValidUntil','freightCost','installationCost']) {
+  assert.equal(supplierFields.includes(field), false, field + ' must not be stored in Supplier Master');
+}
+for (const field of ['freightTerms','verificationSource','verifiedBy','lastVerifiedAt','evidenceReference']) {
+  assert.equal(supplierFields.includes(field), true, field + ' must be part of Supplier Master');
+}
+
+const ownerIdentity = { email: 'owner@example.test', role: 'owner' };
 const validSupplier = {
   id: 'QA-LAB-SUP-VALID-001', legalName: 'PT Supplier Test', category: 'material',
-  productService: 'PVC Board', verificationStatus: 'candidate', currency: 'IDR'
+  productService: 'PVC Board', phone: '+62 812-3456-7890',
+  email: 'owner+supplier@example.test', verificationStatus: 'candidate'
 };
-assert.equal(validateSuppliers([validSupplier]), true);
+assert.equal(validateSuppliers([validSupplier], ownerIdentity, []), true);
 assert.equal(validateSupplierDate('2026-12-10T00:00:00.000Z'), true);
-const isoSupplier = Object.assign({}, validSupplier, { quoteDate: '2026-12-10T00:00:00.000Z' });
-assert.equal(validateSuppliers([isoSupplier]), true);
-assert.equal(isoSupplier.quoteDate, '2026-12-10', 'ISO timestamps must be normalized to date-only before merge');
+const isoSupplier = Object.assign({}, validSupplier, { lastVerifiedAt: '2026-12-10T00:00:00.000Z' });
+assert.equal(validateSuppliers([isoSupplier], ownerIdentity, []), true);
+assert.equal(isoSupplier.lastVerifiedAt, '2026-12-10', 'ISO timestamps must be normalized to date-only before merge');
+
 assert.throws(
-  () => validateSuppliers([Object.assign({}, validSupplier, { verificationStatus: 'verified' })]),
+  () => validateSuppliers([Object.assign({}, validSupplier, { id: '=1+1' })], ownerIdentity, []),
+  /SUPPLIER_ID_INVALID/
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { phone: '=1+1' })], ownerIdentity, []),
+  /SUPPLIER_PHONE_INVALID/
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { phone: '@SUM(A1:A2)' })], ownerIdentity, []),
+  /SUPPLIER_PHONE_INVALID/
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { phone: ' +628123456789' })], ownerIdentity, []),
+  /SUPPLIER_PHONE_INVALID/
+);
+assert.equal(
+  validateSuppliers([Object.assign({}, validSupplier, { phone: '+62 812-3456-7890' })], ownerIdentity, []),
+  true,
+  'Legitimate Indonesian +62 phone numbers must remain valid'
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { email: '=1+1@example.test' })], ownerIdentity, []),
+  /SUPPLIER_EMAIL_INVALID/
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { email: '+cmd@example.test' })], ownerIdentity, []),
+  /SUPPLIER_EMAIL_INVALID/
+);
+assert.equal(
+  validateSuppliers([Object.assign({}, validSupplier, { email: 'owner+supplier@example.test' })], ownerIdentity, []),
+  true,
+  'Email plus-addressing must remain valid when the local part starts with a letter'
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { legalName: '=IMPORTXML(A1)' })], ownerIdentity, []),
+  /SUPPLIER_FORMULA_TEXT_INVALID:legalName/
+);
+
+const verifiedSupplier = Object.assign({}, validSupplier, {
+  verificationStatus: 'verified',
+  verificationSource: 'Official website and supplier quotation',
+  verifiedBy: 'spoofed@example.test',
+  evidenceReference: 'DOC-QA-001',
+  lastVerifiedAt: '2026-12-10'
+});
+assert.throws(
+  () => validateSuppliers([Object.assign({}, verifiedSupplier, { verificationSource: '' })], ownerIdentity, []),
+  /SUPPLIER_VERIFICATION_SOURCE_REQUIRED/
+);
+assert.throws(
+  () => validateSuppliers([Object.assign({}, verifiedSupplier, { evidenceReference: '' })], ownerIdentity, []),
   /SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED/
 );
 assert.throws(
-  () => validateSuppliers([Object.assign({}, validSupplier, { legalName: '=IMPORTXML(A1)' })]),
-  /SUPPLIER_FORMULA_TEXT_INVALID:legalName/
+  () => validateSuppliers([Object.assign({}, verifiedSupplier, { lastVerifiedAt: '' })], ownerIdentity, []),
+  /SUPPLIER_VERIFICATION_DATE_REQUIRED/
 );
 assert.throws(
-  () => validateSuppliers([Object.assign({}, validSupplier, {
-    quotedPrice: 125000, quoteUnit: 'lembar', currency: 'IDR', quoteDate: '2026-12-10'
-  })]),
-  /SUPPLIER_QUOTE_EVIDENCE_REQUIRED/
+  () => validateSuppliers([verifiedSupplier], null, []),
+  /SUPPLIER_VERIFIER_IDENTITY_REQUIRED/
+);
+assert.equal(validateSuppliers([verifiedSupplier], ownerIdentity, []), true);
+assert.equal(verifiedSupplier.verifiedBy, 'owner@example.test', 'Backend must set verifier from authenticated Owner identity');
+
+const priorVerified = Object.assign({}, verifiedSupplier, {
+  verifiedBy: 'previous-owner@example.test',
+  lastVerifiedAt: '2026-12-10'
+});
+const unchangedVerified = Object.assign({}, verifiedSupplier, {
+  verifiedBy: 'client-forged@example.test',
+  lastVerifiedAt: '2026-12-10'
+});
+assert.equal(validateSuppliers([unchangedVerified], ownerIdentity, [priorVerified]), true);
+assert.equal(unchangedVerified.verifiedBy, 'previous-owner@example.test', 'Existing verifier must remain immutable when the verification date is unchanged');
+
+const reverified = Object.assign({}, verifiedSupplier, { lastVerifiedAt: '2026-12-11' });
+assert.equal(validateSuppliers([reverified], ownerIdentity, [priorVerified]), true);
+assert.equal(reverified.verifiedBy, 'owner@example.test', 'A new verification date must record the authenticated Owner');
+
+const candidateWithForgedVerifier = Object.assign({}, validSupplier, { verifiedBy: 'spoofed@example.test' });
+assert.equal(validateSuppliers([candidateWithForgedVerifier], ownerIdentity, []), true);
+assert.equal(candidateWithForgedVerifier.verifiedBy, '', 'Unverified records must not accept a client-supplied verifier');
+
+assert.throws(
+  () => validateSuppliers([Object.assign({}, validSupplier, { lastVerifiedAt: '2026-02-30' })], ownerIdentity, []),
+  /SUPPLIER_DATE_INVALID:lastVerifiedAt/
 );
 assert.throws(
-  () => validateSuppliers([Object.assign({}, validSupplier, { quoteDate: '2026-02-30' })]),
-  /SUPPLIER_DATE_INVALID:quoteDate/
-);
-assert.throws(
-  () => validateSuppliers([validSupplier, validSupplier]),
+  () => validateSuppliers([validSupplier, validSupplier], ownerIdentity, []),
   /SUPPLIER_DUPLICATE_ID/
 );
 
