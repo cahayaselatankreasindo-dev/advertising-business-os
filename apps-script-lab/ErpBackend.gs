@@ -1347,7 +1347,16 @@ function erpValidateServicesBeforeMerge_(ss, incomingServices, incomingSuppliers
     ];
     textFields.forEach(function(field) {
       var value = String(service[field[0]] == null ? "" : service[field[0]]);
-      if (field[2] && !value.trim()) throw new Error("SERVICE_FIELD_REQUIRED:" + field[0]);
+      if (field[2] && !value.trim()) {
+        var existingService = existingServicesById[id];
+        var legacyValue = existingService && existingService[field[0]];
+        if (legacyValue != null && String(legacyValue).trim()) {
+          service[field[0]] = String(legacyValue);
+          value = String(legacyValue);
+        } else if (!existingService) {
+          throw new Error("SERVICE_FIELD_REQUIRED:" + field[0]);
+        }
+      }
       if (value.length > field[1]) throw new Error("SERVICE_FIELD_TOO_LONG:" + field[0]);
       if (/^\s*[=+\-@]/.test(value)) throw new Error("SERVICE_FORMULA_TEXT_INVALID:" + field[0]);
     });
