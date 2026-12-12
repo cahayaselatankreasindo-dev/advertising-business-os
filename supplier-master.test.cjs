@@ -1,0 +1,37 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const suppliers = require('./supplier-master.js');
+
+test('supplier master stores vendor-level identity and excludes item prices', () => {
+  const item = suppliers.normalizeSupplier({ id:'SUP-1', legalName:' PT Vendor A ', category:'material', productService:'Akrilik', leadTimeDays:'7', verificationStatus:'verified', unitPrice:12345, costPrice:10000 });
+  assert.equal(item.legalName, 'PT Vendor A');
+  assert.equal(item.leadTimeDays, '7');
+  assert.equal(item.verificationStatus, 'verified');
+  assert.equal(Object.hasOwn(item, 'unitPrice'), false);
+  assert.equal(Object.hasOwn(item, 'costPrice'), false);
+});
+
+test('supplier master validates required fields, email and dates', () => {
+  assert.match(suppliers.validateSupplier({}), /Nama badan usaha/);
+  assert.match(suppliers.validateSupplier({ legalName:'PT A' }), /Kategori/);
+  assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material' }), /Produk atau jasa/);
+  assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', email:'bad' }), /email/);
+  assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', nextReviewDate:'13-12-2026' }), /Tanggal tinjauan/);
+  assert.equal(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', email:'vendor@example.com', leadTimeDays:'5', nextReviewDate:'2027-01-13' }), '');
+});
+
+test('supplier master search and status filters are deterministic', () => {
+  const rows = [
+    { legalName:'PT Akrilik Jaya', category:'material', productService:'Akrilik', location:'Tangerang', verificationStatus:'verified' },
+    { legalName:'CV Laser', category:'jasa', productService:'Laser cutting', location:'Jakarta', verificationStatus:'pending' }
+  ];
+  assert.equal(suppliers.filterSuppliers(rows, 'tangerang', 'all').length, 1);
+  assert.equal(suppliers.filterSuppliers(rows, '', 'verified').length, 1);
+  assert.equal(suppliers.filterSuppliers(rows, 'laser', 'pending')[0].legalName, 'CV Laser');
+});
+
+test('supplier master escapes unsafe content before inserting it into the UI', () => {
+  assert.equal(suppliers.escapeHtml('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
+  assert.equal(suppliers.STATUS.verified, 'Terverifikasi');
+});
