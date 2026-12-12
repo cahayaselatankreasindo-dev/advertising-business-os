@@ -35,7 +35,7 @@ assert.match(erpIndex, /parsedPriceDate\.getTime\(\)/);
 assert.match(erpIndex, /item\.serviceSnapshot\.unitCostUsed=number/);
 assert.match(erpIndex, /JSON\.parse\(JSON\.stringify\(x\)\)/);
 assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
-assert.match(materialMaster, /id="mm-supplierId"/, 'Material Master must offer Supplier Master selection');
+assert.match(materialMaster, /id="mm-supplier-id"/, 'Material Master must offer Supplier Master selection');
 assert.match(materialMaster, /supplierName:supplier,supplierId:supplierId/, 'Material Master must save the selected supplier reference');
 assert.match(erpIndex, /materials: db\.materials \|\| \[\], suppliers: db\.suppliers \|\| \[\]/, 'Material Master bridge must expose Owner supplier records');
 assert.match(backend, /erpValidateServicesBeforeMerge_\(payload\.services,[\s\S]*?identity\)/);
