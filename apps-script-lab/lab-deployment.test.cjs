@@ -140,7 +140,7 @@ for (const asset of ['sync-safe.js', 'hpp-calculator.js', 'email-marketing.js', 
     'private LAB must load the pinned, versioned ' + asset + ' asset');
 }
 const salesOrderEngineCommit = 'b5809083d676211c64680f6ffd3569eadcd52360';
-const salesOrdersCommit = '4886c5b168e6819b8a863cc517f546bf517ea01a';
+const salesOrdersCommit = 'f455b8d623dd9a50bb069290904c5960e365006d';
 assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrderEngineCommit + '/lab-erp-assets/sales-order-engine.js'),
   'private LAB must load the verified Sales Order ledger engine');
 assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrdersCommit + '/lab-erp-assets/sales-orders.js'),
