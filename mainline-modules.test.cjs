@@ -34,6 +34,15 @@ test('Operations Suite validates local records and keeps invoice linked to accep
  assert.equal(ops.KINDS.length,7);
 });
 
+test('Project QC progress uses newest checkpoint date, even when an older backup row is appended later',()=>{
+ let state=ops.empty();
+ state=ops.add(state,'qc',{id:'QC-NEW',projectId:'P-1',projectName:'Project A',stage:'Fabrikasi',status:'issue',date:'2026-12-13'});
+ state=ops.add(state,'qc',{id:'QC-OLD',projectId:'P-1',projectName:'Project A',stage:'Fabrikasi',status:'done',date:'2026-12-10'});
+ const progress=ops.projectProgress(state,'P-1');
+ assert.equal(progress.done,0);
+ assert.equal(progress.issues,1);
+});
+
 test('Email Marketing requires explicit consent and never sends automatically',()=>{
  const lead={id:'L-2',name:'Brand X',email:'marketing@example.com',pic:'Budi'};
  const ledger=email.permission({},lead.email,'consented','Form persetujuan 13 Desember');
