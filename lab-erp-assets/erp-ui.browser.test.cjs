@@ -287,7 +287,17 @@ async function main() {
       extractFunction(erpHtml, 'function renderPoList()'),
       'window.__qaDb = db;',
       'window.__qaSetRole = function(role) { qaRole = role; };',
-      'window.__qaPoLines = function() { return poLines; };'
+      'window.__qaPoLines = function() { return poLines; };',
+      'window.renderServiceSupplierOptions = renderServiceSupplierOptions;',
+      'window.updateServiceSupplierName = updateServiceSupplierName;',
+      'window.cancelServiceEdit = cancelServiceEdit;',
+      'window.renderServices = renderServices;',
+      'window.editService = editService;',
+      'window.addService = addService;',
+      'window.renderPurchasing = renderPurchasing;',
+      'window.addPoLine = addPoLine;',
+      'window.createPurchaseOrder = createPurchaseOrder;',
+      '})();'
     ].join('\n');
     await page.addScriptTag({ content: servicePurchasingHarness });
 
