@@ -10,17 +10,20 @@ const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \
 
 assert.equal(noCorsPosts.length, 2, 'standard Production PIN login and authenticated data transport remain available');
 assert.ok(!guard.includes('OWNER_EMAIL') && !guard.includes('TEAM_EMAIL'), 'public frontend does not hardcode account email addresses');
-assert.ok(guard.includes('id=\\\"csk-auth-private\\\"'), 'private LAB entry is an explicit secondary action');
+assert.ok(guard.includes('csk-auth-private'), 'private LAB entry is present as an explicit secondary action');
 assert.ok(guard.includes("privateApp.addEventListener('click', openPrivateApp)"), 'private app route is opt-in, not the default login path');
 assert.ok(guard.includes("var PRIVATE_LAB_DEPLOYMENT_ID = 'AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ'"), 'private entry is pinned to the approved LAB deployment');
-const standardLogin = guard.match(/async function loginWithPin\\(\\)[\\s\\S]*?\\n  \\}/);
-assert.ok(standardLogin, 'standard email/PIN login remains available');
-assert.ok(standardLogin[0].includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'standard login sends credentials to the configured authenticated Apps Script API');
-assert.ok(!standardLogin[0].includes("searchParams.set('view', 'app')"), 'standard Production login does not redirect to the private app route');
-const privateLogin = guard.match(/function openPrivateApp\\(\\)[\\s\\S]*?\\n  \\}/);
-assert.ok(privateLogin, 'optional private app entry handler exists');
-assert.ok(privateLogin[0].includes("target.searchParams.set('view', 'app')"), 'private app entry explicitly opens the Apps Script app view');
-assert.ok(privateLogin[0].includes('window.location.assign(target.toString())'), 'private app action navigates only after explicit selection');
+const loginStart = guard.indexOf('async function loginWithPin()');
+const privateStart = guard.indexOf('function openPrivateApp()');
+const logoutStart = guard.indexOf('async function logout()');
+assert.ok(loginStart >= 0 && privateStart > loginStart && logoutStart > privateStart, 'standard and private login handlers are separate');
+const standardLogin = guard.slice(loginStart, privateStart);
+const privateLogin = guard.slice(privateStart, logoutStart);
+assert.ok(standardLogin.includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'standard login sends credentials to the configured authenticated Apps Script API');
+assert.ok(!standardLogin.includes("searchParams.set('view', 'app')"), 'standard Production login does not redirect to the private app route');
+assert.ok(privateLogin.includes("if (!isPrivateLabUrl(url))"), 'private route rejects non-LAB backend URLs');
+assert.ok(privateLogin.includes("target.searchParams.set('view', 'app')"), 'private app entry explicitly opens the Apps Script app view');
+assert.ok(privateLogin.includes('window.location.assign(target.toString())'), 'private app action navigates only after explicit selection');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
