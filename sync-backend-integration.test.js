@@ -662,7 +662,7 @@ test('compare-and-set reads each affected sheet once per bounded batch', () => {
     'CAS must read the Leads sheet once, not once per record');
 });
 
-test('Team token cannot read or mutate private modules and cannot trigger Owner automation', () => {
+test('Team token cannot read private modules, write private modules, or mark a lead Deal Won', () => {
   const api = createBackend();
   const props = api.sandbox.PropertiesService.getScriptProperties();
   const ownerToken = 'TEST_ONLY_OWNER_TOKEN_2026_SAFE';
@@ -700,7 +700,11 @@ test('Team token cannot read or mutate private modules and cannot trigger Owner 
     action:'sync_all',token:teamToken,leads:[wonLead],
     expectedRecords:{Leads:{[wonLead.id]:null}}
   });
-  assert.equal(teamWon.status,'success');
+  assert.equal(teamWon.status,'error');
+  assert.equal(teamWon.code,'FORBIDDEN',
+    'Team cannot promote a lead to Deal Won; this action is Owner-only');
+  assert.equal(api.tables.Leads.getLastRow(),1,
+    'a Team Deal Won attempt must be rejected before the lead is saved');
   assert.equal(api.tables.Projects.getLastRow(),1,
     'Team lead changes must not run Owner-only project automation');
   assert.equal(api.tables.Finance.getLastRow(),1,
