@@ -153,6 +153,8 @@ assert.match(erpIndex, /id="svc-price-date"/);
 assert.match(erpIndex, /select\.disabled=!owner/);
 assert.match(erpIndex, /source\.disabled=!owner/);
 assert.match(erpIndex, /date\.disabled=!owner/);
+assert.match(erpIndex, /costInput\.disabled=!isOwnerSession\(\)&&!!\(item\.supplierId\|\|item\.supplierName\)/);
+assert.match(erpIndex, /Number\(service\.costPrice\)>0/);
 assert.match(erpIndex, /serviceSnapshot:\{supplierId:service\.supplierId\|\|''/);
 assert.match(backend, /SERVICE_SUPPLIER_FIELDS_OWNER_ONLY/);
 assert.match(backend, /erpValidateServicesBeforeMerge_\(ss, payload\.services, payload\.suppliers \|\| \[\], identity\)/);
