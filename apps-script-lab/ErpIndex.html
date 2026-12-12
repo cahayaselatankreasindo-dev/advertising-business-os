@@ -692,7 +692,7 @@
       <section id="page-purchasing" class="page-content hidden space-y-6">
         <div><span class="inline-flex px-2 py-1 rounded bg-orange-100 text-orange-800 text-[10px] font-bold uppercase">Pengadaan</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Purchasing & Purchase Order</h1><p class="text-sm text-slate-500">Buat PO dari kebutuhan material proyek dan pantau status pengadaan.</p></div>
         <div class="bg-white border rounded-xl p-4 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select><input id="po-supplier" class="p-2 border rounded-lg text-sm" placeholder="Nama supplier"><input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2"><select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select><select id="po-supplier-id" class="p-2 border rounded-lg text-sm" aria-label="Supplier terverifikasi"><option value="">Pilih supplier terverifikasi (opsional)</option></select><input id="po-supplier" class="p-2 border rounded-lg text-sm" placeholder="Nama supplier manual jika belum ada di Master"><input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></div>
           <div class="flex flex-wrap gap-2"><select id="po-material" class="p-2 border rounded-lg text-sm flex-1 min-w-40"></select><input id="po-qty" type="number" min="0.01" step="0.01" value="1" class="p-2 border rounded-lg w-24 text-sm"><button onclick="addPoLine()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm">Tambah Material</button></div>
           <div id="po-lines" class="space-y-2"></div>
           <div class="flex flex-wrap items-center justify-between gap-3"><b id="po-total">Total: Rp 0</b><button onclick="createPurchaseOrder()" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-semibold">Buat Purchase Order</button></div>
@@ -2238,7 +2238,24 @@
     let poLines=[];
     function renderPurchasing() {
       db.purchaseOrders=db.purchaseOrders||[];
+      db.suppliers=db.suppliers||[];
       const p=document.getElementById('po-project'); if(p)p.innerHTML='<option value="">Pilih proyek</option>'+db.projects.map(x=>'<option value="'+escapeInvoiceHtml(x.id)+'">'+escapeInvoiceHtml(x.title||x.id)+'</option>').join('');
+      const supplierSelect=document.getElementById('po-supplier-id'),supplierInput=document.getElementById('po-supplier');
+      if(supplierSelect){
+        const selected=supplierSelect.value;
+        const verifiedSuppliers=db.suppliers.filter(x=>String(x.verificationStatus||'').toLowerCase()==='verified');
+        supplierSelect.innerHTML='<option value="">Pilih supplier terverifikasi (opsional)</option>'+verifiedSuppliers.map(x=>'<option value="'+escapeInvoiceHtml(x.id)+'">'+escapeInvoiceHtml(x.displayName||x.legalName||x.id)+'</option>').join('');
+        supplierSelect.value=verifiedSuppliers.some(x=>String(x.id)===selected)?selected:'';
+        if(!supplierSelect.dataset.bound){
+          supplierSelect.addEventListener('change',function(){
+            const selectedSupplier=db.suppliers.find(x=>String(x.id)===String(this.value));
+            supplierInput.value=selectedSupplier?(selectedSupplier.displayName||selectedSupplier.legalName||''):'';
+            supplierInput.readOnly=!!selectedSupplier;
+          });
+          supplierSelect.dataset.bound='1';
+        }
+        if(supplierInput)supplierInput.readOnly=!!supplierSelect.value;
+      }
       const m=document.getElementById('po-material'); if(m)m.innerHTML=(db.materials||[]).filter(isMaterialSelectable).map(x=>'<option value="'+escapeInvoiceHtml(x.id)+'">'+escapeInvoiceHtml(x.sku||x.name)+' · '+escapeInvoiceHtml(x.name)+' · '+formatRp(Number(x.purchasePrice)||Number(x.unitPrice))+'/'+escapeInvoiceHtml(x.purchaseUnit||x.unit)+'</option>').join('');
       const d=document.getElementById('po-date'); if(d&&!d.value)d.value=new Date().toISOString().slice(0,10);
       renderPoLines(); renderPoList();
@@ -2264,11 +2281,16 @@
       document.getElementById('po-total').innerText='Total: '+formatRp(poLines.reduce((s,x)=>s+x.subtotal,0));
     }
     function createPurchaseOrder() {
-      const projectId=document.getElementById('po-project').value, project=db.projects.find(x=>x.id===projectId), supplier=document.getElementById('po-supplier').value.trim();
-      if(!project||!supplier||!poLines.length)return showToast('Pilih proyek, isi supplier, dan tambahkan material.',true);
+      const projectId=document.getElementById('po-project').value, project=db.projects.find(x=>x.id===projectId);
+      const supplierSelect=document.getElementById('po-supplier-id'),supplierInput=document.getElementById('po-supplier');
+      const supplierId=supplierSelect?String(supplierSelect.value||'').trim():'';
+      const masterSupplier=(db.suppliers||[]).find(x=>String(x.id)===supplierId);
+      const supplier=masterSupplier?String(masterSupplier.displayName||masterSupplier.legalName||'').trim():supplierInput.value.trim();
+      if(!project||!supplier||!poLines.length)return showToast('Pilih proyek, supplier terverifikasi atau isi nama supplier manual, dan tambahkan material.',true);
+      if(supplierId&&!masterSupplier)return showToast('Supplier Master tidak ditemukan. Muat ulang data lalu coba lagi.',true);
       const total=poLines.reduce((s,x)=>s+x.subtotal,0), now=new Date().toISOString();
-      const record={id:'QA-LAB-PO-CSK-'+Date.now(),projectId,projectName:project.title||'',supplier,date:document.getElementById('po-date').value||now.slice(0,10),items:poLines.map(x=>({...x})),total,status:'draft',inventoryControlVersion:1,createdAt:now,updatedAt:now};
-      db.purchaseOrders.push(record); poLines=[]; document.getElementById('po-supplier').value=''; saveDB(); renderPurchasing(); showToast('Purchase Order tersimpan.');
+      const record={id:'QA-LAB-PO-CSK-'+Date.now(),projectId,projectName:project.title||'',supplier,supplierId,date:document.getElementById('po-date').value||now.slice(0,10),items:poLines.map(x=>({...x})),total,status:'draft',inventoryControlVersion:1,createdAt:now,updatedAt:now};
+      db.purchaseOrders.push(record); poLines=[]; if(supplierSelect)supplierSelect.value=''; supplierInput.value=''; supplierInput.readOnly=false; saveDB(); renderPurchasing(); showToast('Purchase Order tersimpan.');
     }
     function getPoReceiptProgress(po) {
       const expected={};
