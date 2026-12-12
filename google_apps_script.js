@@ -78,6 +78,10 @@ var FIELD_MAP = {
     headers: ["ID", "Nama", "Satuan", "HargaSatuan", "UpdatedAt"],
     fields: ["id", "name", "unit", "unitPrice", "updatedAt"]
   },
+  Suppliers: {
+    headers: ["ID","NamaBadanUsaha","NamaTampilan","Kategori","ProdukJasa","SpesifikasiTeknis","PIC","Telepon","Email","SumberKontak","Lokasi","CakupanPengiriman","MOQ","LeadTimeHari","SyaratPembayaran","SyaratPengiriman","CatatanKualitas","RiwayatCacat","TanggalOrderTerakhir","ReferensiProyek","PICInternal","StatusVerifikasi","SumberVerifikasi","DiverifikasiOleh","TanggalVerifikasi","TinjauanBerikutnya","ReferensiBukti","Catatan","UpdatedAt"],
+    fields: ["id","legalName","displayName","category","productService","technicalSpec","contactPerson","phone","email","contactSource","location","deliveryCoverage","moq","leadTimeDays","paymentTerms","freightTerms","qualityNotes","defectHistory","lastOrderDate","projectReference","internalOwner","verificationStatus","verificationSource","verifiedBy","lastVerifiedAt","nextReviewDate","evidenceReference","notes","updatedAt"]
+  },
   Cost_Sheets: {
     headers: ["ID", "ProjectID", "NamaProyek", "ItemsJSON", "MaterialTotal", "TenagaKerja", "BiayaLain", "Margin", "TotalHPP", "HargaPenawaran", "EstimasiLaba", "UpdatedAt"],
     fields: ["id", "projectId", "projectName", "itemsJson", "materialTotal", "labor", "other", "margin", "total", "price", "profit", "updatedAt"]
@@ -705,6 +709,7 @@ function doPost(e) {
         if (payload.memory)         mergeSummary.Memory          = mergeSheet(ss, "Memory", payload.memory);
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
         if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
+        if (payload.suppliers)      mergeSummary.Suppliers       = mergeSheet(ss, "Suppliers", payload.suppliers);
         if (payload.costSheets) mergeSummary.Cost_Sheets = mergeSheet(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.services) mergeSummary.Services = mergeSheet(ss, "Services", payload.services);
         if (payload.purchaseOrders) mergeSummary.Purchase_Orders = mergeSheet(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
