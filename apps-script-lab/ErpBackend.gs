@@ -1866,7 +1866,7 @@ function erpValidateSuppliersBeforeMerge_(incomingSuppliers, identity, existingS
 }
 
 // Service costs linked to a supplier must carry item-level price provenance.
-// Supplier names are derived from the Supplier Master; clients cannot forge the display name.
+// Supplier names are derived from the Supplier Master; clients cannot forge the linked display name.
 function erpValidateServicesBeforeMerge_(incomingServices, supplierRows, existingServices) {
   if (!Array.isArray(incomingServices)) throw new Error("INVALID_SERVICES");
   var suppliersById = Object.create(null);
@@ -1879,65 +1879,70 @@ function erpValidateServicesBeforeMerge_(incomingServices, supplierRows, existin
   });
   var seen = Object.create(null);
   incomingServices.forEach(function(service) {
-    if (!service) throw new Error("INVALID_SERVICE");
-    var id = String(service.id || "");
-    if (!/^QA-LAB-SVC-[A-Z0-9][A-Z0-9_-]{0,80}$/.test(id)) throw new Error("SERVICE_ID_INVALID");
+    if (!service || typeof service !== "object" || Array.isArray(service)) {
+      throw new Error("INVALID_SERVICE");
+    }
+    var id = String(service.id || "").trim();
+    if (!id || id.length > 120 || /^\s*[=+\-@]/.test(id)) {
+      throw new Error("SERVICE_ID_INVALID");
+    }
     if (seen[id]) throw new Error("SERVICE_DUPLICATE_ID:" + id);
     seen[id] = true;
 
     var textFields = [
-      ["name", 180, true], ["category", 80, true], ["spec", 1000, false],
-      ["unit", 40, false], ["supplierName", 180, false],
-      ["priceSource", 500, false], ["notes", 1000, false]
+      ["name", 180], ["category", 80], ["spec", 1000], ["unit", 40],
+      ["supplierName", 180], ["priceSource", 500], ["notes", 1000]
     ];
     textFields.forEach(function(field) {
       var value = String(service[field[0]] == null ? "" : service[field[0]]);
-      if (field[2] && !value.trim()) throw new Error("SERVICE_FIELD_REQUIRED:" + field[0]);
       if (value.length > field[1]) throw new Error("SERVICE_FIELD_TOO_LONG:" + field[0]);
       if (/^\s*[=+\-@]/.test(value)) throw new Error("SERVICE_FORMULA_TEXT_INVALID:" + field[0]);
     });
 
-    var basePrice = Number(service.basePrice);
+    var basePriceValue = service.basePrice;
+    if (basePriceValue !== undefined && basePriceValue !== null && String(basePriceValue).trim() !== "") {
+      var basePrice = Number(basePriceValue);
+      if (!Number.isFinite(basePrice) || basePrice < 0) throw new Error("SERVICE_BASE_PRICE_INVALID");
+    }
     var costPrice = Number(service.costPrice == null || service.costPrice === "" ? 0 : service.costPrice);
-    if (!Number.isSafeInteger(basePrice) || basePrice <= 0) throw new Error("SERVICE_BASE_PRICE_INVALID");
-    if (!Number.isSafeInteger(costPrice) || costPrice < 0) throw new Error("SERVICE_COST_PRICE_INVALID");
-
-    var recordType = String(service.recordType || "service").toLowerCase();
-    if (["service", "product"].indexOf(recordType) < 0) throw new Error("SERVICE_RECORD_TYPE_INVALID");
-    service.recordType = recordType;
-
-    var status = String(service.status || "active").toLowerCase();
-    if (["active", "inactive"].indexOf(status) < 0) throw new Error("SERVICE_STATUS_INVALID");
-    service.status = status;
+    if (!Number.isFinite(costPrice) || costPrice < 0) throw new Error("SERVICE_COST_PRICE_INVALID");
 
     var supplierId = String(service.supplierId || "").trim();
+    if (supplierId.length > 120 || /^\s*[=+\-@]/.test(supplierId)) {
+      throw new Error("SERVICE_SUPPLIER_ID_INVALID");
+    }
     var supplier = supplierId ? suppliersById[supplierId] : null;
     if (supplierId && !supplier) throw new Error("SERVICE_SUPPLIER_NOT_FOUND");
     if (supplier && String(supplier.verificationStatus || "").toLowerCase() === "inactive") {
       var prior = existingById[id];
-      if (!prior || String(prior.supplierId || "") !== supplierId) throw new Error("SERVICE_SUPPLIER_INACTIVE");
+      if (!prior || String(prior.supplierId || "") !== supplierId) {
+        throw new Error("SERVICE_SUPPLIER_INACTIVE");
+      }
     }
-    service.supplierName = supplier
-      ? String(supplier.displayName || supplier.legalName || "")
-      : String(service.supplierName || "").trim();
 
     var priceSource = String(service.priceSource || "").trim();
     var priceDate = String(service.priceDate || "").trim();
-    if (priceSource && priceDate && !/^\d{4}-\d{2}-\d{2}$/.test(priceDate)) {
-      throw new Error("SERVICE_PRICE_DATE_INVALID");
+    if (supplierId && costPrice > 0 && !priceSource && !priceDate) {
+      throw new Error("SERVICE_PRICE_PROVENANCE_REQUIRED");
+    }
+    if ((priceSource && !priceDate) || (!priceSource && priceDate)) {
+      throw new Error("SERVICE_PRICE_PROVENANCE_INCOMPLETE");
     }
     if (priceDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)) {
+        throw new Error("SERVICE_PRICE_DATE_INVALID");
+      }
       var parsedPriceDate = new Date(priceDate + "T00:00:00Z");
       if (isNaN(parsedPriceDate.getTime()) || parsedPriceDate.toISOString().slice(0, 10) !== priceDate) {
         throw new Error("SERVICE_PRICE_DATE_INVALID");
       }
     }
-    if ((priceSource && !priceDate) || (!priceSource && priceDate)) {
-      throw new Error("SERVICE_PRICE_PROVENANCE_INCOMPLETE");
+    if (supplier) {
+      service.supplierName = String(supplier.displayName || supplier.legalName || "");
+    } else {
+      service.supplierName = String(service.supplierName || "").trim();
     }
-    if (supplierId && costPrice > 0 && (!priceSource || !priceDate)) {
-      throw new Error("SERVICE_PRICE_PROVENANCE_REQUIRED");
-    }
+    service.supplierId = supplierId;
     service.priceSource = priceSource;
     service.priceDate = priceDate;
   });
