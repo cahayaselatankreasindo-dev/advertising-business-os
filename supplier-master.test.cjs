@@ -19,6 +19,8 @@ test('supplier master validates required fields, email and dates', () => {
   assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', email:'bad' }), /email/);
   assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', nextReviewDate:'13-12-2026' }), /Tanggal tinjauan/);
   assert.equal(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', email:'vendor@example.com', leadTimeDays:'5', nextReviewDate:'2027-01-13' }), '');
+  assert.match(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', verificationStatus:'verified' }), /referensi bukti/);
+  assert.equal(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', verificationStatus:'verified', verificationSource:'Invoice vendor' }), '');
 });
 
 test('supplier master search and status filters are deterministic', () => {
@@ -34,4 +36,12 @@ test('supplier master search and status filters are deterministic', () => {
 test('supplier master escapes unsafe content before inserting it into the UI', () => {
   assert.equal(suppliers.escapeHtml('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
   assert.equal(suppliers.STATUS.verified, 'Terverifikasi');
+});
+
+test('supplier master protects Owner-only cloud write and requires verified read-back', () => {
+  const fs = require('node:fs');
+  const source = fs.readFileSync('./supplier-master.js', 'utf8');
+  assert.match(source, /page === 'suppliers' && !isOwner\(\)/);
+  assert.match(source, /await root\.CSKAuth\.sync\(false\)/);
+  assert.match(source, /Supplier terverifikasi wajib memiliki sumber verifikasi/);
 });
