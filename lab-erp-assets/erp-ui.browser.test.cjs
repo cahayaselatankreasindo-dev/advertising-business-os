@@ -245,6 +245,7 @@ async function main() {
     });
 
     const servicePurchasingHarness = [
+      '(() => {',
       'const db = {',
       '  suppliers: [',
       '    { id: "QA-LAB-SUP-001", legalName: "PT Vendor Alfa", displayName: "Vendor Alfa Terverifikasi", verificationStatus: "verified" },',
@@ -291,7 +292,7 @@ async function main() {
     await page.addScriptTag({ content: servicePurchasingHarness });
 
     // Services: Owner can link a supplier and capture item-level price provenance.
-    await page.evaluate(() => renderServices());
+    await page.evaluate(() => window.renderServices());
     const serviceSupplier = page.locator('#svc-supplierId');
     await serviceSupplier.selectOption('QA-LAB-SUP-001');
     assert.equal(await page.locator('#svc-supplierName').inputValue(), 'Vendor Alfa Terverifikasi',
@@ -342,7 +343,7 @@ async function main() {
     // Purchasing: only verified suppliers appear, and the selected SupplierID resolves canonically.
     await page.evaluate(() => {
       window.__qaSetRole('owner');
-      renderPurchasing();
+      window.renderPurchasing();
     });
     const poSupplier = page.locator('#po-supplier-id');
     const poSupplierOptions = await poSupplier.locator('option').allTextContents();
