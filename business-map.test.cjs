@@ -440,7 +440,7 @@ test('ordinary draft invoices are disclosed but do not count as ledger anomalies
 
 
 test('PWA cache is versioned for the new Business Map asset', function () {
-  assert.match(serviceWorker, /csk-business-os-v\\d+\\.\\d+\\.\\d+/);
+  assert.match(serviceWorker, /csk-business-os-v\d+\.\d+\.\d+/);
   assert.ok(serviceWorker.includes("'./business-map.js'"));
 });
 
