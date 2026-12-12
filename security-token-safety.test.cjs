@@ -60,9 +60,9 @@ assert.equal(roleContext.isTeamDealMutation_('owner', 'Leads', 'won'), false);
 const syncCase = backend.slice(backend.indexOf('case \\"sync_all\\":'), backend.indexOf('case \\"delete\\":'));
 const insertCase = backend.slice(backend.indexOf('case \\"insert\\":'), backend.indexOf('case \\"update_status\\":'));
 const updateCase = backend.slice(backend.indexOf('case \\"update_status\\":'), backend.indexOf('case \\"send_cold_email\\":'));
-assert.match(syncCase, /isTeamDealMutation_\\(role, 'Leads'/, 'Team sync cannot submit a won Lead');
-assert.match(insertCase, /isTeamDealMutation_\\(role, sheetName, data\\.status\\)/, 'Team cannot insert a won Lead');
-assert.match(updateCase, /isTeamDealMutation_\\(role, sheetName, status\\)/, 'Team cannot update a Lead to won');
+assert.ok(syncCase.includes("isTeamDealMutation_(role, 'Leads'"), 'Team sync cannot submit a won Lead');
+assert.ok(insertCase.includes('isTeamDealMutation_(role, sheetName, data.status)'), 'Team cannot insert a won Lead');
+assert.ok(updateCase.includes('isTeamDealMutation_(role, sheetName, status)'), 'Team cannot update a Lead to won');
 
 const deleteCase = backend.slice(backend.indexOf('case "delete":'), backend.indexOf('case "insert":'));
 assert.match(deleteCase, /isOwnerOnlyAction_\(role\)/, 'record deletion is Owner-only');
