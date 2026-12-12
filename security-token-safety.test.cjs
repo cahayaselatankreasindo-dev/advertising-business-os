@@ -44,11 +44,9 @@ function extractFunction(source, name) {
 
 const roleContext = {};
 vm.createContext(roleContext);
-vm.runInContext([
-  extractFunction(backend, 'isDealMenang'),
-  extractFunction(backend, 'isOwnerOnlyAction_'),
-  extractFunction(backend, 'isTeamDealMutation_')
-].join('\n'), roleContext);
+vm.runInContext(extractFunction(backend, 'isDealMenang'), roleContext);
+vm.runInContext(extractFunction(backend, 'isOwnerOnlyAction_'), roleContext);
+vm.runInContext(extractFunction(backend, 'isTeamDealMutation_'), roleContext);
 assert.equal(roleContext.isOwnerOnlyAction_('owner'), false);
 assert.equal(roleContext.isOwnerOnlyAction_('team'), true);
 assert.equal(roleContext.isTeamDealMutation_('team', 'Leads', 'won'), true);
