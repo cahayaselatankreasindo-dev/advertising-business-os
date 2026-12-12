@@ -24,7 +24,7 @@ assert.ok(erpIndex.includes('id="svc-supplierId"'), 'Services editor must select
 assert.ok(erpIndex.includes('id="svc-price-source"'), 'Services editor must capture cost source');
 assert.ok(erpIndex.includes('id="svc-price-date"'), 'Services editor must capture cost source date');
 assert.ok(erpIndex.includes('serviceSnapshot:{supplierId:service.supplierId'), 'HPP service line must snapshot supplier and price provenance');
-assert.ok(erpIndex.includes('materialSnapshot:{sku:material.sku') && erpIndex.includes('supplierId:material.supplierId'), 'HPP material line must snapshot supplier identity and price provenance');
+assert.ok(erpIndex.includes('materialSnapshot:{supplierId:material.supplierId') && erpIndex.includes('priceSource:material.priceSource') && erpIndex.includes('priceDate:material.priceDate'), 'HPP material line must snapshot supplier identity and price provenance');
 assert.ok(erpIndex.includes('suppliers: db.suppliers || []'), 'Material Master bridge must expose Supplier Master rows');
 assert.match(erpIndex, /select\.disabled=!owner/);
 assert.match(erpIndex, /input\.disabled=!owner/);
