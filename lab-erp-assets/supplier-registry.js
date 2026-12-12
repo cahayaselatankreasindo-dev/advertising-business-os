@@ -87,18 +87,6 @@
       if (value.length > limits[key]) errors.push(key + ' melebihi batas ' + limits[key] + ' karakter.');
       if (/^\s*=/.test(value)) errors.push(key + ' tidak boleh berisi formula spreadsheet.');
     });
-    [
-      ['name', item.name], ['category', item.category], ['productsServices', item.productsServices],
-      ['specification', item.specification], ['contactPerson', item.contactPerson],
-      ['phone', item.phone], ['email', item.email], ['sourceOfContact', item.sourceOfContact],
-      ['location', item.location], ['deliveryCoverage', item.deliveryCoverage],
-      ['paymentTerms', item.paymentTerms], ['freightTerms', item.freightTerms],
-      ['qualityNotes', item.qualityNotes], ['reliabilityNotes', item.reliabilityNotes],
-      ['verificationSource', item.verificationSource], ['verifiedBy', item.verifiedBy],
-      ['notes', item.notes]
-    ].forEach(function (pair) {
-      if (/^\s*=/.test(text(pair[1]))) errors.push(pair[0] + ' tidak boleh berisi formula spreadsheet.');
-    });
     return { valid: errors.length === 0, errors: errors };
   }
 
