@@ -2218,6 +2218,11 @@
           return '<option value="'+escapeInvoiceHtml(id)+'" '+(inactive&&id!==current?'disabled':'')+'>'+escapeInvoiceHtml(label)+'</option>';
         }).join('');
       select.value=current;
+      const owner=isOwnerSession();
+      select.disabled=!owner;
+      ['svc-supplierName','svc-price-source','svc-price-date'].forEach(id=>{
+        const input=document.getElementById(id);if(input)input.disabled=!owner;
+      });
     }
 
     function updateServiceSupplierName() {
@@ -2231,6 +2236,7 @@
       ['svc-name','svc-category','svc-spec','svc-unit','svc-cost','svc-price','svc-supplierName','svc-price-source','svc-price-date'].forEach(id=>{
         const node=document.getElementById(id);if(node)node.value='';
       });
+      const costInput=document.getElementById('svc-cost');if(costInput)costInput.disabled=false;
       renderServiceSupplierOptions('');
       editingServiceId='';
       const submit=document.getElementById('svc-submit-button');
@@ -2267,6 +2273,8 @@
       document.getElementById('svc-spec').value=item.spec||'';
       document.getElementById('svc-unit').value=item.unit||'job';
       document.getElementById('svc-cost').value=Number(item.costPrice)||0;
+      const costInput=document.getElementById('svc-cost');
+      costInput.disabled=!isOwnerSession()&&!!(item.supplierId||item.supplierName);
       document.getElementById('svc-price').value=Number(item.basePrice)||0;
       document.getElementById('svc-supplierName').value=item.supplierName||'';
       document.getElementById('svc-price-source').value=item.priceSource||'';
@@ -2286,20 +2294,20 @@
       const unit=document.getElementById('svc-unit').value.trim()||'job';
       const basePrice=Number(document.getElementById('svc-price').value);
       const costPrice=Number(document.getElementById('svc-cost').value||0);
+      const existing=editingServiceId?(db.services||[]).find(x=>String(x.id)===editingServiceId):null;
       const supplierId=document.getElementById('svc-supplierId').value.trim();
       const supplier=(db.suppliers||[]).find(x=>String(x.id)===supplierId);
       const supplierName=document.getElementById('svc-supplierName').value.trim();
       const priceSource=document.getElementById('svc-price-source').value.trim();
       const priceDate=document.getElementById('svc-price-date').value.trim();
       if(!name||!category||!Number.isSafeInteger(basePrice)||basePrice<=0||!Number.isSafeInteger(costPrice)||costPrice<0)return showToast('Lengkapi nama, kategori, harga jual, dan biaya dasar layanan.',true);
-      if(supplierId&&!supplier)return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia atau kosongkan tautannya.',true);
+      if(supplierId&&!supplier&&(!existing||String(existing.supplierId||'')!==supplierId))return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia atau kosongkan tautannya.',true);
       if(supplierId&&String(supplier.verificationStatus||'').toLowerCase()==='inactive'&&(!editingServiceId||String((db.services||[]).find(x=>String(x.id)===editingServiceId)?.supplierId||'')!==supplierId))return showToast('Supplier inactive tidak dapat ditautkan ke layanan baru.',true);
       if((priceSource&&!priceDate)||(!priceSource&&priceDate))return showToast('Sumber biaya dan tanggal sumber harus diisi berpasangan.',true);
       if(supplierId&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang tertaut ke supplier wajib memiliki sumber dan tanggal harga.',true);
       if(priceDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(priceDate)||new Date(priceDate+'T00:00:00Z').toISOString().slice(0,10)!==priceDate))return showToast('Tanggal sumber harga tidak valid.',true);
       const now=new Date().toISOString();
       db.services=db.services||[];
-      const existing=editingServiceId?(db.services||[]).find(x=>String(x.id)===editingServiceId):null;
       if(editingServiceId&&!existing)return showToast('Layanan yang akan diperbarui tidak ditemukan.',true);
       const record={
         id:existing?existing.id:'QA-LAB-SVC-'+Date.now(),
@@ -2307,7 +2315,7 @@
         name,category,recordType:existing?existing.recordType||'service':'service',
         spec,unit,basePrice,costPrice,
         supplierId:supplierId||'',
-        supplierName:supplier?String(supplier.displayName||supplier.legalName||''):supplierName,
+        supplierName:supplier?String(supplier.displayName||supplier.legalName||''):(existing&&String(existing.supplierId||'')===supplierId?String(existing.supplierName||''):supplierName),
         priceSource,priceDate,
         costingMethod:existing?existing.costingMethod||'service_unit':'service_unit',
         status:existing?existing.status||'active':'active',
