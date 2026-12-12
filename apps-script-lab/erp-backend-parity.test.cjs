@@ -414,9 +414,12 @@ preflightFailure = '';
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => eventOrder.push('validate:finance'));
 setBackendGlobal('erpValidateMaterialsBeforeMerge_', () => eventOrder.push('validate:materials'));
 setBackendGlobal('erpValidateSuppliersBeforeMerge_', () => eventOrder.push('validate:suppliers'));
+let validatedServiceBatch = null;
 setBackendGlobal('erpValidateServicesBeforeMerge_', (...args) => {
   eventOrder.push('validate:services');
-  return backendServiceValidator(...args);
+  const result = backendServiceValidator(...args);
+  validatedServiceBatch = args[0].map(service => Object.assign({}, service));
+  return result;
 });
 setBackendGlobal('erpValidatePurchaseOrderReceiptStatuses_', () => eventOrder.push('validate:purchaseOrders'));
 setBackendGlobal('erpValidateInventoryTransactionsBeforeMerge_', () => eventOrder.push('validate:inventoryTransactions'));
@@ -472,8 +475,8 @@ const fullSyncPayload = {
       }
     }]
   }],
-  services: [{ id: 'QA-LAB-SVC-COMMIT', name: 'Service Test', category: 'Jasa', basePrice: 100000, costPrice: 0, unit: 'job', recordType: 'service', status: 'active' }],
-  suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
+  services: [{ id: 'QA-LAB-SVC-COMMIT', name: 'Service Test', category: 'Jasa', basePrice: 150000, costPrice: 75000, unit: 'job', recordType: 'service', status: 'active', supplierId: 'QA-LAB-SUP-COMMIT', supplierName: 'Forged client label', priceSource: 'Quotation Q-SVC-001', priceDate: '2026-12-13' }],
+  suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', displayName: 'Verified Supplier Test', category: 'fabrication', productService: 'Printing', verificationStatus: 'verified' }],
   purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
   salesOrders: [{ id: 'SO-QA-LAB-COMMIT-01' }],
   inventoryTransactions: [{ id: 'QA-LAB-ITX-COMMIT' }],
@@ -584,6 +587,13 @@ const fullSyncResult = JSON.parse(backendErpDoPost({
   postData: { contents: JSON.stringify(fullSyncPayload) }
 }).getContent());
 assert.equal(fullSyncResult.status, 'success');
+assert.equal(validatedServiceBatch.length, 1);
+assert.equal(validatedServiceBatch[0].supplierName, 'Verified Supplier Test',
+  'Safe Sync must resolve the service supplier from the same incoming Supplier Master batch');
+assert.equal(validatedServiceBatch[0].priceSource, 'Quotation Q-SVC-001');
+assert.equal(validatedServiceBatch[0].priceDate, '2026-12-13');
+assert.equal(validatedServiceBatch[0].basePrice, 150000);
+assert.equal(validatedServiceBatch[0].costPrice, 75000);
 assert.ok(capturedCostSheet && typeof capturedCostSheet.itemsJson === 'string',
   'Cost_Sheets sync must serialize nested HPP items into ItemsJSON');
 const persistedServiceSnapshot = JSON.parse(capturedCostSheet.itemsJson)[0].serviceSnapshot;
