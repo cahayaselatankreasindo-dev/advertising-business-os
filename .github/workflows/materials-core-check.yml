@@ -1,0 +1,27 @@
+name: CSK Materials Master core checks
+on:
+  pull_request:
+    paths:
+      - 'materials-core.js'
+      - 'materials-core.test.cjs'
+      - '.github/workflows/materials-core-check.yml'
+  push:
+    branches:
+      - 'feat/materials-master-core-20261213'
+    paths:
+      - 'materials-core.js'
+      - 'materials-core.test.cjs'
+      - '.github/workflows/materials-core-check.yml'
+jobs:
+  materials-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate module syntax
+        run: node --check materials-core.js
+      - name: Run Materials Master regression tests
+        run: node --test materials-core.test.cjs
