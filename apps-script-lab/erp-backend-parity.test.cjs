@@ -479,7 +479,7 @@ const fullSyncPayload = {
   marketingSpend: [{ id: 'QA-LAB-MKT-COMMIT' }],
   materials: [{ id: 'QA-LAB-MAT-COMMIT' }],
   costSheets: [{ id: 'QA-LAB-COST-COMMIT' }],
-  services: [{ id: 'QA-LAB-SVC-COMMIT' }],
+  services: [{ id: 'QA-LAB-SVC-COMMIT', name: 'Service Test', category: 'Jasa', basePrice: 100000, costPrice: 0, unit: 'job', recordType: 'service', status: 'active' }],
   suppliers: [{ id: 'QA-LAB-SUP-COMMIT', legalName: 'Supplier Test', category: 'material', productService: 'PVC Board' }],
   purchaseOrders: [{ id: 'QA-LAB-PO-COMMIT' }],
   salesOrders: [{ id: 'SO-QA-LAB-COMMIT-01' }],
@@ -496,7 +496,7 @@ const firstWrite = eventOrder.findIndex(item => item.startsWith('write:'));
 assert.ok(firstWrite > 0);
 assert.ok(
   eventOrder.slice(0, firstWrite).every(item => item.startsWith('validate:')),
-  'all finance, materials, PO, inventory, sales order and commercial validators must pass before writes begin'
+  'all finance, materials, supplier, service, PO, inventory, sales order and commercial validators must pass before writes begin'
 );
 assert.equal(
   syncLockCount, 1,
