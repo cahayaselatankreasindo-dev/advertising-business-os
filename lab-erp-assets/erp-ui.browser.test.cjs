@@ -67,7 +67,7 @@ async function main() {
     'Inventory navigation must invoke its UI');
   assert.ok(erpHtml.includes('renderSOPChecklist(p)'),
     'Project cards must render the Project Delivery checklist');
-  assert.ok(erpHtml.includes('PROJECT_DELIVERY_ENGINE.toggle(project.sopChecklist'),
+  assert.ok(erpHtml.includes('PROJECT_DELIVERY_ENGINE.toggle(proj.sopChecklist'),
     'Project Delivery toggle must use the shared checklist engine');
 
   const browser = await chromium.launch({ headless: true });
