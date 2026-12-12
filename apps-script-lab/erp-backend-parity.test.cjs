@@ -98,7 +98,6 @@ const backendServiceValidator = context.erpValidateServicesBeforeMerge_; // Keep
 const backendMaterialValidator = context.erpValidateMaterialsBeforeMerge_; // Preserve Material Master Safe Sync validation.
 const backendMaterialSupplierValidator = context.erpValidateMaterialSuppliersBeforeMerge_; // Preserve canonical supplier resolution for direct tests.
 const backendPurchaseOrderSupplierValidator = context.erpValidatePurchaseOrderSuppliersBeforeMerge_; // Preserve the real PO supplier validator for direct contract tests.
-const backendMaterialSupplierValidator = context.erpValidateMaterialSuppliersBeforeMerge_; // Preserve the real Material Master supplier validator for direct contract tests.
 
 // Backend function declarations replace same-named context stubs during vm evaluation.
 // Rebind the two transport handlers afterward so this contract test exercises the
