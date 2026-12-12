@@ -337,6 +337,9 @@ setBackendGlobal('erpMergeSheet_', (_ss, sheetName, rows) => {
   writesBeforeFailure.push(sheetName);
   return { total: Array.isArray(rows) ? rows.length : 0 };
 });
+const validateSuppliers = context.erpValidateSuppliersBeforeMerge_;
+const validateSupplierDate = context.erpSupplierIsValidDate_;
+
 setBackendGlobal('erpValidateFinanceBeforeMerge_', () => {
   if (preflightFailure === 'finance') throw new Error('PREFLIGHT_FINANCE');
 });
@@ -493,31 +496,31 @@ const validSupplier = {
   id: 'QA-LAB-SUP-VALID-001', legalName: 'PT Supplier Test', category: 'material',
   productService: 'PVC Board', verificationStatus: 'candidate', currency: 'IDR'
 };
-assert.equal(context.erpValidateSuppliersBeforeMerge_([validSupplier]), true);
-assert.equal(context.erpSupplierIsValidDate_('2026-12-10T00:00:00.000Z'), true);
+assert.equal(validateSuppliers([validSupplier]), true);
+assert.equal(validateSupplierDate('2026-12-10T00:00:00.000Z'), true);
 const isoSupplier = Object.assign({}, validSupplier, { quoteDate: '2026-12-10T00:00:00.000Z' });
-assert.equal(context.erpValidateSuppliersBeforeMerge_([isoSupplier]), true);
+assert.equal(validateSuppliers([isoSupplier]), true);
 assert.equal(isoSupplier.quoteDate, '2026-12-10', 'ISO timestamps must be normalized to date-only before merge');
 assert.throws(
-  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { verificationStatus: 'verified' })]),
+  () => validateSuppliers([Object.assign({}, validSupplier, { verificationStatus: 'verified' })]),
   /SUPPLIER_VERIFICATION_EVIDENCE_REQUIRED/
 );
 assert.throws(
-  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { legalName: '=IMPORTXML(A1)' })]),
+  () => validateSuppliers([Object.assign({}, validSupplier, { legalName: '=IMPORTXML(A1)' })]),
   /SUPPLIER_FORMULA_TEXT_INVALID:legalName/
 );
 assert.throws(
-  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, {
+  () => validateSuppliers([Object.assign({}, validSupplier, {
     quotedPrice: 125000, quoteUnit: 'lembar', currency: 'IDR', quoteDate: '2026-12-10'
   })]),
   /SUPPLIER_QUOTE_EVIDENCE_REQUIRED/
 );
 assert.throws(
-  () => context.erpValidateSuppliersBeforeMerge_([Object.assign({}, validSupplier, { quoteDate: '2026-02-30' })]),
+  () => validateSuppliers([Object.assign({}, validSupplier, { quoteDate: '2026-02-30' })]),
   /SUPPLIER_DATE_INVALID:quoteDate/
 );
 assert.throws(
-  () => context.erpValidateSuppliersBeforeMerge_([validSupplier, validSupplier]),
+  () => validateSuppliers([validSupplier, validSupplier]),
   /SUPPLIER_DUPLICATE_ID/
 );
 
