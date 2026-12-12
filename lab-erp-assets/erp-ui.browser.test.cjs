@@ -217,7 +217,164 @@ async function main() {
     assert.equal(await page.evaluate(() => window.__projectSaveCount()), 1,
       'Project Delivery toggle must persist through the app save function');
 
-    console.log('CSK ERP LAB browser UI checks passed: Supplier Master, Inventory, Project Delivery.');
+
+    // Exercise the real Services and Purchasing renderers and form handlers from ErpIndex.
+    // The fixture uses synthetic LAB records and a mocked local save callback only.
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend',
+        '<section id="page-services">' +
+          '<input id="svc-name"><input id="svc-category"><input id="svc-spec"><input id="svc-unit">' +
+          '<input id="svc-cost" type="number"><input id="svc-price" type="number">' +
+          '<select id="svc-supplierId" onchange="updateServiceSupplierName()"></select>' +
+          '<input id="svc-supplierName"><input id="svc-price-source"><input id="svc-price-date" type="date">' +
+          '<button id="svc-submit-button" type="button" onclick="addService()">Tambah</button>' +
+          '<button id="svc-cancel-edit" type="button" class="hidden" onclick="cancelServiceEdit()">Batal</button>' +
+          '<input id="svc-search"><span id="svc-count"></span><div id="services-list"></div>' +
+        '</section>' +
+        '<section id="page-purchasing">' +
+          '<select id="po-project"></select><select id="po-supplier-id" aria-label="Supplier terverifikasi"></select>' +
+          '<input id="po-supplier"><input id="po-date" type="date">' +
+          '<select id="po-material"></select><input id="po-qty" type="number" value="1">' +
+          '<button id="po-add-line" type="button" onclick="addPoLine()">Tambah Material</button>' +
+          '<div id="po-lines"></div><b id="po-total"></b>' +
+          '<button id="po-create" type="button" onclick="createPurchaseOrder()">Buat Purchase Order</button>' +
+          '<div id="po-list"></div>' +
+        '</section>' +
+        '<div id="toast"></div><span id="toast-msg"></span><span id="toast-icon"></span>'
+      );
+    });
+
+    const servicePurchasingHarness = [
+      'const db = {',
+      '  suppliers: [',
+      '    { id: "QA-LAB-SUP-001", legalName: "PT Vendor Alfa", displayName: "Vendor Alfa Terverifikasi", verificationStatus: "verified" },',
+      '    { id: "QA-LAB-SUP-002", legalName: "PT Vendor Beta", displayName: "Vendor Beta Kandidat", verificationStatus: "candidate" },',
+      '    { id: "QA-LAB-SUP-003", legalName: "PT Vendor Gamma", displayName: "Vendor Gamma Nonaktif", verificationStatus: "inactive" }',
+      '  ],',
+      '  services: [], purchaseOrders: [],',
+      '  projects: [{ id: "QA-LAB-PRJ-001", title: "Project QA Browser" }],',
+      '  materials: [{',
+      '    id: "QA-LAB-MAT-001", sku: "QA-LAB-MAT-001", name: "PVC Board QA", status: "active",',
+      '    unit: "lembar", purchaseUnit: "lembar", unitPrice: 50000, purchasePrice: 50000,',
+      '    conversionFactor: 1, supplierName: "Vendor Alfa Terverifikasi",',
+      '    priceSource: "Quotation QA-LAB", priceDate: "2026-12-12"',
+      '  }],',
+      '  costSheets: [], quotations: [], invoices: [], inventoryTransactions: []',
+      '};',
+      'let editingServiceId = "";',
+      'let poLines = [];',
+      'let qaRole = "owner";',
+      'function isOwnerSession() { return qaRole === "owner"; }',
+      'function escapeInvoiceHtml(value) { return String(value == null ? "" : value).replace(/[&<>"\\']/g, function(ch) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\\"":"&quot;", "\\'":"&#39;" })[ch]; }); }',
+      'function formatRp(value) { return "Rp " + Number(value || 0).toLocaleString("id-ID"); }',
+      'function showToast(message, isError) { window.__qaToast = { message, isError: !!isError }; const el = document.getElementById("toast-msg"); if (el) el.textContent = message; }',
+      'function saveDB() { window.__qaSaveCount = (window.__qaSaveCount || 0) + 1; }',
+      'function renderStars() { return ""; }',
+      extractFunction(erpHtml, 'function renderServiceSupplierOptions(selectedId)'),
+      extractFunction(erpHtml, 'function updateServiceSupplierName()'),
+      extractFunction(erpHtml, 'function clearServiceEditor()'),
+      extractFunction(erpHtml, 'function cancelServiceEdit()'),
+      extractFunction(erpHtml, 'function renderServices()'),
+      extractFunction(erpHtml, 'function editService(id)'),
+      extractFunction(erpHtml, 'function addService()'),
+      extractFunction(erpHtml, 'function isMaterialSelectable(material)'),
+      extractFunction(erpHtml, 'function renderPurchasing()'),
+      extractFunction(erpHtml, 'function addPoLine()'),
+      extractFunction(erpHtml, 'function renderPoLines()'),
+      extractFunction(erpHtml, 'function createPurchaseOrder()'),
+      extractFunction(erpHtml, 'function getPoReceiptProgress(po)'),
+      extractFunction(erpHtml, 'function renderPoList()'),
+      'window.__qaDb = db;',
+      'window.__qaSetRole = function(role) { qaRole = role; };',
+      'window.__qaPoLines = function() { return poLines; };'
+    ].join('\n');
+    await page.addScriptTag({ content: servicePurchasingHarness });
+
+    // Services: Owner can link a supplier and capture item-level price provenance.
+    await page.evaluate(() => renderServices());
+    const serviceSupplier = page.locator('#svc-supplierId');
+    await serviceSupplier.selectOption('QA-LAB-SUP-001');
+    assert.equal(await page.locator('#svc-supplierName').inputValue(), 'Vendor Alfa Terverifikasi',
+      'Selecting a Supplier Master record must resolve its canonical display name');
+    await page.locator('#svc-name').fill('Jasa Instalasi QA');
+    await page.locator('#svc-category').fill('Instalasi');
+    await page.locator('#svc-spec').fill('Pemasangan panel');
+    await page.locator('#svc-unit').fill('job');
+    await page.locator('#svc-cost').fill('5000');
+    await page.locator('#svc-price').fill('15000');
+    await page.locator('#svc-price-source').fill('Quotation QA-LAB-SVC-001');
+    await page.locator('#svc-price-date').fill('2026-12-12');
+    await page.locator('#svc-submit-button').click();
+    const savedService = await page.evaluate(() => window.__qaDb.services[0]);
+    assert.equal(savedService.name, 'Jasa Instalasi QA');
+    assert.equal(savedService.supplierId, 'QA-LAB-SUP-001');
+    assert.equal(savedService.supplierName, 'Vendor Alfa Terverifikasi',
+      'Services must persist the canonical Supplier Master name');
+    assert.equal(savedService.basePrice, 15000,
+      'basePrice must remain the CSK selling price');
+    assert.equal(savedService.costPrice, 5000,
+      'costPrice must remain the service cost/HPP');
+    assert.equal(savedService.priceSource, 'Quotation QA-LAB-SVC-001');
+    assert.equal(savedService.priceDate, '2026-12-12');
+
+    // A supplier-linked positive cost cannot be saved without its source/date pair.
+    await page.locator('#svc-name').fill('Jasa Tanpa Bukti QA');
+    await page.locator('#svc-category').fill('Instalasi');
+    await page.locator('#svc-cost').fill('4000');
+    await page.locator('#svc-price').fill('12000');
+    await page.locator('#svc-supplierId').selectOption('QA-LAB-SUP-001');
+    await page.locator('#svc-price-source').fill('');
+    await page.locator('#svc-price-date').fill('');
+    await page.locator('#svc-submit-button').click();
+    assert.equal(await page.evaluate(() => window.__qaDb.services.length), 1,
+      'A supplier-linked service cost without price provenance must not be saved');
+    assert.match((await page.evaluate(() => window.__qaToast.message)), /sumber dan tanggal harga/i);
+
+    // Team may edit unrelated service fields but cannot change supplier cost provenance.
+    await page.locator('#services-list').getByRole('button', { name: 'Edit layanan' }).click();
+    await page.evaluate(() => {
+      window.__qaSetRole('team');
+      renderServiceSupplierOptions('QA-LAB-SUP-001');
+    });
+    await page.locator('#svc-cost').evaluate(el => { if (!el.disabled) throw new Error('Team linked cost control must be disabled'); });
+    for (const id of ['svc-supplierId', 'svc-supplierName', 'svc-price-source', 'svc-price-date']) {
+      await page.locator('#' + id).evaluate(el => { if (!el.disabled) throw new Error('Team supplier provenance control must be disabled: ' + el.id); });
+    }
+    await page.locator('#svc-price').evaluate(el => { if (el.disabled) throw new Error('Team may retain unrelated selling-price editing'); });
+
+    // Purchasing: only verified suppliers appear, and the selected SupplierID resolves canonically.
+    await page.evaluate(() => {
+      window.__qaSetRole('owner');
+      renderPurchasing();
+    });
+    const poSupplier = page.locator('#po-supplier-id');
+    const poSupplierOptions = await poSupplier.locator('option').allTextContents();
+    assert.ok(poSupplierOptions.some(text => text.includes('Vendor Alfa Terverifikasi')));
+    assert.ok(!poSupplierOptions.some(text => text.includes('Vendor Beta Kandidat')),
+      'Candidate suppliers must not appear in the new Purchase Order selector');
+    assert.ok(!poSupplierOptions.some(text => text.includes('Vendor Gamma Nonaktif')),
+      'Inactive suppliers must not appear in the new Purchase Order selector');
+    await poSupplier.selectOption('QA-LAB-SUP-001');
+    assert.equal(await page.locator('#po-supplier').inputValue(), 'Vendor Alfa Terverifikasi');
+    assert.equal(await page.locator('#po-supplier').getAttribute('readonly'), '',
+      'Supplier name must be locked when a Supplier Master record is selected');
+    await page.locator('#po-project').selectOption('QA-LAB-PRJ-001');
+    await page.locator('#po-material').selectOption('QA-LAB-MAT-001');
+    await page.locator('#po-qty').fill('2');
+    await page.locator('#po-add-line').click();
+    assert.equal(await page.evaluate(() => window.__qaPoLines().length), 1);
+    await page.locator('#po-create').click();
+    const savedPO = await page.evaluate(() => window.__qaDb.purchaseOrders[0]);
+    assert.equal(savedPO.supplierId, 'QA-LAB-SUP-001',
+      'Purchase Order must retain the selected canonical SupplierID');
+    assert.equal(savedPO.supplier, 'Vendor Alfa Terverifikasi',
+      'Purchase Order must persist the canonical supplier display name');
+    assert.equal(savedPO.items.length, 1);
+    assert.equal(savedPO.total, 100000);
+    assert.equal(savedPO.status, 'draft');
+    console.log('CSK ERP LAB browser UI checks passed: Supplier Master, Inventory, Services, Purchasing, Project Delivery.');
+
+    console.log('CSK ERP LAB browser UI checks passed: Supplier Master, Inventory, Services, Purchasing, Project Delivery.');
   } finally {
     await browser.close();
   }
