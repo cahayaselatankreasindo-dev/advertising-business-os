@@ -2431,7 +2431,7 @@
 
     function loadHppProject(projectId) {
       const sheet=(db.costSheets||[]).find(x=>x.projectId===projectId);
-      hppLines=sheet?(sheet.items||[]).map(x=>({...x})): [];
+      hppLines=sheet?(sheet.items||[]).map(x=>JSON.parse(JSON.stringify(x))): [];
       document.getElementById('hpp-labor').value=sheet?Number(sheet.labor)||0:0;
       document.getElementById('hpp-other').value=sheet?Number(sheet.other)||0:0;
       document.getElementById('hpp-margin').value=sheet?Number(sheet.margin)||30:30;
@@ -2452,7 +2452,7 @@
         if(!service || service.status==='inactive' || !Number.isFinite(Number(service.costPrice)) || Number(service.costPrice)<=0) return showToast('Produk/jasa belum aktif atau belum memiliki biaya dasar/HPP. Lengkapi katalog terlebih dahulu.',true);
         const unitPrice=Number(service.costPrice);
         if((service.supplierId||service.supplierName)&&Number(service.costPrice)>0&&(!String(service.priceSource||'').trim()||!String(service.priceDate||'').trim()))return showToast('Harga biaya jasa yang terhubung ke supplier belum memiliki sumber dan tanggal harga.',true);
-         hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice,serviceSnapshot:{supplierId:service.supplierId||'',supplierName:service.supplierName||'',priceSource:service.priceSource||'',priceDate:service.priceDate||'',basePrice:Number(service.basePrice)||0,costPrice:Number(service.costPrice)||0,updatedAt:service.updatedAt||''}});
+         hppLines.push({itemType:'service',catalogRecordType:service.recordType==='product'?'product':'service',serviceId:service.id,name:service.name,unit:service.unit||'job',qty,unitPrice,subtotal:qty*unitPrice,serviceSnapshot:{supplierId:service.supplierId||'',supplierName:service.supplierName||'',priceSource:service.priceSource||'',priceDate:service.priceDate||'',catalogBasePrice:Number(service.basePrice)||0,catalogCostPrice:Number(service.costPrice)||0,unitCostUsed:unitPrice,updatedAt:service.updatedAt||''}});
       } else {
         const material=db.materials.find(x=>x.id===id);
         if(!isMaterialSelectable(material)) return showToast('Material belum aktif atau data supplier, harga, dan konversinya belum terverifikasi.',true);
@@ -2499,6 +2499,7 @@
         const number=Number(value);
         if(!Number.isFinite(number)||number<0||(field==='qty'&&number===0))return showToast('Kuantitas harus lebih dari nol dan harga tidak boleh negatif.',true);
         item[field]=number;
+        if(field==='unitPrice'&&item.serviceSnapshot)item.serviceSnapshot.unitCostUsed=number;
       } else return;
       item.subtotal=Number(item.qty)*Number(item.unitPrice);
       renderHppEstimate();
