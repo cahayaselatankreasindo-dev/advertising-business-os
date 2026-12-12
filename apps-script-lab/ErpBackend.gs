@@ -1092,6 +1092,7 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
   });
 
   var eligibleInvoiceIds = Object.create(null);
+  var invoiceTotalsById = Object.create(null);
   var duplicateInvoiceIds = Object.create(null);
   var invoiceCount = 0;
   var invoiceTotal = 0;
@@ -1128,6 +1129,7 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
       return;
     }
     eligibleInvoiceIds[id] = true;
+    invoiceTotalsById[id] = total;
     invoiceCount += 1;
     invoiceTotal += total;
   });
@@ -1139,6 +1141,7 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
     if (id) paymentIdCounts[id] = (paymentIdCounts[id] || 0) + 1;
   });
   var paid = 0;
+  var paidTotalsByInvoice = Object.create(null);
   var invalidPaymentCount = 0;
   var duplicatePaymentCount = 0;
   var nonPayableInvoicePaymentCount = 0;
@@ -1164,11 +1167,16 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
       return;
     }
     paid += amount;
+    paidTotalsByInvoice[invoiceId] = (paidTotalsByInvoice[invoiceId] || 0) + amount;
+  });
+  var overpaidInvoiceCount = 0;
+  Object.keys(eligibleInvoiceIds).forEach(function(invoiceId) {
+    if ((paidTotalsByInvoice[invoiceId] || 0) > (invoiceTotalsById[invoiceId] || 0)) overpaidInvoiceCount += 1;
   });
   var ledgerVerified = !(
     invalidInvoiceCount || duplicateInvoiceCount || unknownInvoiceStatusCount ||
     missingLinkedInvoiceCount || invalidPaymentCount || duplicatePaymentCount ||
-    nonPayableInvoicePaymentCount
+    nonPayableInvoicePaymentCount || overpaidInvoiceCount
   );
   return {
     invoiceCount: invoiceCount,
@@ -1176,7 +1184,7 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
     paid: paid,
     ledgerVerified: ledgerVerified,
     ledgerIssueCount: invalidInvoiceCount + duplicateInvoiceCount + unknownInvoiceStatusCount +
-      missingLinkedInvoiceCount + invalidPaymentCount + duplicatePaymentCount + nonPayableInvoicePaymentCount,
+      missingLinkedInvoiceCount + invalidPaymentCount + duplicatePaymentCount + nonPayableInvoicePaymentCount + overpaidInvoiceCount,
     invalidInvoiceCount: invalidInvoiceCount,
     duplicateInvoiceCount: duplicateInvoiceCount,
     cancelledInvoiceCount: cancelledInvoiceCount,
@@ -1184,7 +1192,8 @@ function erpSummarizeSalesOrderPaymentLedger_(quotation, invoices, payments) {
     missingLinkedInvoiceCount: missingLinkedInvoiceCount,
     invalidPaymentCount: invalidPaymentCount,
     duplicatePaymentCount: duplicatePaymentCount,
-    nonPayableInvoicePaymentCount: nonPayableInvoicePaymentCount
+    nonPayableInvoicePaymentCount: nonPayableInvoicePaymentCount,
+    overpaidInvoiceCount: overpaidInvoiceCount
   };
 }
 
