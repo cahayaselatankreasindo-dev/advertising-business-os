@@ -1501,8 +1501,13 @@ function erpValidateMaterialSuppliersBeforeMerge_(incomingMaterials, supplierRow
     if (manualSupplier.length > 180 || /^\s*[=+\-@]/.test(manualSupplier)) {
       throw new Error("MATERIAL_SUPPLIER_INVALID");
     }
+    var priceSource = String(material.priceSource || "").trim();
+    if (priceSource.length > 500 || /^\s*[=+\-@]/.test(priceSource)) {
+      throw new Error("MATERIAL_PRICE_SOURCE_INVALID");
+    }
     material.supplierId = "";
     material.supplierName = manualSupplier;
+    material.priceSource = priceSource;
   });
   return true;
 }
