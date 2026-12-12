@@ -214,12 +214,23 @@ assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lea
   '-1+1',
   '@SUM(1,1)',
   '  =1+1',
-  '\t+HYPERLINK("https://evil.example","click")'
+  '  +HYPERLINK("https://evil.example","click")',
+  ' -1+1',
+  '  @SUM(1,1)',
+  '\t=1+1',
+  '\t+HYPERLINK("https://evil.example","click")',
+  '\t-1+1',
+  '\t@SUM(1,1)'
 ].forEach(value => {
   assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
     submissionId: 'submission-id-123456', name: value, phone: '08123456789', intakeType: 'quick_contact'
   } }), /UNSAFE_SPREADSHEET_VALUE:name/, 'formula-leading text must be rejected: ' + JSON.stringify(value));
 });
+for (const phone of ['=628123456789', '-628123456789', '@SUM(A1:A2)', '+HYPERLINK("https://evil.example","click")']) {
+  assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
+    submissionId: 'submission-id-123456', name: 'PT Contoh', phone, intakeType: 'quick_contact'
+  } }), /INVALID_LEAD_PHONE/, 'phone allowlist must reject formula-like values: ' + JSON.stringify(phone));
+}
 
 const writeState = {};
 const writeSandbox = {
