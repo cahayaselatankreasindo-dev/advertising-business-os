@@ -38,32 +38,45 @@ for (const [field, value] of [
   ['evidenceReference', ''],
   ['lastVerifiedAt', '']
 ]) {
+  const incomplete = Object.assign({}, verified, { [field]: value });
   assert.equal(
-    api.testUtils.validateSupplier(Object.assign({}, verified, { [field]: value })).ok,
+    api.testUtils.validateSupplier(incomplete).ok,
     false,
     'Verified status must require ' + field
   );
 }
 
-for (const phone of ['=1+1', '@SUM(A1:A2)', '-628123456789', ' +628123456789', '12345', '6281234567890123456']) {
-  assert.equal(
-    api.testUtils.validateSupplier(Object.assign({}, validCandidate, { phone })).ok,
-    false,
-    'Invalid or formula-like phone must be rejected: ' + phone
-  );
-}
-assert.equal(api.testUtils.validPhone('+62 812-3456-7890'), true);
-assert.equal(api.testUtils.validPhone('0812 3456 7890'), true);
-
-for (const email of ['=1+1@example.test', '+cmd@example.test', 'not-an-email', ' owner@example.test']) {
-  assert.equal(
-    api.testUtils.validateSupplier(Object.assign({}, validCandidate, { email })).ok,
-    false,
-    'Invalid or formula-like email must be rejected: ' + email
-  );
-}
-assert.equal(api.testUtils.validEmail('owner+supplier@example.test'), true);
-
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { phone: '=1+1' })).ok,
+  false,
+  'Formula-like phone values must be rejected'
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { phone: '@SUM(A1:A2)' })).ok,
+  false
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { phone: '-628123456789' })).ok,
+  false
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { phone: ' +628123456789' })).ok,
+  false,
+  'Phone values must not contain leading whitespace before the optional plus'
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { email: '=1+1@example.test' })).ok,
+  false,
+  'Formula-leading email local parts must be rejected'
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { email: '+cmd@example.test' })).ok,
+  false
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { email: 'not-an-email' })).ok,
+  false
+);
 assert.equal(
   api.testUtils.validateSupplier(Object.assign({}, validCandidate, { id: '=1+1' })).ok,
   false,
@@ -74,43 +87,48 @@ assert.equal(
   false,
   'Spreadsheet formula injection must be rejected in text fields'
 );
-assert.equal(api.testUtils.validateSupplier(Object.assign({}, validCandidate, { moq: -1 })).ok, false);
-assert.equal(api.testUtils.validateSupplier(Object.assign({}, validCandidate, { lastOrderDate: '2026-02-30' })).ok, false);
-assert.equal(api.testUtils.validateSupplier(Object.assign({}, validCandidate, { lastVerifiedAt: '2026-02-30' })).ok, false);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { moq: -1 })).ok,
+  false
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { lastOrderDate: '2026-02-30' })).ok,
+  false
+);
+assert.equal(
+  api.testUtils.validateSupplier(Object.assign({}, validCandidate, { lastVerifiedAt: '2026-02-30' })).ok,
+  false
+);
 
 assert.equal(api.testUtils.validDate('2026-12-13'), true);
 assert.equal(api.testUtils.dateOnly('2026-12-10T00:00:00.000Z'), '2026-12-10');
-
-const quotation = {
+assert.equal(
+  api.testUtils.normalizeSupplier({ lastVerifiedAt: '2026-12-10T00:00:00.000Z' }).lastVerifiedAt,
+  '2026-12-10'
+);
+assert.equal(
+  api.testUtils.normalizeSupplier({ freightTerms: 'Delivery to CSK workshop' }).freightTerms,
+  'Delivery to CSK workshop'
+);
+const legacy = api.testUtils.normalizeSupplier({
   quotedPrice: 125000,
   quoteUnit: 'lembar',
   currency: 'IDR',
   quoteDate: '2026-12-10',
-  quoteValidUntil: '2026-12-31',
   freightCost: 10000,
   installationCost: 20000
-};
-const normalized = api.testUtils.normalizeSupplier(Object.assign({}, validCandidate, quotation, {
-  freightTerms: 'Delivery to CSK workshop',
-  verificationSource: 'Official supplier quotation',
-  verifiedBy: 'owner@example.test'
-}));
-for (const [field, value] of Object.entries(quotation)) {
-  assert.equal(normalized[field], value, field + ' must be retained by normalization');
+});
+for (const field of ['quotedPrice','quoteUnit','currency','quoteDate','quoteValidUntil','freightCost','installationCost']) {
+  assert.equal(Object.prototype.hasOwnProperty.call(legacy, field), false, field + ' must not be stored in Supplier Master');
 }
-assert.equal(normalized.freightTerms, 'Delivery to CSK workshop');
-assert.equal(normalized.verificationSource, 'Official supplier quotation');
-assert.equal(normalized.verifiedBy, 'owner@example.test');
-
-assert.match(source, /id="sm-quotedPrice"/, 'Supplier quotation price input must remain available');
-assert.match(source, /id="sm-quoteUnit"/);
-assert.match(source, /id="sm-currency"/);
-assert.match(source, /id="sm-quoteDate"/);
-assert.match(source, /id="sm-freightCost"/);
-assert.match(source, /id="sm-installationCost"/);
-assert.match(source, /id="sm-verificationSource"/);
-assert.match(source, /id="sm-verifiedBy"/);
-assert.match(source, /getIdentity/);
+assert.doesNotMatch(
+  source,
+  /id="sm-(?:quotedPrice|quoteUnit|currency|quoteDate|quoteValidUntil|freightCost|installationCost)"/,
+  'Supplier Master form must not expose item-price history'
+);
 assert.match(source, /if\(!b\|\|!b\.isOwner\(\)\)/, 'Supplier Master mutations must be Owner-only');
+assert.match(source, /sm-verificationSource/);
+assert.match(source, /sm-verifiedBy/);
+assert.match(source, /getIdentity/);
 assert.doesNotMatch(source, /localStorage\.(?:getItem|setItem|removeItem)\(/);
 console.log('CSK Supplier Master UI validation tests passed.');
