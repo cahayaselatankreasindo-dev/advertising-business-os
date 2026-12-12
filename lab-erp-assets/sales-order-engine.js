@@ -67,6 +67,7 @@
     });
     var duplicateInvoiceIds=new Set();
     var eligibleInvoiceIds=new Set();
+    var missingLinkedInvoiceCount=convertedInvoiceId&&!invoiceIdCounts.has(convertedInvoiceId)?1:0;
     var invoiceCount=0,invoiceTotal=0,invalidInvoiceCount=0,duplicateInvoiceCount=0;
     var cancelledInvoiceCount=0,unknownInvoiceStatusCount=0;
     linked.forEach(function(invoice){
@@ -115,7 +116,7 @@
       paid+=amount;
     });
     var ledgerVerified=!(
-      invalidInvoiceCount||duplicateInvoiceCount||unknownInvoiceStatusCount||
+      invalidInvoiceCount||duplicateInvoiceCount||unknownInvoiceStatusCount||missingLinkedInvoiceCount||
       invalidPaymentCount||duplicatePaymentCount||nonPayableInvoicePaymentCount
     );
     var required=calculateDeposit(quotation&&quotation.total,quotation&&quotation.dpPercent);
@@ -129,11 +130,12 @@
       depositSatisfied:ledgerVerified&&paid>=required,
       fullyPaid:invoiceCount>0&&ledgerVerified&&paid>=invoiceTotal,
       ledgerVerified:ledgerVerified,
-      ledgerIssueCount:invalidInvoiceCount+duplicateInvoiceCount+unknownInvoiceStatusCount+
+      ledgerIssueCount:invalidInvoiceCount+duplicateInvoiceCount+unknownInvoiceStatusCount+missingLinkedInvoiceCount+
         invalidPaymentCount+duplicatePaymentCount+nonPayableInvoicePaymentCount,
       invalidInvoiceCount:invalidInvoiceCount,
       duplicateInvoiceCount:duplicateInvoiceCount,
       unknownInvoiceStatusCount:unknownInvoiceStatusCount,
+      missingLinkedInvoiceCount:missingLinkedInvoiceCount,
       cancelledInvoiceCount:cancelledInvoiceCount,
       invalidPaymentCount:invalidPaymentCount,
       duplicatePaymentCount:duplicatePaymentCount,
