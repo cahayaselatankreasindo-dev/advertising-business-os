@@ -20,6 +20,7 @@ const index = read('Index.html');
 const erpIndex = read('ErpIndex.html');
 const erpBackend = read('ErpBackend.gs');
 const supplierMasterUi = read('../lab-erp-assets/supplier-master.js');
+const materialMasterUi = read('../lab-erp-assets/material-master.js');
 const pinSetup = read('PinSetup.html');
 const bridge = read('AppsScriptBridge.html');
 const deploy = read('deploy-lab.ps1');
@@ -145,6 +146,11 @@ assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-
   'private LAB must load the verified Sales Order ledger engine');
 assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + salesOrdersCommit + '/lab-erp-assets/sales-orders.js'),
   'private LAB must load the verified Sales Order UI');
+const materialMasterCommit = '7becdf6b6017b2550da6608ebda5c064392aee4d';
+assert.ok(erpIndex.includes('https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@' + materialMasterCommit + '/lab-erp-assets/material-master.js'),
+  'private LAB must load the verified Material Master supplier/import UI');
+assert.match(materialMasterUi, /supplier_id/, 'Material price import template must carry Supplier Master IDs');
+assert.match(erpIndex, /materialSnapshot:\{supplierId:material\.supplierId\|\|''/, 'HPP material snapshots must retain supplier provenance');
 assert.match(index, /#csk-auth-gate\s*\{[\s\S]*?display:\s*flex/);
 
 assert.match(index, /#csk-lab-warning\s*\{[\s\S]*?height:\s*24px/,
@@ -444,7 +450,7 @@ assert.match(erpBackend, /erpValidateSuppliersBeforeMerge_/, 'supplier writes mu
 assert.match(supplierMasterUi, /verificationStatus/, 'Supplier Master UI must expose verification states');
 const shellDeploy = read('deploy-lab.sh');
 const powershellDeploy = read('deploy-lab.ps1');
-for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', 'tinyfish-service.test.cjs']) {
+for (const file of ['lab-session-auth.test.cjs', 'lab-apps-script-bridge.test.cjs', 'lab-api-session-routing.test.cjs', 'lab-backend-role-isolation.test.cjs', 'lab-role-storage.test.cjs', 'lab-deployment.test.cjs', '../lab-erp-assets/supplier-master.test.cjs', '../lab-erp-assets/material-master.test.cjs', 'tinyfish-service.test.cjs']) {
   assert.ok(shellDeploy.includes('node ' + file), 'Termux preflight must run ' + file);
   assert.ok(powershellDeploy.includes(file), 'PowerShell preflight must run ' + file);
 }
