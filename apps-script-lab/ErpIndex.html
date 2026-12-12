@@ -3876,7 +3876,7 @@
     });
 
     window.CSKMaterialMasterBridge = {
-      getData: function () { return { materials: db.materials || [], costSheets: db.costSheets || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] }; },
+      getData: function () { return { materials: db.materials || [], suppliers: db.suppliers || [], costSheets: db.costSheets || [], purchaseOrders: db.purchaseOrders || [], inventoryTransactions: db.inventoryTransactions || [], inventoryReservations: db.inventoryReservations || [] }; },
       isOwner: function () { return isOwnerSession(); },
       save: async function () {
         saveDB(true);
@@ -3989,7 +3989,7 @@
   </script>
   <script src="./csk-pdf.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@ad0409df862966f71d5c29973019af7b208d8eac/lab-erp-assets/catalog-manager.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@fc10e8d6b1efc6bd8435d2dc7a473e61a928fddd/lab-erp-assets/material-master.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@1b41dadf0c27e946ea8ccf7d981470d3b33babb1/lab-erp-assets/material-master.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@9813254e7f44f6f2063ec93bd6e3651985060243/lab-erp-assets/supplier-master.js"></script>
   <script src="./custom-costing-engine.js"></script>
   <script src="./custom-costing.js"></script>
