@@ -695,6 +695,14 @@ test('Team token cannot read private modules, write private modules, or mark a l
   });
   assert.equal(financeDelete.code,'FORBIDDEN');
 
+  for (const sheet of ['Leads', 'Clients', 'Projects']) {
+    const blockedDelete = api.post({
+      action:'delete', token:teamToken, sheet, id:'TEAM-DELETE-BLOCKED',
+      expectedFingerprint:'TEST-FINGERPRINT'
+    });
+    assert.equal(blockedDelete.code, 'FORBIDDEN', 'Team cannot delete ' + sheet);
+  }
+
   const wonLead = {id:'TEST-TEAM-WON',date:'2026-11-03',name:'Team won test',status:'won',value:500000};
   const teamWon = api.post({
     action:'sync_all',token:teamToken,leads:[wonLead],
