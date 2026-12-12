@@ -8,9 +8,19 @@ const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \{ 'Content-Type': '([^']+)' \}/g)];
 
-assert.equal(noCorsPosts.length, 1, 'only the authenticated data transport retains a no-cors POST; public PIN login is routed to the private Apps Script UI');
-assert.ok(guard.includes("target.searchParams.set('view', 'app')"), 'public gate opens the private Apps Script application');
-assert.ok(!guard.includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'public GitHub Pages never sends PIN login credentials');
+assert.equal(noCorsPosts.length, 2, 'standard Production PIN login and authenticated data transport remain available');
+assert.ok(!guard.includes('OWNER_EMAIL') && !guard.includes('TEAM_EMAIL'), 'public frontend does not hardcode account email addresses');
+assert.ok(guard.includes('id=\\\"csk-auth-private\\\"'), 'private LAB entry is an explicit secondary action');
+assert.ok(guard.includes("privateApp.addEventListener('click', openPrivateApp)"), 'private app route is opt-in, not the default login path');
+assert.ok(guard.includes("var PRIVATE_LAB_DEPLOYMENT_ID = 'AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ'"), 'private entry is pinned to the approved LAB deployment');
+const standardLogin = guard.match(/async function loginWithPin\\(\\)[\\s\\S]*?\\n  \\}/);
+assert.ok(standardLogin, 'standard email/PIN login remains available');
+assert.ok(standardLogin[0].includes("body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })"), 'standard login sends credentials to the configured authenticated Apps Script API');
+assert.ok(!standardLogin[0].includes("searchParams.set('view', 'app')"), 'standard Production login does not redirect to the private app route');
+const privateLogin = guard.match(/function openPrivateApp\\(\\)[\\s\\S]*?\\n  \\}/);
+assert.ok(privateLogin, 'optional private app entry handler exists');
+assert.ok(privateLogin[0].includes("target.searchParams.set('view', 'app')"), 'private app entry explicitly opens the Apps Script app view');
+assert.ok(privateLogin[0].includes('window.location.assign(target.toString())'), 'private app action navigates only after explicit selection');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
