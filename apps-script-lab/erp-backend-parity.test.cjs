@@ -952,6 +952,8 @@ const legacyLinkedMaterial = {
   id: 'QA-LAB-MAT-SUP-LEGACY-001',
   supplierId: verifiedPoSupplier.id,
   supplierName: 'Old supplier label',
+  priceSource: 'Quotation Supplier Lama',
+  priceDate: '2026-12-10',
   status: 'active'
 };
 const incomingLegacyMaterial = {
@@ -971,7 +973,9 @@ assert.equal(incomingLegacyMaterial.supplierName, 'Supplier Terverifikasi',
 const switchedMaterial = {
   id: legacyLinkedMaterial.id,
   supplierId: 'QA-LAB-SUP-OTHER-001',
-  supplierName: 'Forged alternate name'
+  supplierName: 'Forged alternate name',
+  priceSource: 'Quotation Supplier Baru',
+  priceDate: '2026-12-13'
 };
 assert.equal(
   backendMaterialSupplierValidator(
@@ -984,6 +988,20 @@ assert.equal(
 );
 assert.equal(switchedMaterial.supplierName, 'Supplier Baru',
   'the new material supplier name must also resolve from Supplier Master');
+assert.throws(
+  () => backendMaterialSupplierValidator(
+    [{
+      id: legacyLinkedMaterial.id,
+      supplierId: 'QA-LAB-SUP-OTHER-001',
+      supplierName: 'Supplier Baru',
+      priceSource: 'Quotation Supplier Lama',
+      priceDate: '2026-12-10'
+    }],
+    [verifiedPoSupplier, Object.assign({}, verifiedPoSupplier, { id: 'QA-LAB-SUP-OTHER-001', displayName: 'Supplier Baru' })],
+    [legacyLinkedMaterial]
+  ),
+  /MATERIAL_SUPPLIER_CHANGE_REQUIRES_NEW_PRICE_PROVENANCE/
+);
 assert.equal(
   backendMaterialSupplierValidator(
     [{ id: 'QA-LAB-MAT-SUP-MANUAL-001', supplierName: 'Vendor manual lama', status: 'draft' }],
