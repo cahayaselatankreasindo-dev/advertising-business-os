@@ -2280,6 +2280,11 @@
       const cancel=document.getElementById('svc-cancel-button');if(cancel)cancel.classList.remove('hidden');
       document.getElementById('service-editor').scrollIntoView({behavior:'smooth',block:'start'});
     }
+    function isValidServicePriceDate(value) {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return false;
+      const date=new Date(String(value)+'T00:00:00Z');
+      return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===String(value);
+    }
     function addService() {
       const editId=document.getElementById('svc-id').value;
       const existing=(db.services||[]).find(x=>String(x.id)===String(editId));
@@ -2301,7 +2306,7 @@
       if(supplierId&&!supplier&&!existing)return showToast('Supplier tidak ditemukan pada Supplier Master. Pilih supplier yang tersedia.',true);
       if((supplierId||supplierName)&&costPrice>0&&(!priceSource||!priceDate))return showToast('Biaya jasa yang terhubung ke supplier wajib memiliki sumber dan tanggal harga.',true);
       if(priceSource.length>500||/^\s*[=+\-@]/.test(priceSource))return showToast('Sumber harga tidak valid.',true);
-      if(priceDate&&!/^\d{4}-\d{2}-\d{2}$/.test(priceDate))return showToast('Tanggal harga harus valid.',true);
+      if(priceDate&&!isValidServicePriceDate(priceDate))return showToast('Tanggal harga harus valid.',true);
       const now=new Date().toISOString();
       const record=Object.assign({},existing||{},{
         id:existing?existing.id:'QA-LAB-SVC-'+Date.now(),
@@ -2309,7 +2314,7 @@
         name,category,recordType:existing&&existing.recordType||'service',spec,unit,
         basePrice,costPrice,costingMethod:existing&&existing.costingMethod||'service_unit',
         supplierId,supplierName,priceSource:costPrice>0?priceSource:'',priceDate:costPrice>0?priceDate:'',
-        status:'active',updatedAt:now
+        status:existing&&existing.status||'active',updatedAt:now
       });
       db.services=db.services||[];
       if(existing){const index=db.services.findIndex(x=>String(x.id)===String(existing.id));db.services[index]=record;}
