@@ -1,6 +1,8 @@
-# Setup CSK Business OS — Google Sheets + Apps Script + PIN
+# Setup CSK Business OS — Google Sheets + Apps Script + PIN (Legacy backend)
 
 Arsitektur ini menggunakan Google Sheets sebagai database dan Google Apps Script sebagai backend. Tidak membutuhkan Google Cloud OAuth, domain, server hosting berbayar, atau API token bersama.
+
+> **Penting, kompatibilitas login:** Panduan ini mengatur backend legacy `apps-script/Code.gs` yang menggunakan POST email/PIN dan tidak menyajikan `?view=app`. Panduan ini tidak cocok untuk launcher GitHub Pages privat PR #66. Launcher baru memerlukan deployment LAB privat yang menyajikan `?view=app` dan autentikasi melalui `google.script.run`. Gunakan URL `/exec` LAB di halaman publik, klik **Buka Aplikasi Privat**, lalu masukkan email dan PIN pada halaman Apps Script privat. Jangan ubah akses deployment LAB menjadi `Anyone`.
 
 ## Akun dan peran
 
