@@ -340,6 +340,7 @@
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@402ec5f3e89b8efe7861b1124839bddd6270f7ad/sync-safe-erp.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@d0aba8ade30081344e2d1ce4eea4edc843a32e8f/security/guard-erp-lab.js" defer></script>
   <script src="./project-profitability-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@8e94be4403d22da7cdd203055bb5c9676308f94f/lab-erp-assets/project-delivery.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/cahayaselatankreasindo-dev/advertising-business-os@099819e07b05f10ee216f4d161d3ba16e9bc4be5/lab-erp-assets/finance-engine.js"></script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">
@@ -2061,39 +2062,47 @@
 
     // ============== PROJECTS (with SOP Checklist) ==============
 
-    const SOP_STAGES = ['Brief', 'Produksi', 'Review', 'Revisi', 'Delivery'];
+    const PROJECT_DELIVERY_ENGINE = window.CSKProjectDeliveryEngine;
+    const SOP_STAGES = PROJECT_DELIVERY_ENGINE ? PROJECT_DELIVERY_ENGINE.getStages() : [];
 
     function parseSOP(sopStr) {
-      if (!sopStr) return SOP_STAGES.map(() => 0);
-      const parts = String(sopStr).split(';');
-      return parts.map((p, i) => {
-        const kv = p.split(':');
-        return kv.length === 2 ? (kv[1] === '1' ? 1 : 0) : 0;
-      });
+      if (!PROJECT_DELIVERY_ENGINE) return SOP_STAGES.map(() => 0);
+      const state = PROJECT_DELIVERY_ENGINE.parse(sopStr);
+      return SOP_STAGES.map(stage => state.values[stage.key] || 0);
     }
 
     function renderSOPChecklist(project) {
-      const values = parseSOP(project.sopChecklist);
+      if (!PROJECT_DELIVERY_ENGINE) {
+        return '<div class="mt-2 text-xs text-amber-700">Checklist Project Delivery belum dapat dimuat.</div>';
+      }
+      const state = PROJECT_DELIVERY_ENGINE.parse(project.sopChecklist);
+      const progress = PROJECT_DELIVERY_ENGINE.summarize(project.sopChecklist);
+      const projectId = escapeInvoiceHtml(project.id);
       let html = '<div class="mt-2 pt-2 border-t border-slate-100">';
-      html += '<div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1.5">SOP Checklist</div>';
-      html += '<div class="space-y-1">';
-      SOP_STAGES.forEach((stage, i) => {
-        const checked = values[i] === 1;
-        html += '<div class="sop-item flex items-center gap-2 text-xs">' +
-          '<input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="toggleSOP(\'' + project.id + '\', ' + i + ', this.checked)" class="rounded">' +
-          '<label class="' + (checked ? 'text-emerald-700 font-semibold' : 'text-slate-600') + '">' + stage + '</label>' +
-          '</div>';
+      html += '<div class="flex items-center justify-between gap-2 mb-2">';
+      html += '<div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Project Delivery Checklist</div>';
+      html += '<div class="text-[10px] text-slate-500 font-semibold tabular-nums">' + progress.completed + '/' + progress.total + ' tahap</div></div>';
+      html += '<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress.percent + '">';
+      html += '<div class="h-full rounded-full bg-emerald-500" style="width:' + progress.percent + '%"></div></div>';
+      html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">';
+      SOP_STAGES.forEach(stage => {
+        const checked = state.values[stage.key] === 1;
+        const key = escapeInvoiceHtml(stage.key);
+        const label = escapeInvoiceHtml(stage.label);
+        const description = escapeInvoiceHtml(stage.description);
+        html += '<div class="sop-item flex items-start gap-2 text-xs min-w-0">';
+        html += '<input type="checkbox" ' + (checked ? 'checked' : '') + ' aria-label="' + label + '" onchange="toggleSOP(\'' + projectId + '\', \'' + key + '\', this.checked)" class="rounded mt-0.5 shrink-0">';
+        html += '<label title="' + description + '" class="' + (checked ? 'text-emerald-700 font-semibold' : 'text-slate-600') + ' leading-snug">' + label + '</label>';
+        html += '</div>';
       });
       html += '</div></div>';
       return html;
     }
 
-    function toggleSOP(projectId, stageIndex, checked) {
+    function toggleSOP(projectId, stageKey, checked) {
       const proj = db.projects.find(p => p.id === projectId);
-      if (!proj) return;
-      const values = parseSOP(proj.sopChecklist);
-      values[stageIndex] = checked ? 1 : 0;
-      proj.sopChecklist = SOP_STAGES.map((s, i) => s + ':' + values[i]).join(';');
+      if (!proj || !PROJECT_DELIVERY_ENGINE) return;
+      proj.sopChecklist = PROJECT_DELIVERY_ENGINE.toggle(proj.sopChecklist, stageKey, checked);
       saveDB();
     }
 
