@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const businessMap = require('./business-map.js');
 const appHtml = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
 const businessMapSource = fs.readFileSync(require('node:path').join(__dirname, 'business-map.js'), 'utf8');
+const serviceWorker = fs.readFileSync(require('node:path').join(__dirname, 'sw.js'), 'utf8');
 
 const sample = {
   leads: [
@@ -435,6 +436,12 @@ test('ordinary draft invoices are disclosed but do not count as ledger anomalies
   assert.equal(result.projects[0].nonIssuedInvoiceCount, 1);
   assert.equal(result.totals.nonIssuedInvoiceCount, 1);
   assert.equal(result.totals.invoiceAnomalyCount, 0);
+});
+
+
+test('PWA cache is versioned for the new Business Map asset', function () {
+  assert.ok(serviceWorker.includes("csk-business-os-v3.2.8"));
+  assert.ok(serviceWorker.includes("'./business-map.js'"));
 });
 
 console.log('Business Map v1 tests completed.');
