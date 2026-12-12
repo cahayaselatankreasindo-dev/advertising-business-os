@@ -208,9 +208,18 @@ assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lea
 assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
   submissionId: 'submission-id-123456', name: 'PT Contoh', phone: '08123456789', intakeType: 'quick_contact', projectType: 'Booth', privacyConsent: false
 } }), /PRIVACY_CONSENT_REQUIRED/);
-assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
-  submissionId: 'submission-id-123456', name: '=HYPERLINK("https://evil.example","click")', phone: '08123456789', intakeType: 'quick_contact', projectType: 'Booth', privacyConsent: true
-} }), /UNSAFE_SPREADSHEET_VALUE:name/);
+[
+  '=1+1',
+  '+HYPERLINK("https://evil.example","click")',
+  '-1+1',
+  '@SUM(1,1)',
+  '  =1+1',
+  '\\t+HYPERLINK("https://evil.example","click")'
+].forEach(value => {
+  assert.throws(() => intakeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
+    submissionId: 'submission-id-123456', name: value, phone: '08123456789', intakeType: 'quick_contact'
+  } }), /UNSAFE_SPREADSHEET_VALUE:name/, 'formula-leading text must be rejected: ' + JSON.stringify(value));
+});
 
 const writeState = {};
 const writeSandbox = {
@@ -224,12 +233,13 @@ const writeSandbox = {
 };
 vm.runInNewContext(extractBackendFunction('publicLeadIntake_') + '\nthis.publicLeadIntake = publicLeadIntake_;', writeSandbox);
 const writeResult = writeSandbox.publicLeadIntake({ secret: 'x'.repeat(40), lead: {
-  submissionId: 'submission-id-123456', name: 'PT Contoh', phone: '08123456789',
+  submissionId: 'submission-id-123456', name: 'PT Contoh', phone: '+628123456789',
   intakeType: 'quick_contact', projectType: 'Booth', pic: 'Budi Santoso',
   privacyConsent: true, privacyConsentAt: '1999-01-01T00:00:00.000Z', privacyPolicyVersion: 'spoofed'
 } });
 assert.equal(writeResult.status, 'success');
 assert.equal(writeState.sheetName, 'Leads');
+assert.equal(writeState.lead.phone, '+628123456789', 'strict phone validation preserves a valid Indonesian country code');
 assert.equal(writeState.lead.privacyConsent, true);
 assert.ok(!Number.isNaN(Date.parse(writeState.lead.privacyConsentAt)), 'consent timestamp is generated server-side');
 assert.notEqual(writeState.lead.privacyConsentAt, '1999-01-01T00:00:00.000Z', 'client timestamp is ignored');
