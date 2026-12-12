@@ -193,7 +193,7 @@
   }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
-    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','salesOrders','inventoryTransactions'];
+    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','suppliers','purchaseOrders','quotationSnapshots','quotations','invoices','salesOrders','inventoryTransactions'];
   }
   function makeSyncPayload() {
     var payload = { action: 'sync_all' };
