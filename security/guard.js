@@ -4,8 +4,7 @@
 (function () {
   'use strict';
 
-  var OWNER_EMAIL = 'cahayaselatankreasindo@gmail.com';
-  var TEAM_EMAIL = 'zefdas@gmail.com';
+  var PRIVATE_LAB_DEPLOYMENT_ID = 'AKfycbzKExEcroiw8NVCP8ZOPOh3SLfTP5ZVKtneAa40eArvgN3lni3F-RcEVwmucRUXBwOBtQ';
   var OWNER_KEY = 'csk_business_os_db_owner';
   var TEAM_KEY = 'csk_business_os_db_team';
   var URL_KEY = 'csk_gas_url';
@@ -38,6 +37,13 @@
         /^\/macros\/s\/[^/]+\/exec\/?$/.test(u.pathname);
     } catch (e) { return false; }
   }
+  function isPrivateLabUrl(value) {
+    try {
+      var u = new URL(String(value || '').trim());
+      return u.protocol === 'https:' && u.hostname === 'script.google.com' &&
+        u.pathname.replace(/\/$/, '') === '/macros/s/' + PRIVATE_LAB_DEPLOYMENT_ID + '/exec';
+    } catch (e) { return false; }
+  }
   function randomSessionId() {
     if (!window.crypto || !window.crypto.getRandomValues) throw new Error('Browser tidak mendukung secure random. Gunakan Chrome/Edge versi terbaru.');
     var bytes = new Uint8Array(32);
@@ -58,11 +64,11 @@
     if (gate) return gate;
     var style = document.createElement('style');
     style.id = 'csk-auth-styles';
-    style.textContent = '#csk-auth-gate{position:fixed;inset:0;z-index:99999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px}#csk-auth-card{width:100%;max-width:390px;background:#fff;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.35)}#csk-auth-card input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px 12px;font-size:14px;outline:none}#csk-auth-card input:focus{border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,.15)}#csk-auth-card button{border-radius:9px;padding:11px 14px;font-weight:700}#csk-auth-login{background:#0f172a;color:#fff;width:100%}#csk-auth-save-url{background:#f1f5f9;color:#334155;width:100%;font-size:12px}#csk-auth-status{min-height:18px;font-size:12px}#csk-session-badge{position:fixed;right:12px;top:12px;z-index:1000;display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:999px;padding:6px 9px;font-size:11px;box-shadow:0 4px 18px rgba(15,23,42,.18)}#csk-session-badge button{background:#f1f5f9;color:#0f172a;border-radius:999px;padding:4px 9px;font-weight:700}';
+    style.textContent = '#csk-auth-gate{position:fixed;inset:0;z-index:99999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px}#csk-auth-card{width:100%;max-width:390px;background:#fff;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.35)}#csk-auth-card input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px 12px;font-size:14px;outline:none}#csk-auth-card input:focus{border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,.15)}#csk-auth-card button{border-radius:9px;padding:11px 14px;font-weight:700}#csk-auth-login{background:#0f172a;color:#fff;width:100%}#csk-auth-save-url{background:#f1f5f9;color:#334155;width:100%;font-size:12px}#csk-auth-private{border-radius:9px;padding:10px 12px;font-weight:700}#csk-auth-status{min-height:18px;font-size:12px}#csk-session-badge{position:fixed;right:12px;top:12px;z-index:1000;display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:999px;padding:6px 9px;font-size:11px;box-shadow:0 4px 18px rgba(15,23,42,.18)}#csk-session-badge button{background:#f1f5f9;color:#0f172a;border-radius:999px;padding:4px 9px;font-weight:700}';
     document.head.appendChild(style);
     gate = document.createElement('div');
     gate.id = 'csk-auth-gate';
-    gate.innerHTML = '<div id="csk-auth-card"><div style="font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em">CSK BUSINESS OS</div><p style="font-size:13px;color:#64748b;margin:7px 0 20px">Aplikasi dengan PIN berjalan di Google Apps Script privat.</p><p style="font-size:12px;line-height:1.6;color:#475569;margin:0 0 14px">Halaman GitHub Pages ini hanya pintu masuk. Demi keamanan, email dan PIN tidak dikirim dari halaman publik. Masukkan URL Web App LAB lalu buka aplikasi privat untuk login.</p><label for="csk-backend-url" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">Google Apps Script Web App URL</label><input id="csk-backend-url" type="url" autocomplete="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:11px"><button id="csk-auth-save-url" type="button" style="margin-top:8px">Simpan URL Backend</button><button id="csk-auth-login" type="button" style="margin-top:12px">Buka Aplikasi Privat</button><p id="csk-auth-status" style="margin:12px 0 0">URL backend disimpan hanya di perangkat ini.</p><p style="font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0">Setelah aplikasi privat terbuka, masukkan email dan PIN di halaman Google Apps Script.</p></div>';
+    gate.innerHTML = "<div id=\"csk-auth-card\"><div style=\"font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em\">CSK BUSINESS OS</div><p style=\"font-size:13px;color:#64748b;margin:7px 0 20px\">Masuk dengan email terdaftar dan PIN pribadi.</p><label for=\"csk-login-email\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px\">Email akun</label><input id=\"csk-login-email\" type=\"email\" autocomplete=\"username\" placeholder=\"nama@email.com\"><label for=\"csk-login-pin\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">PIN (8-12 digit)</label><input id=\"csk-login-pin\" type=\"password\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"12\" autocomplete=\"current-password\" placeholder=\"Masukkan PIN\"><label for=\"csk-backend-url\" style=\"display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px\">Google Apps Script Web App URL</label><input id=\"csk-backend-url\" type=\"url\" autocomplete=\"url\" placeholder=\"https://script.google.com/macros/s/.../exec\" style=\"font-size:11px\"><button id=\"csk-auth-save-url\" type=\"button\" style=\"margin-top:8px\">Simpan URL Backend</button><button id=\"csk-auth-login\" type=\"button\" style=\"margin-top:12px\">Masuk</button><p id=\"csk-auth-status\" style=\"margin:12px 0 0\">Siapkan URL backend dan masukkan email serta PIN.</p><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0\">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p><div style=\"border-top:1px solid #e2e8f0;margin-top:16px;padding-top:12px\"><button id=\"csk-auth-private\" type=\"button\" style=\"background:#fff;color:#334155;border:1px solid #cbd5e1;width:100%;font-size:12px\">Buka Aplikasi Privat LAB</button><p style=\"font-size:10px;line-height:1.5;color:#94a3b8;margin:7px 0 0\">Khusus deployment LAB privat yang telah ditetapkan. Untuk Production, gunakan tombol Masuk.</p></div></div>";
     document.body.appendChild(gate);
     var save = document.getElementById('csk-auth-save-url');
     if (save) save.addEventListener('click', function () {
@@ -77,6 +83,10 @@
     });
     var login = document.getElementById('csk-auth-login');
     if (login) login.addEventListener('click', loginWithPin);
+    var privateApp = document.getElementById('csk-auth-private');
+    if (privateApp) privateApp.addEventListener('click', openPrivateApp);
+    var pin = document.getElementById('csk-login-pin');
+    if (pin) pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') loginWithPin(); });
     return gate;
   }
   function resetDb() {
@@ -275,30 +285,104 @@
     if (badge) badge.remove();
     var gate = ensureGate();
     gate.style.display = 'flex';
-    var email = document.getElementById('csk-login-email');
     var pin = document.getElementById('csk-login-pin');
     if (pin) pin.value = '';
     status(message || 'Silakan masuk kembali.');
   }
-  function loginWithPin() {
+  async function loginWithPin() {
+    var email = (document.getElementById('csk-login-email').value || '').trim().toLowerCase();
+    var pin = document.getElementById('csk-login-pin').value || '';
     var urlInput = document.getElementById('csk-backend-url');
     var url = (urlInput && urlInput.value || apiUrl()).trim();
-    if (!validApiUrl(url)) return status('URL tidak valid. Gunakan URL Web App Apps Script yang berakhiran /exec.', true);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return status('Masukkan alamat email yang valid.', true);
+    if (!/^\d{8,12}$/.test(pin)) return status('PIN harus 8-12 digit.', true);
+    if (!validApiUrl(url)) return status('Masukkan URL Web App Google Apps Script yang valid.', true);
     safeLocalSet(URL_KEY, url);
     if (typeof db !== 'undefined') {
       db.settings = db.settings || {};
       db.settings.googleSheetUrl = url;
     }
-    var target;
+    var button = document.getElementById('csk-auth-login');
+    if (button) { button.disabled = true; button.textContent = 'Memverifikasi...'; }
     try {
-      target = new URL(url);
-      target.searchParams.set('view', 'app');
-    } catch (error) {
-      return status('URL backend tidak dapat dibuka. Periksa kembali alamat Web App.', true);
+      sessionId = randomSessionId();
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'login', email: email, pin: pin, sessionId: sessionId })
+      });
+      var response = await get('get_data');
+      identity = response.identity;
+      if (!identity || !['owner','team'].includes(identity.role) || identity.email !== email) throw new Error('LOGIN_INVALID');
+
+      var local = identity.role === 'owner' ? (legacyOwnerCache || {}) : readSaved(TEAM_KEY);
+      var cloud = response.data || {};
+      setLegacyReadOnlyCollections(cloud);
+      collectionsForRole().forEach(function (collection) {
+        db[collection] = mergeById(cloud[collection], local[collection]);
+      });
+      db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
+      db.settings = db.settings || {};
+      db.settings.googleSheetUrl = url;
+      db.settings.lastSync = cloud.lastSynced || '';
+      db.settings.lastSyncError = '';
+      var settingsUrlInput = document.getElementById('setting-google-url');
+      if (settingsUrlInput) settingsUrlInput.value = url;
+      db.role = identity.role;
+      ready = true;
+      saveScoped();
+      applyRole();
+      createSessionBadge();
+      var gate = document.getElementById('csk-auth-gate');
+      if (gate) gate.style.display = 'none';
+      var pinInput = document.getElementById('csk-login-pin');
+      if (pinInput) pinInput.value = '';
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof initStarPicker === 'function') initStarPicker('client-star-picker');
+      var syncVerified = await syncNow(true);
+      if (!syncVerified) {
+        status('Login berhasil, tetapi sinkronisasi belum terverifikasi. Jangan tutup atau muat ulang halaman sampai koneksi cloud pulih.', true);
+      } else if (typeof showToast === 'function') {
+        showToast('Login berhasil sebagai ' + (identity.role === 'owner' ? 'Owner.' : 'Tim.'));
+      }
+    } catch (e) {
+      sessionId = '';
+      identity = null;
+      ready = false;
+      if (typeof db !== 'undefined') resetDb();
+      var msg = /LOGIN_INVALID|SESSION_EXPIRED|AUTH_REQUIRED/.test(String(e && e.message || e))
+        ? 'Login gagal. Periksa email, PIN, atau konfigurasi backend.'
+        : String(e && e.message || e);
+      status(msg, true);
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Masuk'; }
     }
-    status('Membuka aplikasi privat Google Apps Script…');
-    window.location.assign(target.toString());
   }
+  function openPrivateApp() {
+    var urlInput = document.getElementById('csk-backend-url');
+    var url = (urlInput && urlInput.value || apiUrl()).trim();
+    if (!validApiUrl(url)) return status('Masukkan URL Web App Apps Script yang valid.', true);
+    if (!isPrivateLabUrl(url)) {
+      return status('Mode privat hanya tersedia untuk deployment LAB yang ditetapkan. Untuk Production, gunakan tombol Masuk.', true);
+    }
+    safeLocalSet(URL_KEY, url);
+    if (typeof db !== 'undefined') {
+      db.settings = db.settings || {};
+      db.settings.googleSheetUrl = url;
+    }
+    try {
+      var target = new URL(url);
+      ['sessionId', 'action', 'view'].forEach(function (key) { target.searchParams.delete(key); });
+      target.searchParams.set('view', 'app');
+      target.hash = '';
+      status('Membuka aplikasi privat LAB…');
+      window.location.assign(target.toString());
+    } catch (error) {
+      status('URL backend tidak dapat dibuka. Periksa kembali alamat Web App.', true);
+    }
+  }
+
   async function logout() {
     var logoutRole = identity && identity.role;
     var syncSucceeded = false;
@@ -492,8 +576,6 @@
   var initialUrl = apiUrl() || safeLocalGet(URL_KEY);
   var urlField = document.getElementById('csk-backend-url');
   if (urlField) urlField.value = initialUrl;
-  var emailField = document.getElementById('csk-login-email');
-  if (emailField) emailField.value = OWNER_EMAIL;
   document.addEventListener('DOMContentLoaded', function () {
     var current = apiUrl() || safeLocalGet(URL_KEY);
     var input = document.getElementById('csk-backend-url');
