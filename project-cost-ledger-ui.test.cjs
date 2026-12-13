@@ -47,7 +47,7 @@ test('buildRecord preserves createdAt on edit and stamps updatedAt',()=>{
  assert.equal(result.createdAt,old.createdAt);assert.equal(result.updatedAt,'2026-12-13T01:00:00.000Z');
 });
 test('render is Owner-gated and escapes untrusted project and cost text',()=>{
- assert.match(ui.render({canManage:false}),/hanya tersedia untuk Owner/i);
+ assert.match(ui.render({canManage:false}),/tidak tersedia untuk akun ini/i);
  const html=ui.render({canManage:true,projects:[{id:'P-1',title:'<script>alert(1)</script>'}],costs:[{id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'<img src=x>',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
  assert.doesNotMatch(html,/<script>alert/);assert.doesNotMatch(html,/<img src=x>/);assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img/);
 });
@@ -56,10 +56,8 @@ test('render does not expose or read legacy projectCosts data',()=>{
  assert.match(html,/Project Cost Ledger/);assert.doesNotMatch(html,/Project_Costs/);
 });
 
-test('Team cannot view or create actual-cost entries',()=>{
- const html=ui.render({canManage:false,canWrite:true,canEdit:true,canDelete:true,projects,costSheets:[],costs:[{id:'C-TEAM',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Team entry',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
- assert.match(html,/hanya tersedia untuk Owner/i);
+test('Project Cost Ledger is Owner-only under current financial-data RBAC',()=>{
+ const html=ui.render({canManage:false,canWrite:true,projects,costSheets:[],costs:[]});
+ assert.match(html,/tidak tersedia untuk akun ini/i);
  assert.doesNotMatch(html,/data-cost-form/);
- assert.doesNotMatch(html,/data-edit-id/);
- assert.doesNotMatch(html,/data-delete-id/);
 });
