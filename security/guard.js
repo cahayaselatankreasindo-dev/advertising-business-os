@@ -602,26 +602,35 @@
     if (typeof renderAll === 'function') renderAll();
   };
   window.syncWithGoogle = function (silent) { return syncNow(!!silent); };
+  function mergeCloudSnapshot(response) {
+    if (!ready || !safeSyncEngine || !response || !response.data || !response.revisions) return false;
+    var required = collectionsForRole();
+    if (required.some(function (key) { return typeof response.revisions[key] !== 'string'; })) {
+      throw new Error('SAFE_SYNC_BACKEND_NOT_READY');
+    }
+    if (response.identity && response.identity.role !== identity.role) throw new Error('SAFE_SYNC_IDENTITY_MISMATCH');
+    safeSyncEngine.merge(response, db, identity.role);
+    var cloud = response.data || {};
+    db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
+    setLegacyReadOnlyCollections(cloud);
+    db.settings.lastSync = new Date().toISOString();
+    db.settings.lastSyncError = '';
+    saveScoped();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
+    updateSafeSyncUI();
+    if (safeSyncEngine.conflicts.length) {
+      safeSyncRemoteSnapshot = response;
+      openSafeSyncPanel();
+      renderSafeSyncPanel(response);
+    }
+    return true;
+  }
   window.pullAndMerge = async function () {
     if (!ready || !safeSyncEngine) return false;
     try {
       var response = await safeSyncEngine.readCloud();
-      safeSyncEngine.merge(response, db, identity.role);
-      var cloud = response.data || {};
-      db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
-      setLegacyReadOnlyCollections(cloud);
-      db.settings.lastSync = new Date().toISOString();
-      db.settings.lastSyncError = '';
-      saveScoped();
-      if (typeof renderAll === 'function') renderAll();
-      if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
-      updateSafeSyncUI();
-      if (safeSyncEngine.conflicts.length) {
-        safeSyncRemoteSnapshot = response;
-        openSafeSyncPanel();
-        await renderSafeSyncPanel(response);
-      }
-      return true;
+      return mergeCloudSnapshot(response);
     } catch (e) {
       console.warn('CSK pullAndMerge failed:', e);
       if (/SESSION_EXPIRED|SESSION_REVOKED|AUTH_REQUIRED/.test(String(e && e.message || e))) lockScreen('Sesi berakhir. Silakan masuk kembali.');
@@ -705,6 +714,7 @@
     logout: logout,
     sync: function (silent) { return syncNow(!!silent); },
     pull: function () { return window.pullAndMerge(); },
+    mergeSnapshot: mergeCloudSnapshot,
     deleteRecord: function (sheet, id) { return window.deleteOnCloud(sheet, id); },
     getData: getData,
     compareAndSet: compareAndSetSync,
