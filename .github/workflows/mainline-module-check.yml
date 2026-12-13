@@ -6,6 +6,10 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'security/guard.js'
+      - 'sync-safe.js'
+      - 'sync-safe.test.js'
+      - '.github/workflows/mainline-module-check.yml'
       - 'sw.js'
       - 'csk-modules.css'
       - 'hpp-calculator.js'
@@ -47,11 +51,16 @@ jobs:
           node --check persona-leads.js
           node --check supplier-master.js
           node --check project-cost-ledger-ui.js
+          node --check security/guard.js
+          node --check sync-safe.js
+          node --check sync-safe.test.js
           node --check ui-render-safety.test.cjs
           node --check service-worker.test.cjs
           node --check backup-import-safety.test.cjs
       - name: Run mainline module regression tests
         run: node --test mainline-modules.test.cjs
+      - name: Run Safe Sync queue and CAS tests
+        run: node sync-safe.test.js
       - name: Run UI, Service Worker and backup safety regression tests
         run: |
           node ui-render-safety.test.cjs
