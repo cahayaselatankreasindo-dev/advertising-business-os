@@ -457,7 +457,7 @@
     try {
       await post({ action: 'delete', sheet: sheet, id: id });
       var response = await get('get_data');
-      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices'})[sheet]];
+      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices',Project_Actual_Costs:'projectActualCosts'})[sheet]];
       if (!Array.isArray(rows)) throw new Error('Data penghapusan tidak dapat diverifikasi.');
       if (rows.some(function (row) { return String(row.id) === String(id); })) throw new Error('Penghapusan belum terverifikasi.');
       return true;
