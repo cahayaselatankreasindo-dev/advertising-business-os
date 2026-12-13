@@ -531,14 +531,14 @@
       if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
       syncSucceeded = await syncNow(true);
     }
-    if (!syncSucceeded && safeSyncEngine && safeSyncEngine.countPending()) {
-      var proceed = confirm('Masih ada ' + safeSyncEngine.countPending() + ' perubahan yang belum terverifikasi. Antrean Safe Sync tetap disimpan di perangkat. Tetap keluar?');
-      if (!proceed) return;
-    }
-    if (logoutRole === 'owner' && !syncSucceeded && legacyOwnerCache) {
-      var keepBackup = confirm('Salinan pemulihan Owner masih tersimpan di memori halaman. Tetap keluar dan tutup sesi?');
-      if (!keepBackup) return;
-      legacyOwnerCache = null;
+    var pendingOnExit = safeSyncEngine ? safeSyncEngine.countPending() : 0;
+    var ownerBackupOnExit = logoutRole === 'owner' && !!legacyOwnerCache;
+    if (!syncSucceeded && (pendingOnExit > 0 || ownerBackupOnExit)) {
+      var warning = pendingOnExit > 0
+        ? 'Masih ada ' + pendingOnExit + ' perubahan yang belum terverifikasi. Antrean Safe Sync tetap disimpan di perangkat.'
+        : 'Salinan pemulihan Owner masih tersimpan di memori halaman.';
+      if (!confirm(warning + ' Tetap keluar?')) return;
+      if (ownerBackupOnExit) legacyOwnerCache = null;
     }
     try { if (sessionId) await post({ action: 'logout' }); } catch (e) { /* sesi lokal tetap ditutup */ }
     lockScreen('Anda sudah keluar. Masukkan email dan PIN untuk melanjutkan.');
