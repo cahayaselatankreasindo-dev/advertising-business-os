@@ -335,7 +335,7 @@ const casFunctions = [
   'cskBuildSyncRevisions_', 'cskSyncSheetForCollection_', 'cskReadSyncCollection_',
   'cskValidateSyncRecords_', 'cskNormalizeSyncValue_', 'cskVerifySyncReadback_',
   'cskMergeSyncCollection_', 'cskSyncCasResultKey_', 'cskGetSyncCasStatus_',
-  'cskCompareAndSetSync_', 'cskHex_', 'cskSessionKey_', 'cskAssertPayloadAllowed_'
+  'cskCompareAndSetSync_', 'cskReadCachedSyncCasResult_', 'cskHex_', 'cskSessionKey_', 'cskAssertPayloadAllowed_'
 ];
 vm.runInNewContext(casFunctions.map(extractCasFunction).join('\n'), casSandbox);
 const casSession = 'S'.repeat(40);
@@ -379,6 +379,10 @@ assert.equal(casSuccess.revision, casSandbox.cskSyncRevision_(casState.rows), 'C
 const casDuplicate = casSandbox.cskCompareAndSetSync_({}, casAuth, request);
 assert.equal(casDuplicate.status, 'success', 'retry with the same operation ID is idempotent');
 assert.equal(casState.writes, 1, 'idempotent retry does not write twice');
+assert.throws(() => casSandbox.cskCompareAndSetSync_({}, casAuth, {
+  ...request, records: [{ id: 'L-1', status: 'changed-by-reused-key', name: 'Lead One' }]
+}), /SYNC_OPERATION_ID_REUSED/, 'an operation ID cannot be reused with a different payload');
+assert.equal(casState.writes, 1, 'reused operation ID with changed payload does not write');
 assert.equal(casSandbox.cskGetSyncCasStatus_(casSession, operation).status, 'success', 'authenticated status lookup returns the stored result');
 const staleRequest = { ...request, operationId: 'op-abcdef1234567890' };
 const casConflict = casSandbox.cskCompareAndSetSync_({}, casAuth, staleRequest);
