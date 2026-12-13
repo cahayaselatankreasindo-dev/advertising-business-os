@@ -76,10 +76,10 @@ function summarize(projectId,projects,costSheets,costs){
 }
 function render(options){
  const o=options||{};
- const canWrite=o.canWrite===true||o.canManage===true;
- const canEdit=o.canEdit===true||o.canManage===true;
- const canDelete=o.canDelete===true||o.canManage===true;
- if(!canWrite)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akses Project Cost Ledger tidak tersedia untuk akun ini.</section>';
+ const canManage=o.canManage===true;
+ const canEdit=canManage;
+ const canDelete=canManage;
+ if(!canManage)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akses Project Cost Ledger tidak tersedia untuk akun ini.</section>';
  const projects=Array.isArray(o.projects)?o.projects:[];
  const costs=Array.isArray(o.costs)?o.costs:[];
  const selected=text(o.selectedProjectId)||text(projects[0]&&projects[0].id);
@@ -124,7 +124,7 @@ function mount(container,options){
  if(typeof save!=='function'||typeof remove!=='function')throw Error('Adapter simpan dan hapus terverifikasi wajib tersedia.');
  let selected=text(o.selectedProjectId),destroyed=false;
  function state(){const x=getState()||{};return {projects:Array.isArray(x.projects)?x.projects:[],costSheets:Array.isArray(x.costSheets)?x.costSheets:[],costs:Array.isArray(x.costs)?x.costs:[]};}
- function paint(){if(destroyed)return;const x=state();if(!selected&&x.projects[0])selected=String(x.projects[0].id);container.innerHTML=render({canManage:o.canManage===true,canWrite:o.canWrite===true,canEdit:o.canEdit===true,canDelete:o.canDelete===true,projects:x.projects,costSheets:x.costSheets,costs:x.costs,selectedProjectId:selected});}
+ function paint(){if(destroyed)return;const x=state();if(!selected&&x.projects[0])selected=String(x.projects[0].id);container.innerHTML=render({canManage:o.canManage===true,projects:x.projects,costSheets:x.costSheets,costs:x.costs,selectedProjectId:selected});}
  function status(message,isError){const node=container.querySelector('[data-ledger-status]');if(node){node.textContent=message;node.className='self-center text-xs '+(isError?'text-red-700':'text-slate-500');}}
  function field(form,name){const el=form.elements.namedItem(name);return el?el.value:'';}
  function setField(form,name,value){const el=form.elements.namedItem(name);if(el)el.value=value===undefined||value===null?'':String(value);}
@@ -133,8 +133,7 @@ function mount(container,options){
   const form=event.target&&event.target.closest?event.target.closest('[data-cost-form]'):null;
   if(!form)return;
   event.preventDefault();
-  if(!(o.canWrite===true||o.canManage===true)){status('Akses tidak tersedia.',true);return;}
-  if(field(form,'id')&&!(o.canEdit===true||o.canManage===true)){status('Tim hanya dapat menambahkan entri baru; perubahan entri lama memerlukan Owner.',true);return;}
+  if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
   try{
    const x=state(),id=field(form,'id');
    const existing=x.costs.find(row=>String(row.id)===String(id));
@@ -164,7 +163,7 @@ function mount(container,options){
    return;
   }
   if(del){
-   if(!(o.canDelete===true||o.canManage===true)){status('Penghapusan hanya dapat dilakukan Owner.',true);return;}
+   if(o.canManage!==true){status('Penghapusan hanya dapat dilakukan Owner.',true);return;}
    const id=del.getAttribute('data-delete-id');
    const confirmDelete=typeof o.confirmDelete==='function'?o.confirmDelete:(message=>typeof root.confirm==='function'?root.confirm(message):false);
    if(!confirmDelete('Hapus catatan biaya '+id+'?'))return;
@@ -178,7 +177,7 @@ function mount(container,options){
   }
  }
  function onChange(event){if(event.target&&event.target.name==='projectFilter'){selected=event.target.value;paint();}}
- if(!(o.canWrite===true||o.canManage===true)){paint();return {render:paint,destroy(){destroyed=true;container.innerHTML='';}};}
+ if(o.canManage!==true){paint();return {render:paint,destroy(){destroyed=true;container.innerHTML='';}};}
  container.addEventListener('submit',onSubmit);
  container.addEventListener('click',onClick);
  container.addEventListener('change',onChange);
