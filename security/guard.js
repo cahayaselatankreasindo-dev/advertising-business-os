@@ -632,7 +632,7 @@
     await window.pullAndMerge();
     if (typeof showToast === 'function') showToast('Data cloud dan lokal selesai digabungkan.');
   };
-  window.deleteOnCloud = async function () {
+  window.deleteOnCloud = async function (sheet, id) {
     if (!ready || !identity || !safeSyncEngine) return false;
     if (identity.role !== 'owner') {
       if (typeof showToast === 'function') showToast('Penghapusan data hanya dapat dilakukan oleh Owner.', true);
