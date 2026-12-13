@@ -380,10 +380,17 @@
     return Number.isSafeInteger(number) && number >= 0 ? number : null;
   }
 
-  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments) {
+  function safeActualCostAmount(value, allowZero) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0 || number > 1e12 || (!allowZero && number === 0)) return null;
+    return Math.round((number + Number.EPSILON) * 100) / 100;
+  }
+
+  function buildProjectProfitability(projects, costSheets, projectActualCosts, invoices, payments) {
     const projectRows = Array.isArray(projects) ? projects : [];
     const hppRows = Array.isArray(costSheets) ? costSheets : [];
-    const costRows = Array.isArray(projectCosts) ? projectCosts : [];
+    const costRows = Array.isArray(projectActualCosts) ? projectActualCosts : [];
     const invoiceRows = Array.isArray(invoices) ? invoices : [];
     const paymentRows = Array.isArray(payments) ? payments : [];
 
@@ -451,20 +458,20 @@
         if (duplicateIds.has(id)) return;
         let value = null;
         if (row.amount === '' || row.amount === null || row.amount === undefined) {
-          const qty = safePositiveMoney(row.qty);
-          const unitPrice = safePositiveMoney(row.unitPrice);
-          const calculated = qty !== null && unitPrice !== null ? qty * unitPrice : null;
-          value = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+          const qty = safeActualCostAmount(row.qty, false);
+          const unitPrice = safeActualCostAmount(row.unitPrice, true);
+          const calculated = qty !== null && unitPrice !== null ? safeActualCostAmount(qty * unitPrice, true) : null;
+          value = calculated;
         } else {
-          value = safePositiveMoney(row.amount);
+          value = safeActualCostAmount(row.amount, true);
         }
-        if (value === null || !Number.isSafeInteger(total + value)) {
+        if (value === null || !Number.isFinite(total + value) || total + value > Number.MAX_SAFE_INTEGER) {
           invalidCount += 1;
           return;
         }
         const category = String(row.category || '').trim() || 'Tidak dikategorikan';
-        categories[category] = (categories[category] || 0) + value;
-        total += value;
+        categories[category] = Math.round(((categories[category] || 0) + value + Number.EPSILON) * 100) / 100;
+        total = Math.round((total + value + Number.EPSILON) * 100) / 100;
         count += 1;
       });
       return {
@@ -587,9 +594,9 @@
       const warnings = [];
       if (contractValue === null) warnings.push('Nilai proyek atau invoice terbit belum tersedia.');
       if (!hpp) warnings.push('HPP tersimpan belum tersedia.');
-      if (!costs.count) warnings.push('Belum ada biaya pada arsip Project_Costs.');
+      if (!costs.count) warnings.push('Belum ada biaya aktual yang tercatat pada Project_Actual_Costs.');
       if (hpp && hpp.materialTotal > 0) warnings.push('HPP material adalah estimasi; pemakaian aktual belum direkonsiliasi dengan ledger inventory.');
-      if (costs.invalidCount || costs.duplicateCount) warnings.push('Arsip Project_Costs memiliki baris invalid atau ID duplikat yang dikecualikan.');
+      if (costs.invalidCount || costs.duplicateCount) warnings.push('Project_Actual_Costs memiliki baris invalid atau ID duplikat yang dikecualikan.');
       if (invoice.invalidInvoiceCount || invoice.duplicateInvoiceCount || invoice.invalidPaymentCount ||
           invoice.duplicatePaymentCount || invoice.nonIssuedPaymentCount || invoice.overpaidInvoiceCount) {
         warnings.push('Invoice atau Invoice_Payments memiliki anomali yang memerlukan rekonsiliasi.');
@@ -731,7 +738,7 @@
     };
     const followUps = buildFollowUpQueue(source.leads, today);
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
-    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments);
+    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, source.projectActualCosts, source.invoices, source.invoicePayments);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
