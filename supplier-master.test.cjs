@@ -23,6 +23,14 @@ test('supplier master validates required fields, email and dates', () => {
   assert.equal(suppliers.validateSupplier({ legalName:'PT A', category:'material', productService:'PVC board', verificationStatus:'verified', verificationSource:'Invoice vendor' }), '');
 });
 
+test('supplier master rejects impossible calendar dates and accepts leap days', () => {
+  const valid = { legalName:'PT A', category:'material', productService:'PVC board' };
+  assert.match(suppliers.validateSupplier({ ...valid, lastOrderDate:'2026-02-31' }), /Tanggal order terakhir/);
+  assert.match(suppliers.validateSupplier({ ...valid, nextReviewDate:'2026-02-29' }), /Tanggal tinjauan berikutnya/);
+  assert.match(suppliers.validateSupplier({ ...valid, nextReviewDate:'2027-13-01' }), /Tanggal tinjauan berikutnya/);
+  assert.equal(suppliers.validateSupplier({ ...valid, lastOrderDate:'2024-02-29', nextReviewDate:'2028-02-29' }), '');
+});
+
 test('supplier master search and status filters are deterministic', () => {
   const rows = [
     { legalName:'PT Akrilik Jaya', category:'material', productService:'Akrilik', location:'Tangerang', verificationStatus:'verified' },
