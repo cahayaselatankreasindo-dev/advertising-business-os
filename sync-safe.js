@@ -291,10 +291,12 @@
       const remoteData = remoteSnapshot && remoteSnapshot.data ? remoteSnapshot.data : (remoteSnapshot || {});
       const revisions = remoteSnapshot && remoteSnapshot.revisions ? remoteSnapshot.revisions : {};
       dbRef = db;
+      const mergeConflicts = [];
       allowedAreas(role).forEach(function (area) {
         const cloudRows = Array.isArray(remoteData[area]) ? remoteData[area] : [];
         const localRows = Array.isArray(db[area]) ? db[area] : [];
         const merged = new Map();
+        const cloudById = byId(cloudRows);
         cloudRows.forEach(function (item) {
           if (item && item.id !== undefined && !queue[area].deletes[String(item.id)]) {
             merged.set(String(item.id), item);
@@ -306,17 +308,40 @@
           if (queue[area].deletes[id]) return;
           if (queue[area].upserts[id]) {
             merged.set(id, item);
-          } else if (!merged.has(id)) {
+          } else if (!cloudById[id]) {
             // A local-only row is a new offline record. Queue it instead of silently dropping it.
             queue[area].upserts[id] = clone(item);
             merged.set(id, item);
+          } else {
+            const localFingerprint = stableFingerprint(item);
+            const cloudFingerprint = stableFingerprint(cloudById[id]);
+            const priorFingerprint = baseline[area] && baseline[area][id];
+            if (localFingerprint !== cloudFingerprint) {
+              if (priorFingerprint && localFingerprint === priorFingerprint) {
+                // Local copy is unchanged; accept the newer cloud row.
+              } else if (priorFingerprint && cloudFingerprint === priorFingerprint) {
+                // Cloud is unchanged; preserve the local edit as a queued upsert.
+                queue[area].upserts[id] = clone(item);
+                merged.set(id, item);
+              } else {
+                // No trustworthy common baseline: never overwrite either version silently.
+                queue[area].upserts[id] = clone(item);
+                merged.set(id, item);
+                mergeConflicts.push(area + '/' + id);
+              }
+            }
           }
-          // For an existing, unqueued ID, the authenticated cloud row wins.
         });
         db[area] = Array.from(merged.values());
         rebaseline(area, cloudRows);
         if (typeof revisions[area] === 'string') baselineRevisions[area] = revisions[area];
       });
+      conflicts = unique(conflicts.filter(function (key) {
+        const split = key.indexOf('/');
+        const area = key.slice(0, split), id = key.slice(split + 1);
+        return queue[area] && (queue[area].upserts[id] || queue[area].deletes[id]);
+      }).concat(mergeConflicts));
+      if (conflicts.length) lastError = 'Perubahan lokal dan cloud berbeda. Pilih versi yang akan dipertahankan.';
       lastRemoteSnapshot = clone(remoteSnapshot);
       snapshot = takeSnapshot(db);
       persist();
@@ -364,6 +389,7 @@
       if (!conflicts.includes(key)) throw new Error('Konflik ini sudah tidak aktif. Periksa ulang status sinkronisasi.');
       const remoteData = remoteSnapshot && remoteSnapshot.data ? remoteSnapshot.data : (remoteSnapshot || {});
       const revisions = remoteSnapshot && remoteSnapshot.revisions ? remoteSnapshot.revisions : {};
+      baseline[area] = baseline[area] || Object.create(null);
       const recordId = String(id);
       const cloudRecord = byId(remoteData[area])[recordId] || null;
       const localRows = Array.isArray(db[area]) ? db[area] : (db[area] = []);
@@ -505,8 +531,15 @@
             const batch = operations.slice(offset, offset + batchLimit);
             let batchDone = false;
             for (let attempt = 0; attempt < 3 && !batchDone; attempt++) {
-              const batchRecords = batch.filter(function (item) { return item.kind === 'upsert'; }).map(function (item) { return item.record; });
-              const batchDeletes = batch.filter(function (item) { return item.kind === 'delete'; }).map(function (item) { return item.id; });
+              const activeBatch = batch.filter(function (item) {
+                if (item.kind === 'upsert') {
+                  const current = queue[area].upserts[item.id];
+                  return !!current && stableFingerprint(current) === stableFingerprint(item.record);
+                }
+                return !!queue[area].deletes[item.id];
+              });
+              const batchRecords = activeBatch.filter(function (item) { return item.kind === 'upsert'; }).map(function (item) { return item.record; });
+              const batchDeletes = activeBatch.filter(function (item) { return item.kind === 'delete'; }).map(function (item) { return item.id; });
               if (!batchRecords.length && !batchDeletes.length) { batchDone = true; break; }
               const expectedRevision = remote.revisions && remote.revisions[area];
               if (typeof expectedRevision !== 'string' || !expectedRevision) {
@@ -520,7 +553,7 @@
               if (result && result.status === 'conflict') {
                 remote = await readCloud();
                 const racedConflicts = [];
-                batch.forEach(function (item) {
+                activeBatch.forEach(function (item) {
                   const kind = classify(area, item.id, item.kind, item.record, remote.data);
                   if (kind === 'applied') markApplied(area, item.id, item.kind, item.record, remote.data);
                   else if (kind === 'conflict') racedConflicts.push(area + '/' + item.id);
