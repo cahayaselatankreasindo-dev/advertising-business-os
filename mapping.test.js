@@ -348,6 +348,9 @@ const newActualCostRow = findRow('Project_Actual_Costs', 'ACT-1');
 eq(newActualCostRow[1], 'P9', 'actual cost: projectId tersimpan di kolom ProjectID');
 eq(newActualCostRow[9], 300000, 'actual cost: amount dihitung qty × unitPrice');
 eq(newActualCostRow[10], 'paid', 'actual cost: status pembayaran tersimpan tanpa Finance mirror');
+const firstActualCostUpdatedAt = newActualCostRow[14];
+callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
+eq(findRow('Project_Actual_Costs', 'ACT-1')[14], firstActualCostUpdatedAt, 'actual cost retry is idempotent and preserves updatedAt when unchanged');
 
 // (c) sync_all ID yang SUDAH ADA -> diupdate, bukan diduplikasi
 const leadsBefore2 = sheets['Leads'].rows.length;
@@ -557,6 +560,7 @@ eq(!!ownerData.data.marketingSpend, true, 'RBAC: Owner menerima data Marketing')
 eq(ownerData.data.legacyCostings.length, 1, 'RBAC: Owner dapat membaca arsip Costings');
 eq(ownerData.data.projectCosts.length, 1, 'RBAC: Owner dapat membaca arsip Project_Costs');
 eq(ownerData.data.suppliers.length, 2, 'RBAC: Owner menerima seluruh data Suppliers');
+eq(ownerData.data.suppliers.some(x => x.id === 'SUP-1'), true, 'Supplier sync_all write dapat diverifikasi lewat Owner GET read-back');
 eq(ownerData.data.projectActualCosts[0].id, 'ACT-1', 'Owner GET read-back mengembalikan actual cost setelah sync_all');
 eq(ownerData.data.projectActualCosts[0].amount, 300000, 'Owner GET read-back mengembalikan nominal actual cost');
 const legacyCostingsBefore = JSON.stringify(sheets['Costings'].rows);
