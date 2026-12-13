@@ -144,7 +144,7 @@
     return json;
   }
   function collectionsForRole() {
-    if (identity.role === 'team') return ['leads','clients','projects'];
+    if (identity.role === 'team') return ['leads','clients','projects','projectActualCosts'];
     return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers','projectActualCosts'];
   }
   function makeSyncPayload() {
