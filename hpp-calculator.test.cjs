@@ -4,7 +4,7 @@ const test=require('node:test');
 const materials=require('./materials-core.js');
 const hpp=require('./hpp-calculator.js');
 const adapter=require('./materials-hpp-adapter.js');
-const material={id:'MAT-1',code:'H-H3',name:'Hollow Hitam 3x3',unit:'batang',yieldQty:1,yieldUnit:'batang',supplierId:'SUP-1',supplierName:'Vendor A',vendorCost:50000,priceSource:'Penawaran Vendor A',priceDate:'2026-12-13',wastePercent:5};
+const material={id:'MAT-1',code:'H-H 3X3',name:'Hollow Hitam 3x3',unit:'batang',yieldQty:1,yieldUnit:'batang',supplierId:'SUP-1',supplierName:'Vendor A',vendorCost:50000,priceSource:'Penawaran Vendor A',priceDate:'2026-12-13',wastePercent:5};
 const suppliers=[{id:'SUP-1',legalName:'PT Vendor A',displayName:'Vendor A',verificationStatus:'verified'}];
 
 test('HPP row preserves immutable material and supplier provenance through JSON round-trip',()=>{
