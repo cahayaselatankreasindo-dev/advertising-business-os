@@ -66,7 +66,7 @@ jobs:
           if (!backend.includes('var teamCollections = ["leads","clients","projects"]')) throw new Error('Team sync must remain limited to operational collections');
           if (!backend.includes('identity.role !== "owner"')) throw new Error('Actual-cost writes must be Owner-only');
           if (!backend.includes('projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : []')) throw new Error('Owner-only Project Actual Costs read-back is missing');
-          if (!backend.includes('FORBIDDEN_PROJECT_ACTUAL_COSTS')) throw new Error('Backend role guard missing');
+          if (!backend.includes('identity.role !== "owner"') || !backend.includes('FORBIDDEN_PROJECT_ACTUAL_COSTS')) throw new Error('Project Actual Costs must be Owner-only on the server');
           if (!map.includes('source.projectActualCosts')) throw new Error('Business Map is not connected to actual-cost collection');
           if (!sw.includes("'./project-cost-ledger-ui.js'")) throw new Error('PWA cache is missing ledger UI');
           console.log('CSK Business OS app-shell, RBAC, Business Map and PWA integration passed');
