@@ -2077,7 +2077,6 @@
       const id=document.getElementById('po-material').value, qty=Number(document.getElementById('po-qty').value), m=(db.materials||[]).find(x=>x.id===id);
       const supplierSelect=document.getElementById('po-supplier');
       const supplierId=supplierSelect.value;
-      const verifiedSupplier=getVerifiedSuppliers().find(x=>x.id===supplierId);
       if(!m||!Number.isFinite(qty)||qty<=0)return showToast('Pilih material dan kuantitas yang valid.',true);
       if(!supplierId&&m.supplierId){supplierSelect.value=m.supplierId;}
       const selectedSupplierId=supplierSelect.value;
