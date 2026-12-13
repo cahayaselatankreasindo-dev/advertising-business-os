@@ -1,5 +1,5 @@
 /* CSK Project Cost Ledger UI
- * Owner-only presentation/controller. Persistence is injected and MUST return verified read-back.
+ * Role-aware presentation/controller. Persistence is injected and MUST return verified read-back.
  * No legacy Project_Costs writes and no Finance/Invoice_Payments side effects.
  */
 (function(root){
@@ -79,7 +79,7 @@ function render(options){
  const canManage=o.canManage===true;
  const canEdit=canManage;
  const canDelete=canManage;
- if(!canManage)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akses Project Cost Ledger tidak tersedia untuk akun ini.</section>';
+ if(!canManage)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner atau Tim dengan akses.</section>';
  const projects=Array.isArray(o.projects)?o.projects:[];
  const costs=Array.isArray(o.costs)?o.costs:[];
  const selected=text(o.selectedProjectId)||text(projects[0]&&projects[0].id);
