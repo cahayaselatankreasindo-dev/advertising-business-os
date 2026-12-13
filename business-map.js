@@ -675,7 +675,7 @@
       totals: totals,
       notes: [
         'Margin estimasi = nilai proyek dikurangi HPP tersimpan; bukan laba realisasi final.',
-        'Biaya tercatat berasal dari arsip Project_Costs yang read-only dan dapat belum lengkap.',
+        'Biaya aktual tercatat berasal dari Project_Actual_Costs; kelengkapan bergantung pada pencatatan setiap transaksi.',
         'Kas diterima dihitung dari Invoice_Payments yang unik dan terhubung ke invoice terbit yang valid.',
         'Purchase Order tidak dianggap sebagai biaya aktual sampai ada realisasi biaya yang tercatat.',
         'HPP material belum direkonsiliasi dengan pemakaian aktual dari ledger inventory.'
