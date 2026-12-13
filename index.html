@@ -1780,8 +1780,6 @@
             if (typeof auth.mergeSnapshot !== 'function' || !auth.mergeSnapshot(response)) {
               throw new Error('Snapshot Project Actual Costs gagal digabungkan ke database aplikasi.');
             }
-            const syncStatus = auth.getSafeSyncStatus();
-            if (syncStatus.conflicts > 0) throw new Error('Ada konflik data cloud yang perlu ditinjau melalui Safe Sync.');
             const mergedRecord = (db.projectActualCosts || []).find(row => String(row.id) === String(record.id));
             renderAll();
             return { verified: true, record: mergedRecord || stored };
@@ -1802,8 +1800,6 @@
             if (typeof auth.mergeSnapshot !== 'function' || !auth.mergeSnapshot(response)) {
               throw new Error('Snapshot Project Actual Costs gagal digabungkan ke database aplikasi.');
             }
-            const syncStatus = auth.getSafeSyncStatus();
-            if (syncStatus.conflicts > 0) throw new Error('Ada konflik data cloud yang perlu ditinjau melalui Safe Sync.');
             renderAll();
             return { verified: true };
           },
