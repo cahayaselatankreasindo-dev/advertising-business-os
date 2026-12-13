@@ -57,8 +57,9 @@ function makeApi(initialData, role, options) {
         const rows = state.data[request.collection] || (state.data[request.collection] = []);
         request.records.forEach(record => {
           const index = rows.findIndex(row => String(row.id) === String(record.id));
-          if (index >= 0) rows[index] = { ...rows[index], ...clone(record) };
-          else rows.push(clone(record));
+          const incoming = opts.serverTransform ? opts.serverTransform(clone(record), request) : clone(record);
+          if (index >= 0) rows[index] = { ...rows[index], ...incoming };
+          else rows.push(incoming);
         });
         (request.deleteIds || []).forEach(id => {
           const index = rows.findIndex(row => String(row.id) === String(id));
@@ -334,6 +335,29 @@ async function run() {
     assert.equal(api.state.calls.length, 2);
     assert.equal(api.state.calls[0].operationId, api.state.calls[1].operationId, 'same exact request reuses its idempotency key across reload');
     assert.equal(restarted.countPending(), 0);
+  }
+
+  // Server-managed timestamps are merged back locally and do not create a false second edit.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [], projectActualCosts: [] }, 'owner', {
+      serverTransform: record => ({ ...record, updatedAt: '2026-12-13T12:00:00.000Z' })
+    });
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner', 'owner-timestamp@example.test');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.projectActualCosts.push({
+      id: 'PCOST-TIME', projectId: 'P-1', amount: 12000, qty: 1, unitPrice: 12000,
+      updatedAt: '2026-12-13T11:59:00.000Z'
+    });
+    engine.track(db, 'owner');
+    assert.equal((await engine.flush()).status, 'verified');
+    assert.equal(db.projectActualCosts[0].updatedAt, '2026-12-13T12:00:00.000Z', 'verified server timestamp is reflected locally');
+    assert.equal(engine.countPending(), 0);
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    assert.equal(engine.countPending(), 0, 'a subsequent pull does not requeue the server timestamp');
+    assert.deepEqual(engine.conflicts, []);
   }
 
   // A success response is not enough: the client retains the queue until read-back matches.
