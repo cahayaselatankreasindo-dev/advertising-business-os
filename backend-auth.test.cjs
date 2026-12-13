@@ -165,7 +165,7 @@ assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
 }), true, 'Owner may write Project Actual Costs');
 assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', projectActualCosts: []
-}), true, 'Team may write Project Actual Costs');
+}), /FORBIDDEN_COLLECTION:projectActualCosts/, 'Team cannot write Project Actual Costs');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', suppliers: []
 }), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
@@ -204,8 +204,8 @@ const roleData = {
   suppliers: [9], quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
 };
 const teamData = roleSandbox.filterData(roleData, 'team');
-assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projectActualCosts', 'projects']);
-assert.deepEqual(teamData.projectActualCosts, [8], 'Team receives authorized project actual costs');
+assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(teamData.projectActualCosts, undefined, 'Team does not receive financial actual-cost data');
 assert.equal(teamData.suppliers, undefined, 'Team does not receive Supplier Master data');
 assert.equal(teamData.invoices, undefined, 'Team does not receive commercial invoices');
 assert.equal(teamData.quotations, undefined, 'Team does not receive commercial quotations');
