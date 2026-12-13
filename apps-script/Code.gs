@@ -440,11 +440,280 @@ function readLegacySheetData_(ss, sheetName) {
 // Semua hak akses divalidasi di server. PIN tidak pernah disimpan sebagai teks biasa.
 // Sesi disimpan di CacheService dan hanya ID sesi yang dikirim browser.
 
+
+/* Session-authenticated compare-and-set contract for conflict-safe collection sync. */
+var CSK_SYNC_COLLECTION_SHEETS_ = {
+  leads: "Leads", clients: "Clients", projects: "Projects",
+  finance: "Finance", memory: "Memory", marketingSpend: "Marketing_Spend",
+  materials: "Materials", suppliers: "Suppliers", projectActualCosts: "Project_Actual_Costs",
+  costSheets: "Cost_Sheets", services: "Services", purchaseOrders: "Purchase_Orders",
+  quotationSnapshots: "Quotations", quotations: "Commercial_Quotations", invoices: "Invoices"
+};
+function cskSyncCollectionKeysForRole_(role) {
+  if (role === "team") return ["leads", "clients", "projects"];
+  if (role !== "owner") throw new Error("FORBIDDEN");
+  return Object.keys(CSK_SYNC_COLLECTION_SHEETS_);
+}
+function cskCanonicalSyncValue_(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(cskCanonicalSyncValue_);
+  if (value && typeof value === "object") {
+    var out = {};
+    Object.keys(value).sort().forEach(function(key) {
+      if (value[key] !== undefined) out[key] = cskCanonicalSyncValue_(value[key]);
+    });
+    return out;
+  }
+  if (value === undefined) return null;
+  return value;
+}
+function cskSyncRevision_(records) {
+  if (!Array.isArray(records)) throw new Error("INVALID_SYNC_SNAPSHOT");
+  var canonicalRows = records.map(function(row, index) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("INVALID_SYNC_SNAPSHOT:" + index);
+    return cskCanonicalSyncValue_(row);
+  });
+  canonicalRows.sort(function(a, b) {
+    var aid = String(a.id == null ? "" : a.id);
+    var bid = String(b.id == null ? "" : b.id);
+    if (aid < bid) return -1;
+    if (aid > bid) return 1;
+    var av = JSON.stringify(a), bv = JSON.stringify(b);
+    return av < bv ? -1 : av > bv ? 1 : 0;
+  });
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    JSON.stringify(canonicalRows),
+    Utilities.Charset.UTF_8
+  );
+  return cskHex_(digest);
+}
+function cskBuildSyncRevisions_(data, role) {
+  var revisions = {};
+  cskSyncCollectionKeysForRole_(role).forEach(function(key) {
+    var rows = data && Array.isArray(data[key]) ? data[key] : [];
+    revisions[key] = cskSyncRevision_(rows);
+  });
+  return revisions;
+}
+function cskSyncSheetForCollection_(collection) {
+  var sheet = CSK_SYNC_COLLECTION_SHEETS_[collection];
+  if (!sheet) throw new Error("UNKNOWN_COLLECTION:" + collection);
+  return sheet;
+}
+function cskReadSyncCollection_(ss, collection) {
+  var rows = readSheetData(ss, cskSyncSheetForCollection_(collection));
+  var jsonField = null;
+  if (collection === "costSheets" || collection === "purchaseOrders") jsonField = "items";
+  if (collection === "quotationSnapshots" || collection === "quotations" || collection === "invoices") jsonField = "lines";
+  if (!jsonField) return rows;
+  return rows.map(function(row) {
+    var copy = Object.assign({}, row);
+    try { copy[jsonField] = JSON.parse(copy[jsonField + "Json"] || "[]"); }
+    catch (e) { copy[jsonField] = []; }
+    return copy;
+  });
+}
+function cskValidateSyncRecords_(records, collection) {
+  if (!Array.isArray(records)) throw new Error("INVALID_COLLECTION:" + collection);
+  var seen = Object.create(null);
+  records.forEach(function(record, index) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+      throw new Error("INVALID_RECORD:" + collection + ":" + index);
+    }
+    var id = String(record.id == null ? "" : record.id).trim();
+    if (!id) throw new Error("SYNC_RECORD_ID_REQUIRED:" + collection + ":" + index);
+    if (Object.prototype.hasOwnProperty.call(seen, id)) throw new Error("DUPLICATE_SYNC_RECORD_ID:" + collection + ":" + id);
+    seen[id] = true;
+  });
+}
+function cskNormalizeSyncValue_(value, field) {
+  if (value === undefined || value === null) return "";
+  if (value instanceof Date) return value.toISOString();
+  if (["date", "deadline", "dueDate", "paymentDate"].indexOf(field) >= 0) return String(value).slice(0, 10);
+  if (typeof value === "object") return JSON.stringify(cskCanonicalSyncValue_(value));
+  return String(value).trim();
+}
+function cskVerifySyncReadback_(expected, actual, collection) {
+  var cloudById = Object.create(null);
+  (actual || []).forEach(function(row) {
+    if (row && row.id !== undefined && row.id !== null) cloudById[String(row.id)] = row;
+  });
+  var ignoredFields = ["updatedAt", "itemsJson", "linesJson"];
+  if (collection === "projectActualCosts") ignoredFields.push("createdAt");
+  (expected || []).forEach(function(localRow) {
+    var id = String(localRow.id);
+    var cloudRow = cloudById[id];
+    if (!cloudRow) throw new Error("SYNC_READBACK_MISSING:" + collection + ":" + id);
+    var fields = Object.keys(localRow).filter(function(field) {
+      return localRow[field] !== undefined && ignoredFields.indexOf(field) < 0;
+    });
+    var mismatches = fields.filter(function(field) {
+      return cskNormalizeSyncValue_(localRow[field], field) !== cskNormalizeSyncValue_(cloudRow[field], field);
+    });
+    if (mismatches.length) throw new Error("SYNC_READBACK_MISMATCH:" + collection + ":" + id + ":" + mismatches.join(","));
+  });
+}
+function cskMergeSyncCollection_(ss, collection, records, identity) {
+  switch (collection) {
+    case "leads":
+      if (identity.role === "team") cskAssertTeamLeadTransitions_(ss, records);
+      return mergeSheet(ss, "Leads", records);
+    case "clients": return mergeSheet(ss, "Clients", records);
+    case "projects": return mergeSheet(ss, "Projects", records);
+    case "finance": return mergeFinanceSafely_(ss, records, true);
+    case "memory": return mergeSheet(ss, "Memory", records);
+    case "marketingSpend": return mergeSheet(ss, "Marketing_Spend", records);
+    case "materials": return mergeSheet(ss, "Materials", records);
+    case "suppliers": return mergeSheet(ss, "Suppliers", records);
+    case "projectActualCosts": return mergeProjectActualCostsSafely_(ss, records, identity, true);
+    case "costSheets":
+      return mergeSheet(ss, "Cost_Sheets", records.map(function(x) {
+        var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y;
+      }));
+    case "services": return mergeSheet(ss, "Services", records);
+    case "purchaseOrders":
+      return mergeSheet(ss, "Purchase_Orders", records.map(function(x) {
+        var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y;
+      }));
+    case "quotationSnapshots":
+      return mergeSheet(ss, "Quotations", records.map(function(x) {
+        var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y;
+      }));
+    case "quotations": return mergeCommercialQuotationsSafely_(ss, records, true);
+    case "invoices": return mergeInvoicesSafely_(ss, records, true);
+    default: throw new Error("UNKNOWN_COLLECTION:" + collection);
+  }
+}
+function cskSyncCasResultKey_(sessionId, operationId) {
+  var operation = String(operationId || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,100}$/.test(operation)) throw new Error("INVALID_SYNC_OPERATION_ID");
+  return cskSessionKey_(sessionId) + "_CAS_" + operation;
+}
+function cskReadCachedSyncCasResult_(raw, requestFingerprint) {
+  var result = JSON.parse(raw);
+  if (result.requestFingerprint !== requestFingerprint) throw new Error("SYNC_OPERATION_ID_REUSED");
+  return result;
+}
+function cskGetSyncCasStatus_(sessionId, operationId) {
+  var key = cskSyncCasResultKey_(sessionId, operationId);
+  var raw = CacheService.getScriptCache().get(key);
+  if (!raw) return { status: "not_found", operationId: String(operationId || "") };
+  var result = JSON.parse(raw);
+  if (result.requestFingerprint) delete result.requestFingerprint;
+  return result;
+}
+function cskValidateSyncDeleteIds_(deleteIds) {
+  if (deleteIds === undefined || deleteIds === null) return [];
+  if (!Array.isArray(deleteIds)) throw new Error("INVALID_SYNC_DELETE_IDS");
+  var seen = Object.create(null);
+  return deleteIds.map(function(value, index) {
+    var id = String(value == null ? "" : value).trim();
+    if (!id) throw new Error("SYNC_DELETE_ID_REQUIRED:" + index);
+    if (id.length > 160) throw new Error("SYNC_DELETE_ID_TOO_LONG:" + index);
+    if (Object.prototype.hasOwnProperty.call(seen, id)) throw new Error("DUPLICATE_SYNC_DELETE_ID:" + id);
+    seen[id] = true;
+    return id;
+  });
+}
+function cskDeleteSyncRecords_(ss, collection, deleteIds) {
+  if (!deleteIds || !deleteIds.length) return { deleted: 0, missing: 0 };
+  var sheetName = cskSyncSheetForCollection_(collection);
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return { deleted: 0, missing: deleteIds.length };
+  var deleted = 0, missing = 0;
+  deleteIds.forEach(function(id) {
+    assertCommercialRecordDeletionAllowed_(ss, sheetName, id);
+    var rowNumber = findRowById(ss, sheetName, id);
+    if (rowNumber === -1) { missing++; return; }
+    sheet.deleteRow(rowNumber);
+    deleted++;
+  });
+  return { deleted: deleted, missing: missing };
+}
+function cskVerifySyncDeletes_(deleteIds, actual, collection) {
+  var present = Object.create(null);
+  (actual || []).forEach(function(row) {
+    if (row && row.id !== undefined && row.id !== null) present[String(row.id)] = true;
+  });
+  (deleteIds || []).forEach(function(id) {
+    if (present[String(id)]) throw new Error("SYNC_DELETE_READBACK_FAILED:" + collection + ":" + id);
+  });
+}
+
+function cskCompareAndSetSync_(ss, identity, payload) {
+  var collection = String(payload.collection || "");
+  var operationId = String(payload.operationId || "");
+  var expectedRevision = String(payload.expectedRevision || "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(expectedRevision)) throw new Error("INVALID_EXPECTED_REVISION");
+  var allowed = cskSyncCollectionKeysForRole_(identity && identity.role);
+  if (allowed.indexOf(collection) < 0) throw new Error("FORBIDDEN_COLLECTION:" + collection);
+  var records = payload.records === undefined ? [] : payload.records;
+  cskValidateSyncRecords_(records, collection);
+  var deleteIds = cskValidateSyncDeleteIds_(payload.deleteIds);
+  if (deleteIds.length && identity.role !== "owner") throw new Error("FORBIDDEN_DELETE");
+  var recordIds = Object.create(null);
+  records.forEach(function(record) { recordIds[String(record.id)] = true; });
+  deleteIds.forEach(function(id) {
+    if (Object.prototype.hasOwnProperty.call(recordIds, id)) throw new Error("SYNC_RECORD_DELETE_COLLISION:" + id);
+  });
+  var requestFingerprint = cskSyncRevision_([{
+    collection: collection, expectedRevision: expectedRevision, records: records, deleteIds: deleteIds
+  }]);
+  var cache = CacheService.getScriptCache();
+  var resultKey = cskSyncCasResultKey_(payload.sessionId, operationId);
+  var cached = cache.get(resultKey);
+  if (cached) return cskReadCachedSyncCasResult_(cached, requestFingerprint);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    cached = cache.get(resultKey);
+    if (cached) return cskReadCachedSyncCasResult_(cached, requestFingerprint);
+    cache.put(resultKey, JSON.stringify({ status: "pending", collection: collection, operationId: operationId, requestFingerprint: requestFingerprint }), 60);
+    var currentRows = cskReadSyncCollection_(ss, collection);
+    var currentRevision = cskSyncRevision_(currentRows);
+    if (currentRevision !== expectedRevision) {
+      var conflict = {
+        status: "conflict", code: "SYNC_CONFLICT", collection: collection,
+        operationId: operationId, currentRevision: currentRevision, requestFingerprint: requestFingerprint
+      };
+      cache.put(resultKey, JSON.stringify(conflict), 300);
+      return conflict;
+    }
+    var summary = cskMergeSyncCollection_(ss, collection, records, identity);
+    var deleteSummary = cskDeleteSyncRecords_(ss, collection, deleteIds);
+    if (collection === "leads" && identity.role === "owner") autoTriggerPillars(ss);
+    var readback = cskReadSyncCollection_(ss, collection);
+    cskVerifySyncReadback_(records, readback, collection);
+    cskVerifySyncDeletes_(deleteIds, readback, collection);
+    var revision = cskSyncRevision_(readback);
+    var success = {
+      status: "success", collection: collection, operationId: operationId,
+      revision: revision, summary: summary, deleteSummary: deleteSummary,
+      checkedAt: new Date().toISOString(), requestFingerprint: requestFingerprint
+    };
+    cache.put(resultKey, JSON.stringify(success), 300);
+    return success;
+  } catch (err) {
+    var failure = {
+      status: "error", collection: collection, operationId: operationId,
+      code: String(err && err.message || err), requestFingerprint: requestFingerprint
+    };
+    try { cache.put(resultKey, JSON.stringify(failure), 300); } catch (cacheError) {}
+    throw err;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function doGet(e) {
   try {
     var params = (e && e.parameter) ? e.parameter : {};
     var identity = cskRequireSession_(params.sessionId);
     var action = String(params.action || "get_data").toLowerCase();
+    if (action === "sync_status") {
+      return jsonResponse({ status: "success", identity: identity, result: cskGetSyncCasStatus_(params.sessionId, params.operationId) });
+    }
     if (action !== "get_data") throw new Error("ACTION_NOT_ALLOWED");
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -470,7 +739,11 @@ function doGet(e) {
       invoicePayments: readSheetData(ss, "Invoice_Payments"),
       lastSynced: new Date().toISOString()
     };
-    return jsonResponse({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) });
+    var filteredData = cskFilterDataForRole_(result, identity.role);
+    return jsonResponse({
+      status: "success", identity: identity, data: filteredData,
+      revisions: cskBuildSyncRevisions_(filteredData, identity.role)
+    });
   } catch (err) {
     return jsonResponse({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." });
   }
@@ -481,11 +754,14 @@ function doGet(e) {
  * Validasi dan simpan biaya aktual proyek pada koleksi baru.
  * ID tidak boleh berpindah project; status pembayaran tidak membuat jurnal Finance.
  */
-function mergeProjectActualCostsSafely_(ss, records, identity) {
+function mergeProjectActualCostsSafely_(ss, records, identity, lockAlreadyHeld) {
   if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
   if (!Array.isArray(records)) throw new Error("INVALID_COLLECTION:projectActualCosts");
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  var lock = null;
+  if (!lockAlreadyHeld) {
+    lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+  }
   try {
     var projects = readSheetData(ss, "Projects");
     var projectIds = Object.create(null);
@@ -556,7 +832,7 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
     });
     return mergeSheet(ss, "Project_Actual_Costs", normalized);
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
@@ -645,9 +921,12 @@ function assertUniqueCommercialDocumentNumbers_(ss, sheetName, incomingRows) {
   return true;
 }
 
-function mergeCommercialQuotationsSafely_(ss, incomingQuotations) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function mergeCommercialQuotationsSafely_(ss, incomingQuotations, lockAlreadyHeld) {
+  var lock = null;
+  if (!lockAlreadyHeld) {
+    lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+  }
   try {
     assertUniqueCommercialDocumentNumbers_(ss, "Commercial_Quotations", incomingQuotations);
     var normalized = (incomingQuotations || []).map(function(item) {
@@ -657,15 +936,18 @@ function mergeCommercialQuotationsSafely_(ss, incomingQuotations) {
     });
     return mergeSheet(ss, "Commercial_Quotations", normalized);
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
 
 // Finance rows generated by invoice payments are derived from the immutable payment ledger.
-function mergeFinanceSafely_(ss, incomingFinance) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function mergeFinanceSafely_(ss, incomingFinance, lockAlreadyHeld) {
+  var lock = null;
+  if (!lockAlreadyHeld) {
+    lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+  }
   try {
     var incoming = Array.isArray(incomingFinance) ? incomingFinance : [];
     var payments = readSheetData(ss, "Invoice_Payments");
@@ -717,7 +999,7 @@ function mergeFinanceSafely_(ss, incomingFinance) {
     });
     return mergeSheet(ss, "Finance", incoming);
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
@@ -754,9 +1036,12 @@ function assertUniqueInvoiceQuotationSources_(ss, incomingInvoices) {
   return true;
 }
 
-function mergeInvoicesSafely_(ss, incomingInvoices) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+function mergeInvoicesSafely_(ss, incomingInvoices, lockAlreadyHeld) {
+  var lock = null;
+  if (!lockAlreadyHeld) {
+    lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+  }
   try {
     assertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices);
     assertUniqueInvoiceQuotationSources_(ss, incomingInvoices);
@@ -768,7 +1053,7 @@ function mergeInvoicesSafely_(ss, incomingInvoices) {
     });
     return mergeSheet(ss, "Invoices", normalized);
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 function doPost(e) {
@@ -791,26 +1076,36 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
     switch (action) {
+      case "sync_compare_and_set": {
+        var casResult = cskCompareAndSetSync_(ss, identity, payload);
+        return jsonResponse({ status: "success", result: casResult });
+      }
       case "sync_all": {
+        var syncLock = LockService.getScriptLock();
+        syncLock.waitLock(30000);
+        try {
         if (identity.role === "team") cskAssertTeamLeadTransitions_(ss, payload.leads || []);
         var mergeSummary = {};
         if (payload.leads)          mergeSummary.Leads           = mergeSheet(ss, "Leads", payload.leads);
         if (payload.clients)        mergeSummary.Clients         = mergeSheet(ss, "Clients", payload.clients);
         if (payload.projects)       mergeSummary.Projects        = mergeSheet(ss, "Projects", payload.projects);
-        if (payload.finance)        mergeSummary.Finance         = mergeFinanceSafely_(ss, payload.finance);
+        if (payload.finance)        mergeSummary.Finance         = mergeFinanceSafely_(ss, payload.finance, true);
         if (payload.memory)         mergeSummary.Memory          = mergeSheet(ss, "Memory", payload.memory);
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
         if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
         if (payload.suppliers)      mergeSummary.Suppliers       = mergeSheet(ss, "Suppliers", payload.suppliers);
-        if (payload.projectActualCosts) mergeSummary.Project_Actual_Costs = mergeProjectActualCostsSafely_(ss, payload.projectActualCosts, identity);
+        if (payload.projectActualCosts) mergeSummary.Project_Actual_Costs = mergeProjectActualCostsSafely_(ss, payload.projectActualCosts, identity, true);
         if (payload.costSheets) mergeSummary.Cost_Sheets = mergeSheet(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.services) mergeSummary.Services = mergeSheet(ss, "Services", payload.services);
         if (payload.purchaseOrders) mergeSummary.Purchase_Orders = mergeSheet(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.quotationSnapshots) mergeSummary.Quotations = mergeSheet(ss, "Quotations", payload.quotationSnapshots.map(function(x){ var y = Object.assign({}, x); y.linesJson = JSON.stringify(x.lines || []); return y; }));
-        if (payload.quotations) mergeSummary.Commercial_Quotations = mergeCommercialQuotationsSafely_(ss, payload.quotations);
-        if (payload.invoices) mergeSummary.Invoices = mergeInvoicesSafely_(ss, payload.invoices);
+        if (payload.quotations) mergeSummary.Commercial_Quotations = mergeCommercialQuotationsSafely_(ss, payload.quotations, true);
+        if (payload.invoices) mergeSummary.Invoices = mergeInvoicesSafely_(ss, payload.invoices, true);
         if (identity.role === "owner") autoTriggerPillars(ss);
         return jsonResponse({ status: "success", message: "Data di-merge; data lama yang tidak dikirim tetap dipertahankan.", summary: mergeSummary });
+        } finally {
+          syncLock.releaseLock();
+        }
       }
 
       case "record_invoice_payment": {
@@ -822,11 +1117,8 @@ function doPost(e) {
         var sheetName = String(payload.sheet || "Leads");
         var delId = payload.id;
         if (!delId) throw new Error("ID_REQUIRED");
-        var deletionLock = null;
-        if (sheetName === "Invoices" || sheetName === "Finance") {
-          deletionLock = LockService.getScriptLock();
-          deletionLock.waitLock(30000);
-        }
+        var deletionLock = LockService.getScriptLock();
+        deletionLock.waitLock(30000);
         try {
           var delSheet = ss.getSheetByName(sheetName);
           if (!delSheet) throw new Error("SHEET_NOT_FOUND");
@@ -836,7 +1128,7 @@ function doPost(e) {
           delSheet.deleteRow(rowNum);
           return jsonResponse({ status: "success", message: "Data dihapus.", sheet: sheetName, id: delId });
         } finally {
-          if (deletionLock) deletionLock.releaseLock();
+          deletionLock.releaseLock();
         }
       }
 
@@ -844,12 +1136,21 @@ function doPost(e) {
         var insertSheetName = String(payload.sheet || "");
         var data = payload.data || {};
         if (!insertSheetName || !data.id) throw new Error("SHEET_AND_ID_REQUIRED");
-        ensureSheet(ss, insertSheetName, FIELD_MAP[insertSheetName].headers);
-        insertRecord(ss, insertSheetName, data);
-        return jsonResponse({ status: "success", message: "Data ditambahkan.", id: data.id });
+        var insertLock = LockService.getScriptLock();
+        insertLock.waitLock(30000);
+        try {
+          ensureSheet(ss, insertSheetName, FIELD_MAP[insertSheetName].headers);
+          insertRecord(ss, insertSheetName, data);
+          return jsonResponse({ status: "success", message: "Data ditambahkan.", id: data.id });
+        } finally {
+          insertLock.releaseLock();
+        }
       }
 
       case "update_status": {
+        var statusLock = LockService.getScriptLock();
+        statusLock.waitLock(30000);
+        try {
         var statusSheetName = String(payload.sheet || "Leads");
         var id = payload.id;
         var status = payload.status;
@@ -865,6 +1166,9 @@ function doPost(e) {
         statusSheet.getRange(statusRow, statusCol + 1).setValue(status);
         if (identity.role === "owner" && (statusSheetName === "Leads" || statusSheetName === "Leads_CRM") && isDealMenang(status)) autoTriggerPillars(ss, id);
         return jsonResponse({ status: "success", message: "Status diperbarui.", row: statusRow });
+        } finally {
+          statusLock.releaseLock();
+        }
       }
 
       case "send_cold_email":
@@ -1155,6 +1459,20 @@ function cskAssertPayloadAllowed_(identity, payload) {
     return true;
   }
 
+  if (action === "sync_compare_and_set") {
+    var casAllowedKeys = ["action", "sessionId", "collection", "expectedRevision", "operationId", "records", "deleteIds"];
+    Object.keys(payload).forEach(function(key) {
+      if (casAllowedKeys.indexOf(key) < 0) throw new Error("UNKNOWN_SYNC_CAS_FIELD:" + key);
+    });
+    if (!/^[A-Za-z0-9_-]{16,100}$/.test(String(payload.operationId || ""))) throw new Error("INVALID_SYNC_OPERATION_ID");
+    if (!/^[a-f0-9]{64}$/i.test(String(payload.expectedRevision || ""))) throw new Error("INVALID_EXPECTED_REVISION");
+    var casPayload = { action: "sync_all", sessionId: payload.sessionId };
+    casPayload[String(payload.collection || "")] = payload.records === undefined ? [] : payload.records;
+    cskAssertPayloadAllowed_(identity, casPayload);
+    var casDeleteIds = cskValidateSyncDeleteIds_(payload.deleteIds);
+    if (casDeleteIds.length && identity.role !== "owner") throw new Error("FORBIDDEN_DELETE");
+    return true;
+  }
   if (action === "sync_all") {
     if (Object.prototype.hasOwnProperty.call(payload, "invoicePayments")) throw new Error("PAYMENT_LEDGER_SERVER_ONLY");
     if (Object.prototype.hasOwnProperty.call(payload, "legacyCostings") ||

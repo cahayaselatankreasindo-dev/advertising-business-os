@@ -16,7 +16,7 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes('PAID_INVOICE_DOCUMENT_IMMUTABLE'), path + ': paid invoice identity, line items, and terms are immutable');
   assert.match(source, /function mergeInvoicesSafely_\(/, path + ': invoice updates are serialized with payment writes');
   assert.match(source, /function mergeFinanceSafely_\(/, path + ': payment-linked Finance rows are validated against the ledger');
-  assert.match(source, /mergeFinanceSafely_\(ss, payload\.finance\)/, path + ': generic sync uses protected Finance merging');
+  assert.match(source, /mergeFinanceSafely_\(ss, payload\.finance, true\)/, path + ': generic sync uses protected Finance merging under the shared sync lock');
   assert.match(source, /function assertCommercialRecordDeletionAllowed_\(/, path + ': payment-linked records cannot be deleted generically');
   assert.match(source, /assertCommercialRecordDeletionAllowed_\(ss, sheetName, delId\)/, path + ': delete endpoint enforces payment-ledger integrity');
   assert.ok(source.includes('LockService.getScriptLock()'), path + ': payment writes use a script lock');
@@ -273,3 +273,136 @@ for (const projectId of ['constructor', 'toString', '__proto__']) {
   }], { role: 'owner' }), /PROJECT_NOT_FOUND/, 'prototype-bearing project IDs are rejected: ' + projectId);
 }
 console.log('Project Actual Costs Owner-only, server timestamps, and safe project ID checks passed.');
+
+
+// Session-authenticated compare-and-set sync contract.
+const casBackendSource = fs.readFileSync('apps-script/Code.gs', 'utf8');
+function extractCasFunction(name) {
+  const match = casBackendSource.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+  assert.ok(match, 'CAS helper exists: ' + name);
+  return match[0];
+}
+for (const sourcePath of ['apps-script/Code.gs', 'google_apps_script.js']) {
+  const code = fs.readFileSync(sourcePath, 'utf8');
+  assert.match(code, /case "sync_compare_and_set"/, sourcePath + ': CAS write action is registered');
+  assert.match(code, /action === "sync_status"/, sourcePath + ': CAS status is readable through authenticated GET');
+  assert.match(code, /revisions: cskBuildSyncRevisions_/, sourcePath + ': GET returns per-collection revisions');
+  assert.match(code, /function cskCompareAndSetSync_\(/, sourcePath + ': CAS implementation exists');
+  assert.match(code, /SYNC_READBACK_MISMATCH/, sourcePath + ': CAS verifies read-back values before success');
+}
+const casState = { rows: [{ id: 'L-1', status: 'contacted', name: 'Lead One' }], writes: 0 };
+const casCache = new Map();
+const casLocks = { acquired: 0, released: 0 };
+const casSandbox = {
+  FIELD_MAP: {},
+  CSK_SYNC_COLLECTION_SHEETS_: {
+    leads: 'Leads', clients: 'Clients', projects: 'Projects',
+    finance: 'Finance', memory: 'Memory', marketingSpend: 'Marketing_Spend',
+    materials: 'Materials', suppliers: 'Suppliers', projectActualCosts: 'Project_Actual_Costs',
+    costSheets: 'Cost_Sheets', services: 'Services', purchaseOrders: 'Purchase_Orders',
+    quotationSnapshots: 'Quotations', quotations: 'Commercial_Quotations', invoices: 'Invoices'
+  },
+  Utilities: {
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF_8' },
+    computeDigest: (_algorithm, value) => Array.from(require('node:crypto').createHash('sha256').update(String(value), 'utf8').digest()).map(byte => byte > 127 ? byte - 256 : byte)
+  },
+  CacheService: { getScriptCache: () => ({
+    get: key => casCache.has(key) ? casCache.get(key) : null,
+    put: (key, value) => casCache.set(key, value),
+    remove: key => casCache.delete(key)
+  }) },
+  LockService: { getScriptLock: () => ({
+    waitLock: () => { casLocks.acquired++; },
+    releaseLock: () => { casLocks.released++; }
+  }) },
+  cskSessionKey_: sessionId => 'CSK_SESSION_TEST_' + String(sessionId),
+  readSheetData: (_ss, sheet) => sheet === 'Leads' ? casState.rows.map(row => ({ ...row })) : [],
+  mergeSheet: (_ss, sheet, records) => {
+    assert.equal(sheet, 'Leads');
+    casState.writes++;
+    records.forEach(record => {
+      const index = casState.rows.findIndex(row => String(row.id) === String(record.id));
+      if (index >= 0) casState.rows[index] = { ...casState.rows[index], ...record };
+      else casState.rows.push({ ...record });
+    });
+    return { total: records.length, writes: 1 };
+  },
+  cskAssertTeamLeadTransitions_: () => true,
+  autoTriggerPillars: () => true,
+  assertCommercialRecordDeletionAllowed_: () => true,
+  findRowById: (_ss, _sheet, id) => {
+    const index = casState.rows.findIndex(row => String(row.id) === String(id));
+    return index < 0 ? -1 : index + 2;
+  }
+};
+const casFunctions = [
+  'cskSyncCollectionKeysForRole_', 'cskCanonicalSyncValue_', 'cskSyncRevision_',
+  'cskBuildSyncRevisions_', 'cskSyncSheetForCollection_', 'cskReadSyncCollection_',
+  'cskValidateSyncRecords_', 'cskValidateSyncDeleteIds_', 'cskDeleteSyncRecords_', 'cskVerifySyncDeletes_', 'cskNormalizeSyncValue_', 'cskVerifySyncReadback_',
+  'cskMergeSyncCollection_', 'cskSyncCasResultKey_', 'cskGetSyncCasStatus_',
+  'cskCompareAndSetSync_', 'cskReadCachedSyncCasResult_', 'cskHex_', 'cskSessionKey_', 'cskAssertPayloadAllowed_'
+];
+vm.runInNewContext(casFunctions.map(extractCasFunction).join('\n'), casSandbox);
+const casSession = 'S'.repeat(40);
+const casSpreadsheet = { getSheetByName: () => ({ deleteRow: rowNumber => { casState.rows.splice(rowNumber - 2, 1); } }) };
+const originalRevision = casSandbox.cskSyncRevision_(casState.rows);
+const operation = 'op-1234567890abcdef';
+const request = {
+  sessionId: casSession, operationId: operation, collection: 'leads',
+  expectedRevision: originalRevision,
+  records: [{ id: 'L-1', status: 'qualified', name: 'Lead One' }, { id: 'L-2', status: 'new', name: 'Lead Two' }]
+};
+const casAuth = { role: 'team' };
+const casAuthRequest = { action: 'sync_compare_and_set', ...request };
+assert.equal(casSandbox.cskAssertPayloadAllowed_(casAuth, casAuthRequest), true, 'Team may CAS operational CRM collections');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_(casAuth, { ...casAuthRequest, collection: 'materials' }), /FORBIDDEN_COLLECTION:materials/, 'Team cannot CAS Owner-only materials');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_(casAuth, { ...casAuthRequest, deleteIds: ['L-1'] }), /FORBIDDEN_DELETE/, 'Team cannot delete through CAS');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'invoicePayments' }), /PAYMENT_LEDGER_SERVER_ONLY/, 'payment ledger remains server-owned');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'legacyCostings' }), /LEGACY_COST_DATA_READ_ONLY/, 'legacy Costings remains read-only');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'projectCosts' }), /LEGACY_COST_DATA_READ_ONLY/, 'legacy Project_Costs remains read-only');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_(casAuth, { ...casAuthRequest, expectedRevision: 'bad' }), /INVALID_EXPECTED_REVISION/, 'CAS requires a valid revision token');
+assert.throws(() => casSandbox.cskValidateSyncRecords_([{ id: 'DUP' }, { id: 'DUP' }], 'leads'), /DUPLICATE_SYNC_RECORD_ID/, 'CAS rejects duplicate IDs before writing');
+assert.throws(() => casSandbox.cskValidateSyncRecords_([{ name: 'Missing ID' }], 'leads'), /SYNC_RECORD_ID_REQUIRED/, 'CAS rejects records without IDs');
+
+const teamRevisions = casSandbox.cskBuildSyncRevisions_({
+  leads: [], clients: [], projects: [], suppliers: [], invoicePayments: [], legacyCostings: [], projectCosts: []
+}, 'team');
+assert.deepEqual(Object.keys(teamRevisions).sort(), ['clients', 'leads', 'projects'], 'Team receives revisions only for its writable CRM collections');
+const ownerRevisions = casSandbox.cskBuildSyncRevisions_({
+  leads: [], clients: [], projects: [], materials: [], suppliers: [], projectActualCosts: [],
+  invoicePayments: [], legacyCostings: [], projectCosts: []
+}, 'owner');
+assert.ok(ownerRevisions.materials && ownerRevisions.suppliers && ownerRevisions.projectActualCosts, 'Owner receives revisions for allowed ERP collections');
+assert.equal(ownerRevisions.invoicePayments, undefined, 'Invoice_Payments has no client revision');
+assert.equal(ownerRevisions.legacyCostings, undefined, 'legacy Costings has no client revision');
+assert.equal(ownerRevisions.projectCosts, undefined, 'legacy Project_Costs has no client revision');
+
+const casSuccess = casSandbox.cskCompareAndSetSync_({}, casAuth, request);
+assert.equal(casSuccess.status, 'success', 'matching revision commits the CAS write');
+assert.equal(casState.writes, 1, 'CAS performs one merge');
+assert.equal(casState.rows.find(row => row.id === 'L-1').status, 'qualified');
+assert.equal(casState.rows.find(row => row.id === 'L-2').name, 'Lead Two');
+assert.equal(casSuccess.revision, casSandbox.cskSyncRevision_(casState.rows), 'CAS returns the read-back revision');
+const casDuplicate = casSandbox.cskCompareAndSetSync_({}, casAuth, request);
+assert.equal(casDuplicate.status, 'success', 'retry with the same operation ID is idempotent');
+assert.equal(casState.writes, 1, 'idempotent retry does not write twice');
+assert.throws(() => casSandbox.cskCompareAndSetSync_({}, casAuth, {
+  ...request, records: [{ id: 'L-1', status: 'changed-by-reused-key', name: 'Lead One' }]
+}), /SYNC_OPERATION_ID_REUSED/, 'an operation ID cannot be reused with a different payload');
+assert.equal(casState.writes, 1, 'reused operation ID with changed payload does not write');
+assert.equal(casSandbox.cskGetSyncCasStatus_(casSession, operation).status, 'success', 'authenticated status lookup returns the stored result');
+const staleRequest = { ...request, operationId: 'op-abcdef1234567890' };
+const casConflict = casSandbox.cskCompareAndSetSync_({}, casAuth, staleRequest);
+assert.equal(casConflict.status, 'conflict', 'stale revision returns a conflict');
+assert.equal(casState.writes, 1, 'conflict leaves cloud records unchanged');
+const deleteRevision = casSandbox.cskSyncRevision_(casState.rows);
+const deleteResult = casSandbox.cskCompareAndSetSync_(casSpreadsheet, { role: 'owner' }, {
+  sessionId: casSession, operationId: 'op-delete-1234567890', collection: 'leads',
+  expectedRevision: deleteRevision, records: [], deleteIds: ['L-2']
+});
+assert.equal(deleteResult.status, 'success', 'Owner CAS can delete an explicitly queued record');
+assert.equal(deleteResult.deleteSummary.deleted, 1, 'CAS reports the verified deletion count');
+assert.equal(casState.rows.some(row => row.id === 'L-2'), false, 'deleted record is absent after read-back');
+assert.equal(casLocks.acquired, casLocks.released, 'CAS releases its script lock after success, conflict and delete');
+console.log('CSK session-authenticated CAS, idempotency, delete recovery, role boundaries, and read-back tests passed.');
