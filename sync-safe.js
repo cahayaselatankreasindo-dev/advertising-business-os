@@ -151,12 +151,13 @@
     function persist() {
       try {
         storage.setItem(stateKey(), JSON.stringify({
-          version: 2, role: role, queue: queue, baseline: baseline,
+          version: 2, role: role, accountScope: accountScope, queue: queue, baseline: baseline,
           baselineRevisions: baselineRevisions, verifiedAt: verifiedAt,
           conflicts: conflicts, lastError: lastError
         }));
       } catch (error) {
         lastError = 'Antrean Safe Sync gagal disimpan di perangkat: ' + String(error && error.message || error);
+        throw new Error(lastError);
       }
     }
     function countPending() {
