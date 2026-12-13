@@ -133,8 +133,7 @@ function mount(container,options){
   const form=event.target&&event.target.closest?event.target.closest('[data-cost-form]'):null;
   if(!form)return;
   event.preventDefault();
-  if(!(o.canWrite===true||o.canManage===true)){status('Akses tidak tersedia.',true);return;}
-  if(field(form,'id')&&!(o.canEdit===true||o.canManage===true)){status('Tim hanya dapat menambahkan entri baru; perubahan entri lama memerlukan Owner.',true);return;}
+  if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
   try{
    const x=state(),id=field(form,'id');
    const existing=x.costs.find(row=>String(row.id)===String(id));
