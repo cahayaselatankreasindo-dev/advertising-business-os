@@ -92,6 +92,24 @@ async function run() {
     assert.equal(restarted.countPending(), 1, 'pending upsert persists across reload');
   }
 
+  // Pending Owner queues are isolated by authenticated account, not only by role.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner');
+    const ownerDb = makeDb();
+    const ownerA = makeEngine(storage, api);
+    ownerA.init(ownerDb, 'owner', 'owner-a@example.test');
+    ownerA.merge(await api.getSnapshot(), ownerDb, 'owner');
+    ownerDb.leads.push({ id: 'L-A', name: 'Account A only', status: 'new' });
+    ownerA.track(ownerDb, 'owner');
+    const ownerB = makeEngine(storage, api);
+    ownerB.init(makeDb(), 'owner', 'owner-b@example.test');
+    assert.equal(ownerB.countPending(), 0, 'another Owner account cannot load the first account queue');
+    const ownerARestart = makeEngine(storage, api);
+    ownerARestart.init(ownerDb, 'owner', 'owner-a@example.test');
+    assert.equal(ownerARestart.countPending(), 1, 'the original account queue survives reload');
+  }
+
   // Cloud conflicts are surfaced and can be resolved in either direction.
   {
     const storage = makeStorage();
