@@ -7,6 +7,7 @@ on:
     paths:
       - 'index.html'
       - 'security/guard.js'
+      - 'backend-auth.test.cjs'
       - 'sync-safe.js'
       - 'sync-safe.test.js'
       - '.github/workflows/mainline-module-check.yml'
@@ -52,6 +53,7 @@ jobs:
           node --check supplier-master.js
           node --check project-cost-ledger-ui.js
           node --check security/guard.js
+          node --check backend-auth.test.cjs
           node --check sync-safe.js
           node --check sync-safe.test.js
           node --check ui-render-safety.test.cjs
@@ -59,6 +61,8 @@ jobs:
           node --check backup-import-safety.test.cjs
       - name: Run mainline module regression tests
         run: node --test mainline-modules.test.cjs
+      - name: Run backend authentication and authorization regression tests
+        run: node backend-auth.test.cjs
       - name: Run Safe Sync queue and CAS tests
         run: node sync-safe.test.js
       - name: Run UI, Service Worker and backup safety regression tests
