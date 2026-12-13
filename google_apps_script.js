@@ -75,8 +75,8 @@ var FIELD_MAP = {
     fields:  ["id", "date", "platform", "campaign", "budget", "spent", "leadsGenerated", "notes"]
   },
   Materials: {
-    headers: ["ID", "Nama", "Satuan", "HargaSatuan", "UpdatedAt"],
-    fields: ["id", "name", "unit", "unitPrice", "updatedAt"]
+    headers: ["ID", "Nama", "Satuan", "HargaSatuan", "UpdatedAt", "SupplierID"],
+    fields: ["id", "name", "unit", "unitPrice", "updatedAt", "supplierId"]
   },
   Suppliers: {
     headers: ["ID","NamaBadanUsaha","NamaTampilan","Kategori","ProdukJasa","SpesifikasiTeknis","PIC","Telepon","Email","SumberKontak","Lokasi","CakupanPengiriman","MOQ","LeadTimeHari","SyaratPembayaran","SyaratPengiriman","CatatanKualitas","RiwayatCacat","TanggalOrderTerakhir","ReferensiProyek","PICInternal","StatusVerifikasi","SumberVerifikasi","DiverifikasiOleh","TanggalVerifikasi","TinjauanBerikutnya","ReferensiBukti","Catatan","UpdatedAt"],
@@ -91,8 +91,8 @@ var FIELD_MAP = {
     fields: ["id", "name", "category", "spec", "basePrice", "updatedAt"]
   },
   Purchase_Orders: {
-    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt"],
-    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt"]
+    headers: ["ID", "ProjectID", "NamaProyek", "Supplier", "Tanggal", "ItemsJSON", "Total", "Status", "CreatedAt", "UpdatedAt", "SupplierID"],
+    fields: ["id", "projectId", "projectName", "supplier", "date", "itemsJson", "total", "status", "createdAt", "updatedAt", "supplierId"]
   },
   Quotations: {
     headers: ["ID", "ProjectID", "NamaProyek", "Klien", "Deadline", "Catatan", "LinesJSON", "Total", "SourceCostSheetID", "SourceCostSheetUpdatedAt", "DPPersen", "Status", "CreatedAt", "UpdatedAt"],
@@ -111,8 +111,8 @@ var FIELD_MAP = {
     fields: ["id", "invoiceId", "invoiceNo", "paymentDate", "paymentType", "amount", "method", "reference", "notes", "financeId", "createdAt", "createdBy"]
   },
   Project_Actual_Costs: {
-    headers: ["ID", "ProjectID", "Tanggal", "Kategori", "Sumber", "Deskripsi", "Vendor", "Qty", "HargaSatuan", "Nominal", "StatusPembayaran", "Referensi", "Catatan", "CreatedAt", "UpdatedAt"],
-    fields: ["id", "projectId", "date", "category", "source", "description", "vendor", "qty", "unitPrice", "amount", "paymentStatus", "reference", "notes", "createdAt", "updatedAt"]
+    headers: ["ID", "ProjectID", "Tanggal", "Kategori", "Sumber", "Deskripsi", "Vendor", "Qty", "HargaSatuan", "Nominal", "StatusPembayaran", "Referensi", "Catatan", "CreatedAt", "UpdatedAt", "SupplierID"],
+    fields: ["id", "projectId", "date", "category", "source", "description", "vendor", "qty", "unitPrice", "amount", "paymentStatus", "reference", "notes", "createdAt", "updatedAt", "supplierId"]
   }
 };
 // Legacy finance/cost tabs are read-only. Their schemas are intentionally not part of FIELD_MAP,
@@ -478,6 +478,78 @@ function doGet(e) {
 
 
 /**
+ * Supplier references: legacy rows may remain unlinked, but new procurement
+ * records must point to a verified Supplier Master record.
+ */
+function buildSupplierIndexes_(ss, incomingSuppliers) {
+  var byId = Object.create(null);
+  (readSheetData(ss, "Suppliers") || []).forEach(function(row) {
+    var id = String(row && row.id || "").trim();
+    if (id) byId[id] = row;
+  });
+  (Array.isArray(incomingSuppliers) ? incomingSuppliers : []).forEach(function(row) {
+    var id = String(row && row.id || "").trim();
+    if (id) byId[id] = row;
+  });
+  var verifiedById = Object.create(null);
+  Object.keys(byId).forEach(function(id) {
+    if (String(byId[id].verificationStatus || "").trim() === "verified") verifiedById[id] = byId[id];
+  });
+  return { byId: byId, verifiedById: verifiedById };
+}
+function assertSupplierReference_(value, indexes, previousId, required, context) {
+  var id = String(value == null ? "" : value).trim();
+  var previous = String(previousId == null ? "" : previousId).trim();
+  if (!id) {
+    if (required) throw new Error("SUPPLIER_ID_REQUIRED:" + context);
+    if (previous) throw new Error("SUPPLIER_LINK_IMMUTABLE:" + context);
+    return "";
+  }
+  if (!indexes.byId[id]) throw new Error("SUPPLIER_NOT_FOUND:" + context);
+  if (!indexes.verifiedById[id] && id !== previous) throw new Error("SUPPLIER_NOT_VERIFIED:" + context);
+  return id;
+}
+function validateSupplierReferencesForSync_(ss, payload) {
+  var indexes = buildSupplierIndexes_(ss, payload.suppliers);
+  var existingMaterials = readSheetData(ss, "Materials") || [];
+  var materialsById = Object.create(null);
+  existingMaterials.forEach(function(row) { var id = String(row && row.id || "").trim(); if (id) materialsById[id] = row; });
+  var incomingMaterials = Array.isArray(payload.materials) ? payload.materials : [];
+  incomingMaterials.forEach(function(item) {
+    var id = String(item && item.id || "").trim();
+    var previous = id ? materialsById[id] : null;
+    var previousSupplierId = previous ? String(previous.supplierId || "").trim() : "";
+    var supplierId = assertSupplierReference_(item && item.supplierId, indexes, previousSupplierId, !previous, "materials");
+    if (previousSupplierId && supplierId !== previousSupplierId && !indexes.verifiedById[supplierId]) {
+      throw new Error("SUPPLIER_LINK_IMMUTABLE:materials");
+    }
+    if (id) materialsById[id] = Object.assign({}, previous || {}, item, { supplierId: supplierId });
+  });
+
+  var existingOrders = readSheetData(ss, "Purchase_Orders") || [];
+  var ordersById = Object.create(null);
+  existingOrders.forEach(function(row) { var id = String(row && row.id || "").trim(); if (id) ordersById[id] = row; });
+  var incomingOrders = Array.isArray(payload.purchaseOrders) ? payload.purchaseOrders : [];
+  incomingOrders.forEach(function(order) {
+    var id = String(order && order.id || "").trim();
+    var previous = id ? ordersById[id] : null;
+    var previousSupplierId = previous ? String(previous.supplierId || "").trim() : "";
+    var supplierId = assertSupplierReference_(order && order.supplierId, indexes, previousSupplierId, !previous, "purchaseOrders");
+    if (!supplierId) return; // Existing unlinked purchase orders remain readable and syncable.
+    var lines = Array.isArray(order.items) ? order.items : [];
+    if (!lines.length) throw new Error("PURCHASE_ORDER_ITEMS_REQUIRED");
+    lines.forEach(function(line) {
+      var materialId = String(line && line.materialId || "").trim();
+      var material = materialId ? materialsById[materialId] : null;
+      if (!material) throw new Error("PURCHASE_ORDER_MATERIAL_NOT_FOUND");
+      if (String(material.supplierId || "").trim() !== supplierId) throw new Error("PURCHASE_ORDER_SUPPLIER_MISMATCH");
+      var lineSupplierId = String(line && line.supplierId || "").trim();
+      if (lineSupplierId !== supplierId) throw new Error("PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED");
+    });
+    if (id) ordersById[id] = Object.assign({}, previous || {}, order, { supplierId: supplierId });
+  });
+}
+/**
  * Validasi dan simpan biaya aktual proyek pada koleksi baru.
  * ID tidak boleh berpindah project; status pembayaran tidak membuat jurnal Finance.
  */
@@ -491,6 +563,7 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
     var projectIds = Object.create(null);
     projects.forEach(function(project) { projectIds[String(project.id || "").trim()] = true; });
     var existing = readSheetData(ss, "Project_Actual_Costs");
+    var supplierIndexes = buildSupplierIndexes_(ss, null);
     var existingById = Object.create(null);
     existing.forEach(function(row) {
       var existingId = String(row.id || "").trim();
@@ -525,10 +598,25 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       if (statuses.indexOf(paymentStatus) < 0) throw new Error("INVALID_ACTUAL_COST_PAYMENT_STATUS");
       var description = String(input.description || "").trim();
       var vendor = String(input.vendor || "").trim();
+      var supplierId = String(input.supplierId == null ? "" : input.supplierId).trim();
+      var previousSupplierId = previous ? String(previous.supplierId || "").trim() : "";
       var reference = String(input.reference || "").trim();
       var notes = String(input.notes || "").trim();
       if (!description || description.length > 240 || vendor.length > 160 || reference.length > 120 || notes.length > 1000) throw new Error("INVALID_ACTUAL_COST_TEXT");
       if (source === "vendor" && !vendor) throw new Error("ACTUAL_COST_VENDOR_REQUIRED");
+      if (source === "vendor") {
+        if (!supplierId && !previous) throw new Error("ACTUAL_COST_SUPPLIER_REQUIRED");
+        if (!supplierId && previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
+        if (supplierId) {
+          var linkedBefore = supplierId === previousSupplierId;
+          var supplier = supplierIndexes.byId[supplierId];
+          if (!supplier) throw new Error("ACTUAL_COST_SUPPLIER_NOT_FOUND");
+          if (!supplierIndexes.verifiedById[supplierId] && !linkedBefore) throw new Error("ACTUAL_COST_SUPPLIER_NOT_VERIFIED");
+          if (!linkedBefore) vendor = String(supplier.displayName || supplier.legalName || vendor).trim();
+        }
+      } else if (supplierId) {
+        throw new Error("ACTUAL_COST_INTERNAL_SUPPLIER_FORBIDDEN");
+      }
       if (input.qty === null || input.qty === undefined || input.qty === "" ||
           input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ||
           typeof input.qty === "boolean" || typeof input.unitPrice === "boolean" ||
@@ -544,7 +632,8 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       var normalizedRow = {
         id: id, projectId: projectId, date: date, category: category, source: source,
         description: description, vendor: vendor, qty: qty, unitPrice: unitPrice,
-        amount: amount, paymentStatus: paymentStatus, reference: reference, notes: notes
+        amount: amount, paymentStatus: paymentStatus, reference: reference, notes: notes,
+        supplierId: supplierId
       };
       var contentFields = Object.keys(normalizedRow).filter(function(field) { return field !== "id"; });
       var unchanged = !!previous && contentFields.every(function(field) {
@@ -793,6 +882,7 @@ function doPost(e) {
     switch (action) {
       case "sync_all": {
         if (identity.role === "team") cskAssertTeamLeadTransitions_(ss, payload.leads || []);
+        if (identity.role === "owner") validateSupplierReferencesForSync_(ss, payload);
         var mergeSummary = {};
         if (payload.leads)          mergeSummary.Leads           = mergeSheet(ss, "Leads", payload.leads);
         if (payload.clients)        mergeSummary.Clients         = mergeSheet(ss, "Clients", payload.clients);
@@ -800,8 +890,8 @@ function doPost(e) {
         if (payload.finance)        mergeSummary.Finance         = mergeFinanceSafely_(ss, payload.finance);
         if (payload.memory)         mergeSummary.Memory          = mergeSheet(ss, "Memory", payload.memory);
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
-        if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
         if (payload.suppliers)      mergeSummary.Suppliers       = mergeSheet(ss, "Suppliers", payload.suppliers);
+        if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
         if (payload.projectActualCosts) mergeSummary.Project_Actual_Costs = mergeProjectActualCostsSafely_(ss, payload.projectActualCosts, identity);
         if (payload.costSheets) mergeSummary.Cost_Sheets = mergeSheet(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.services) mergeSummary.Services = mergeSheet(ss, "Services", payload.services);
