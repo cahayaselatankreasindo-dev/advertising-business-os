@@ -36,9 +36,10 @@ test('excludes duplicate IDs and reports invalid rows instead of double counting
  const result=ui.summarize('P-1',projects,[],[
   {id:'DUP',projectId:'P-1',amount:100},
   {id:'DUP',projectId:'P-1',amount:100},
-  {id:'BAD',projectId:'P-1',amount:-5}
+  {id:'BAD',projectId:'P-1',amount:-5},
+  {id:'MISSING',projectId:'P-1',amount:null}
  ]);
- assert.equal(result.actualCost,0);assert.equal(result.invalidCount,3);assert.equal(result.duplicateCount,1);
+ assert.equal(result.actualCost,0);assert.equal(result.invalidCount,4);assert.equal(result.duplicateCount,1);
 });
 test('buildRecord preserves createdAt on edit and stamps updatedAt',()=>{
  const old={id:'C-1',createdAt:'2026-12-01T00:00:00.000Z'};
