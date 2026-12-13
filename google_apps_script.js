@@ -603,6 +603,44 @@ function cskGetSyncCasStatus_(sessionId, operationId) {
   if (result.requestFingerprint) delete result.requestFingerprint;
   return result;
 }
+function cskValidateSyncDeleteIds_(deleteIds) {
+  if (deleteIds === undefined || deleteIds === null) return [];
+  if (!Array.isArray(deleteIds)) throw new Error("INVALID_SYNC_DELETE_IDS");
+  var seen = Object.create(null);
+  return deleteIds.map(function(value, index) {
+    var id = String(value == null ? "" : value).trim();
+    if (!id) throw new Error("SYNC_DELETE_ID_REQUIRED:" + index);
+    if (id.length > 160) throw new Error("SYNC_DELETE_ID_TOO_LONG:" + index);
+    if (Object.prototype.hasOwnProperty.call(seen, id)) throw new Error("DUPLICATE_SYNC_DELETE_ID:" + id);
+    seen[id] = true;
+    return id;
+  });
+}
+function cskDeleteSyncRecords_(ss, collection, deleteIds) {
+  if (!deleteIds || !deleteIds.length) return { deleted: 0, missing: 0 };
+  var sheetName = cskSyncSheetForCollection_(collection);
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return { deleted: 0, missing: deleteIds.length };
+  var deleted = 0, missing = 0;
+  deleteIds.forEach(function(id) {
+    assertCommercialRecordDeletionAllowed_(ss, sheetName, id);
+    var rowNumber = findRowById(ss, sheetName, id);
+    if (rowNumber === -1) { missing++; return; }
+    sheet.deleteRow(rowNumber);
+    deleted++;
+  });
+  return { deleted: deleted, missing: missing };
+}
+function cskVerifySyncDeletes_(deleteIds, actual, collection) {
+  var present = Object.create(null);
+  (actual || []).forEach(function(row) {
+    if (row && row.id !== undefined && row.id !== null) present[String(row.id)] = true;
+  });
+  (deleteIds || []).forEach(function(id) {
+    if (present[String(id)]) throw new Error("SYNC_DELETE_READBACK_FAILED:" + collection + ":" + id);
+  });
+}
+
 function cskCompareAndSetSync_(ss, identity, payload) {
   var collection = String(payload.collection || "");
   var operationId = String(payload.operationId || "");
@@ -610,9 +648,17 @@ function cskCompareAndSetSync_(ss, identity, payload) {
   if (!/^[a-f0-9]{64}$/.test(expectedRevision)) throw new Error("INVALID_EXPECTED_REVISION");
   var allowed = cskSyncCollectionKeysForRole_(identity && identity.role);
   if (allowed.indexOf(collection) < 0) throw new Error("FORBIDDEN_COLLECTION:" + collection);
-  cskValidateSyncRecords_(payload.records, collection);
+  var records = payload.records === undefined ? [] : payload.records;
+  cskValidateSyncRecords_(records, collection);
+  var deleteIds = cskValidateSyncDeleteIds_(payload.deleteIds);
+  if (deleteIds.length && identity.role !== "owner") throw new Error("FORBIDDEN_DELETE");
+  var recordIds = Object.create(null);
+  records.forEach(function(record) { recordIds[String(record.id)] = true; });
+  deleteIds.forEach(function(id) {
+    if (Object.prototype.hasOwnProperty.call(recordIds, id)) throw new Error("SYNC_RECORD_DELETE_COLLISION:" + id);
+  });
   var requestFingerprint = cskSyncRevision_([{
-    collection: collection, expectedRevision: expectedRevision, records: payload.records
+    collection: collection, expectedRevision: expectedRevision, records: records, deleteIds: deleteIds
   }]);
   var cache = CacheService.getScriptCache();
   var resultKey = cskSyncCasResultKey_(payload.sessionId, operationId);
@@ -634,15 +680,17 @@ function cskCompareAndSetSync_(ss, identity, payload) {
       cache.put(resultKey, JSON.stringify(conflict), 300);
       return conflict;
     }
-    var summary = cskMergeSyncCollection_(ss, collection, payload.records, identity);
+    var summary = cskMergeSyncCollection_(ss, collection, records, identity);
+    var deleteSummary = cskDeleteSyncRecords_(ss, collection, deleteIds);
     if (collection === "leads" && identity.role === "owner") autoTriggerPillars(ss);
     var readback = cskReadSyncCollection_(ss, collection);
-    cskVerifySyncReadback_(payload.records, readback, collection);
+    cskVerifySyncReadback_(records, readback, collection);
+    cskVerifySyncDeletes_(deleteIds, readback, collection);
     var revision = cskSyncRevision_(readback);
     var success = {
       status: "success", collection: collection, operationId: operationId,
-      revision: revision, summary: summary, checkedAt: new Date().toISOString(),
-      requestFingerprint: requestFingerprint
+      revision: revision, summary: summary, deleteSummary: deleteSummary,
+      checkedAt: new Date().toISOString(), requestFingerprint: requestFingerprint
     };
     cache.put(resultKey, JSON.stringify(success), 300);
     return success;
@@ -1412,15 +1460,17 @@ function cskAssertPayloadAllowed_(identity, payload) {
   }
 
   if (action === "sync_compare_and_set") {
-    var casAllowedKeys = ["action", "sessionId", "collection", "expectedRevision", "operationId", "records"];
+    var casAllowedKeys = ["action", "sessionId", "collection", "expectedRevision", "operationId", "records", "deleteIds"];
     Object.keys(payload).forEach(function(key) {
       if (casAllowedKeys.indexOf(key) < 0) throw new Error("UNKNOWN_SYNC_CAS_FIELD:" + key);
     });
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(String(payload.operationId || ""))) throw new Error("INVALID_SYNC_OPERATION_ID");
     if (!/^[a-f0-9]{64}$/i.test(String(payload.expectedRevision || ""))) throw new Error("INVALID_EXPECTED_REVISION");
     var casPayload = { action: "sync_all", sessionId: payload.sessionId };
-    casPayload[String(payload.collection || "")] = payload.records;
+    casPayload[String(payload.collection || "")] = payload.records === undefined ? [] : payload.records;
     cskAssertPayloadAllowed_(identity, casPayload);
+    var casDeleteIds = cskValidateSyncDeleteIds_(payload.deleteIds);
+    if (casDeleteIds.length && identity.role !== "owner") throw new Error("FORBIDDEN_DELETE");
     return true;
   }
   if (action === "sync_all") {
