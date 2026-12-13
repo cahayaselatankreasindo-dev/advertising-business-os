@@ -1436,6 +1436,7 @@
       memory: [],
       marketingSpend: [],
       materials: [],
+      suppliers: [],
       costSheets: [],
       legacyCostings: [],
       projectCosts: [],
@@ -1468,6 +1469,7 @@
           db.memory         = parsed.memory         || [];
           db.marketingSpend = parsed.marketingSpend || [];
           db.materials = parsed.materials || [];
+          db.suppliers = Array.isArray(parsed.suppliers) ? parsed.suppliers : [];
           db.costSheets = parsed.costSheets || [];
           db.legacyCostings = parsed.legacyCostings || [];
           db.projectCosts = parsed.projectCosts || [];
@@ -1754,21 +1756,12 @@
       }
       if (!window.__cskProjectCostLedgerMount) {
         window.__cskProjectCostLedgerMount = window.CSKProjectCostLedgerUI.mount(root, {
-          canManage: true,
-          canWrite: true,
-          canEdit: true,
-          canDelete: true,
-          getState: () => ({
-            projects: db.projects || [],
-            costSheets: db.costSheets || [],
-            costs: db.projectActualCosts || []
-          }),
+          canManage: true, canWrite: true, canEdit: true, canDelete: true,
+          getState: () => ({ projects: db.projects || [], costSheets: db.costSheets || [], costs: db.projectActualCosts || [] }),
           save: async (record) => {
             const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
             const index = rows.findIndex(row => String(row.id) === String(record.id));
-            const previous = index >= 0 ? rows[index] : null;
-            if (index >= 0) rows[index] = record;
-            else rows.push(record);
+            if (index >= 0) rows[index] = record; else rows.push(record);
             db.projectActualCosts = rows;
             const synced = await auth.sync(true);
             if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Sinkronisasi biaya aktual gagal.');
@@ -1777,30 +1770,24 @@
             if (!Array.isArray(cloudRows)) throw new Error('Backend tidak mengembalikan Project Actual Costs untuk verifikasi.');
             const stored = cloudRows.find(row => String(row.id) === String(record.id));
             const fields = ['projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes'];
-            if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) {
-              throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
-            }
+            if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
             db.projectActualCosts = cloudRows;
             renderAll();
-            return { verified: true, record: stored, previous: previous };
+            return { verified: true, record: stored };
           },
           remove: async (id) => {
             const deleted = await auth.deleteRecord('Project_Actual_Costs', id);
             if (!deleted) throw new Error('Penghapusan belum terverifikasi dari server.');
             const response = await auth.getData();
             const cloudRows = response.data && response.data.projectActualCosts;
-            if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) {
-              throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
-            }
+            if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
             db.projectActualCosts = cloudRows;
             renderAll();
             return { verified: true };
           },
           onError: error => console.error('Project Cost Ledger:', error)
         });
-      } else {
-        window.__cskProjectCostLedgerMount.render();
-      }
+      } else window.__cskProjectCostLedgerMount.render();
     }
 
     // ============== RENDER ALL ==============
@@ -3203,5 +3190,6 @@
   <script src="./crm-upgrade.js"></script>
   <script src="./business-map.js"></script>
   <script src="./project-cost-ledger-ui.js"></script>
+  <script src="./supplier-master.js"></script>
 </body>
 </html>
