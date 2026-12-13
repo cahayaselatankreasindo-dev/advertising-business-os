@@ -47,7 +47,7 @@ test('buildRecord preserves createdAt on edit and stamps updatedAt',()=>{
  assert.equal(result.createdAt,old.createdAt);assert.equal(result.updatedAt,'2026-12-13T01:00:00.000Z');
 });
 test('render is Owner-gated and escapes untrusted project and cost text',()=>{
- assert.match(ui.render({canManage:false}),/tidak tersedia untuk akun ini/i);
+ assert.match(ui.render({canManage:false}),/hanya tersedia untuk Owner/i);
  const html=ui.render({canManage:true,projects:[{id:'P-1',title:'<script>alert(1)</script>'}],costs:[{id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'<img src=x>',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
  assert.doesNotMatch(html,/<script>alert/);assert.doesNotMatch(html,/<img src=x>/);assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img/);
 });
