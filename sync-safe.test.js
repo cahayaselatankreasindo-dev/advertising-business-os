@@ -1,0 +1,256 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const SafeSync = require('./sync-safe.js');
+
+function makeStorage() {
+  const values = new Map();
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); },
+    values
+  };
+}
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function makeDb() {
+  return {
+    leads: [], clients: [], projects: [], finance: [], memory: [], marketingSpend: [],
+    materials: [], suppliers: [], projectActualCosts: [], costSheets: [], services: [],
+    purchaseOrders: [], quotationSnapshots: [], quotations: [], invoices: [],
+    invoicePayments: [], legacyCostings: [], projectCosts: []
+  };
+}
+function revision(rows) {
+  return SafeSync.stableFingerprint((rows || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id))));
+}
+function makeApi(initialData, role, options) {
+  const opts = options || {};
+  const state = { data: clone(initialData || {}), calls: [], beforeCompare: opts.beforeCompare || null };
+  function snapshot() {
+    const data = {};
+    const revisions = {};
+    Object.keys(SafeSync.DATA).forEach(area => {
+      data[area] = clone(state.data[area] || []);
+      revisions[area] = revision(data[area]);
+    });
+    data.invoicePayments = clone(state.data.invoicePayments || []);
+    data.legacyCostings = clone(state.data.legacyCostings || []);
+    data.projectCosts = clone(state.data.projectCosts || []);
+    return { status: 'success', identity: { role }, data, revisions };
+  }
+  return {
+    state,
+    async getSnapshot() { return snapshot(); },
+    async compareAndSet(request) {
+      state.calls.push(clone(request));
+      if (state.beforeCompare) state.beforeCompare(state, request, state.calls.length);
+      const current = revision(state.data[request.collection] || []);
+      if (current !== request.expectedRevision) {
+        return { status: 'conflict', currentRevision: current, code: 'SYNC_CONFLICT' };
+      }
+      if (!opts.dropWrites) {
+        const rows = state.data[request.collection] || (state.data[request.collection] = []);
+        request.records.forEach(record => {
+          const index = rows.findIndex(row => String(row.id) === String(record.id));
+          if (index >= 0) rows[index] = { ...rows[index], ...clone(record) };
+          else rows.push(clone(record));
+        });
+        (request.deleteIds || []).forEach(id => {
+          const index = rows.findIndex(row => String(row.id) === String(id));
+          if (index >= 0) rows.splice(index, 1);
+        });
+      }
+      return { status: 'success', revision: revision(state.data[request.collection] || []) };
+    }
+  };
+}
+function makeEngine(storage, api) {
+  let sequence = 0;
+  return SafeSync.createEngine(storage, api, {
+    idFactory: () => 'test-operation-' + (++sequence).toString().padStart(4, '0'),
+    maxBatchRecords: 40
+  });
+}
+
+async function run() {
+  // Queue persistence survives a page reload and keeps local changes pending.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads.push({ id: 'L-1', name: 'Offline lead', status: 'new' });
+    engine.track(db, 'owner');
+    assert.equal(engine.countPending(), 1);
+    const restarted = makeEngine(storage, api);
+    restarted.init(db, 'owner');
+    assert.equal(restarted.countPending(), 1, 'pending upsert persists across reload');
+  }
+
+  // Cloud conflicts are surfaced and can be resolved in either direction.
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [{ id: 'L-1', name: 'Lead One', status: 'new' }],
+      clients: [], projects: []
+    }, 'owner');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads[0].status = 'local-edit';
+    engine.track(db, 'owner');
+    api.state.data.leads[0].status = 'cloud-edit';
+    const result = await engine.flush();
+    assert.equal(result.status, 'conflict');
+    assert.deepEqual(engine.conflicts, ['leads/L-1'], 'UI receives a stable conflict key');
+    const remote = await engine.readCloud();
+    engine.resolveConflict('leads', 'L-1', 'cloud', remote, db);
+    assert.equal(db.leads[0].status, 'cloud-edit');
+    assert.equal(engine.countPending(), 0, 'choosing Cloud removes the pending local edit');
+  }
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [{ id: 'L-1', name: 'Lead One', status: 'new' }],
+      clients: [], projects: []
+    }, 'owner');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads[0].status = 'local-edit';
+    engine.track(db, 'owner');
+    api.state.data.leads[0].status = 'cloud-edit';
+    assert.equal((await engine.flush()).status, 'conflict');
+    const remote = await engine.readCloud();
+    engine.resolveConflict('leads', 'L-1', 'local', remote, db);
+    assert.equal(engine.countPending(), 1, 'choosing Local rebases and keeps the edit queued');
+    const result = await engine.flush();
+    assert.equal(result.status, 'verified');
+    assert.equal(api.state.data.leads[0].status, 'local-edit');
+    assert.equal(engine.countPending(), 0);
+  }
+
+  // A concurrent unrelated cloud edit causes a CAS retry, not a false conflict.
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [
+        { id: 'L-1', name: 'Lead One', status: 'new' },
+        { id: 'L-2', name: 'Lead Two', status: 'new' }
+      ],
+      clients: [], projects: []
+    }, 'owner', {
+      beforeCompare(state, request, callNumber) {
+        if (callNumber === 1) state.data.leads[1].status = 'changed-elsewhere';
+      }
+    });
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads[0].status = 'contacted';
+    engine.track(db, 'owner');
+    const result = await engine.flush();
+    assert.equal(result.status, 'verified');
+    assert.equal(api.state.calls.length, 2, 'CAS retried with the fresh collection revision');
+    assert.notEqual(api.state.calls[0].operationId, api.state.calls[1].operationId);
+    assert.equal(api.state.data.leads[0].status, 'contacted');
+    assert.equal(api.state.data.leads[1].status, 'changed-elsewhere');
+  }
+
+  // Owner deletes use the CAS delete list and are verified by a fresh read.
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [{ id: 'L-1', name: 'Lead One', status: 'new' }],
+      clients: [], projects: []
+    }, 'owner');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads = [];
+    engine.track(db, 'owner');
+    assert.equal(engine.countPending(), 1);
+    const result = await engine.flush();
+    assert.equal(result.status, 'verified');
+    assert.deepEqual(api.state.calls[0].deleteIds, ['L-1']);
+    assert.equal(api.state.data.leads.length, 0);
+  }
+
+  // Team can sync CRM only; attempted deletes are restored and server-owned areas are ignored.
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [{ id: 'L-1', name: 'Lead One', status: 'new' }],
+      clients: [], projects: [], materials: [{ id: 'M-1', name: 'Material' }],
+      invoicePayments: [{ id: 'IP-1' }], legacyCostings: [{ id: 'LC-1' }],
+      projectCosts: [{ id: 'PC-1' }]
+    }, 'team');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'team');
+    engine.merge(await api.getSnapshot(), db, 'team');
+    db.materials.push({ id: 'M-2', name: 'Local material edit' });
+    db.invoicePayments.push({ id: 'IP-2' });
+    db.legacyCostings.push({ id: 'LC-2' });
+    db.projectCosts.push({ id: 'PC-2' });
+    engine.track(db, 'team');
+    assert.equal(engine.countPending(), 0, 'Team cannot queue Owner-only or server-owned collections');
+    db.leads = [];
+    const tracked = engine.track(db, 'team');
+    assert.equal(tracked.restoredTeamRows, true);
+    assert.equal(db.leads.some(row => row.id === 'L-1'), true, 'Team deletion is restored locally');
+    assert.equal(engine.countPending(), 0);
+  }
+
+  // A success response is not enough: the client retains the queue until read-back matches.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner', { dropWrites: true });
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads.push({ id: 'L-9', name: 'Unverified lead', status: 'new' });
+    engine.track(db, 'owner');
+    const result = await engine.flush();
+    assert.equal(result.status, 'unverified');
+    assert.equal(engine.countPending(), 1, 'unverified writes remain queued');
+  }
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner');
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads.push({ id: 'L-10', name: 'Verified lead', status: 'new' });
+    engine.track(db, 'owner');
+    const result = await engine.flush();
+    assert.equal(result.status, 'verified');
+    assert.equal(engine.countPending(), 0);
+    assert.ok(engine.verifiedAt);
+  }
+
+  // Read-only/server-owned collections are not part of the writable sync contract.
+  assert.deepEqual(SafeSync.TEAM_AREAS, ['leads', 'clients', 'projects']);
+  assert.equal(SafeSync.DATA.legacyCostings, undefined);
+  assert.equal(SafeSync.DATA.projectCosts, undefined);
+  assert.equal(SafeSync.DATA.invoicePayments, undefined);
+  assert.deepEqual(SafeSync.SERVER_OWNED_AREAS, ['invoicePayments', 'legacyCostings', 'projectCosts']);
+
+  console.log('CSK Safe Sync queue, conflict recovery, CAS retry, role gates and read-back tests passed.');
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
