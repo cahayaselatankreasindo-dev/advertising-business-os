@@ -77,9 +77,10 @@ function summarize(projectId,projects,costSheets,costs){
 function render(options){
  const o=options||{};
  const canManage=o.canManage===true;
- const canEdit=canManage;
- const canDelete=canManage;
- if(!canManage)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akses Project Cost Ledger tidak tersedia untuk akun ini.</section>';
+ const canWrite=o.canWrite===true||canManage;
+ const canEdit=o.canEdit===true||canManage;
+ const canDelete=o.canDelete===true||canManage;
+ if(!canWrite)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner atau Tim dengan akses.</section>';
  const projects=Array.isArray(o.projects)?o.projects:[];
  const costs=Array.isArray(o.costs)?o.costs:[];
  const selected=text(o.selectedProjectId)||text(projects[0]&&projects[0].id);
