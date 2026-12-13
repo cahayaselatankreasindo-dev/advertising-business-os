@@ -124,6 +124,7 @@
       safeLocalSet(TEAM_KEY, JSON.stringify({ leads: db.leads || [], clients: db.clients || [], projects: db.projects || [] }));
     }
     updateSafeSyncUI();
+    if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
   }
   async function post(payload) {
     var url = apiUrl();
@@ -595,7 +596,9 @@
   window.saveDB = function (skipCloudSync) {
     if (!ready) return;
     saveScoped();
-    if (!skipCloudSync) scheduleSync(true);
+    var pending = safeSyncEngine ? safeSyncEngine.countPending() : 0;
+    if (!skipCloudSync || pending > 0) scheduleSync(true);
+    if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
     if (typeof renderAll === 'function') renderAll();
   };
   window.syncWithGoogle = function (silent) { return syncNow(!!silent); };
