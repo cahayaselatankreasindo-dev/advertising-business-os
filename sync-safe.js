@@ -308,6 +308,20 @@
         const localRows = Array.isArray(db[area]) ? db[area] : [];
         const merged = new Map();
         const cloudById = byId(cloudRows);
+        // Recover operations that reached the server before a browser/network interruption.
+        Object.keys(queue[area].upserts).forEach(function (id) {
+          if (cloudById[id] && matchesWrittenRecord(area, queue[area].upserts[id], cloudById[id])) {
+            delete queue[area].upserts[id];
+            baseline[area] = baseline[area] || Object.create(null);
+            baseline[area][id] = stableFingerprint(cloudById[id]);
+          }
+        });
+        Object.keys(queue[area].deletes).forEach(function (id) {
+          if (!cloudById[id]) {
+            delete queue[area].deletes[id];
+            if (baseline[area]) delete baseline[area][id];
+          }
+        });
         cloudRows.forEach(function (item) {
           if (item && item.id !== undefined && !queue[area].deletes[String(item.id)]) {
             merged.set(String(item.id), item);
