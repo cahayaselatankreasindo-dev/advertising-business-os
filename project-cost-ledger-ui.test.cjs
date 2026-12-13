@@ -2,6 +2,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const ui=require('./project-cost-ledger-ui.js');
+const fs=require('node:fs');
+const appHtml=fs.readFileSync('index.html','utf8');
 const projects=[{id:'P-1',title:'Booth Alpha',value:1000000},{id:'P-2',title:'Signage Beta',value:500000}];
 function draft(overrides={}){return Object.assign({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Acrylic 5 mm',vendor:'',qty:2,unitPrice:15000,paymentStatus:'unpaid',reference:'',notes:''},overrides);}
 test('validates actual-cost records and calculates amount from quantity times unit price',()=>{
@@ -68,4 +70,19 @@ test('new cost records receive collision-resistant IDs even within the same mill
  const b=ui.buildRecord(draft({id:''}),projects,[],now);
  assert.match(a.id,/^PCOST-/);
  assert.notEqual(a.id,b.id);
+});
+
+test('Project Cost Ledger delete adapter uses Safe Sync CAS instead of legacy direct delete',()=>{
+ const start=appHtml.indexOf('function renderProjectCostLedger()');
+ const end=appHtml.indexOf('// ============== RENDER ALL',start);
+ assert.ok(start>=0&&end>start,'Project Cost Ledger adapter exists');
+ const adapter=appHtml.slice(start,end);
+ const removeStart=adapter.indexOf('remove: async (id) => {');
+ const removeEnd=adapter.indexOf('\n          },',removeStart);
+ assert.ok(removeStart>=0&&removeEnd>removeStart,'Project Cost Ledger remove adapter exists');
+ const remove=adapter.slice(removeStart,removeEnd);
+ assert.match(remove,/db\.projectActualCosts = rows\.filter/);
+ assert.match(remove,/auth\.sync\(true\)/,'deletion uses the authenticated CAS queue');
+ assert.match(remove,/auth\.getData\(\)/,'deletion requires a fresh authenticated read-back');
+ assert.doesNotMatch(remove,/auth\.deleteRecord\(/,'legacy unversioned delete is not used');
 });
