@@ -10,7 +10,7 @@ function filterMaterials(items,query,status){
   return match&&(status==='all'||String(x.status||'active')===status);
  }).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'id'));
 }
-function createDraft(){return {code:'',name:'',grade:'',thickness:'',dimensions:'',unit:'lembar',yieldQty:1,yieldUnit:'lembar',wastePercent:0,supplierId:'',supplierName:'',vendorCost:0,priceSource:'',priceDate:'',priceValidUntil:'',notes:'',status:'active'};}
+function supplierLabel(s){return String((s&&s.displayName)|| (s&&s.legalName)||'').trim();}\nfunction eligibleSuppliers(items){return (Array.isArray(items)?items:[]).filter(s=>s&&s.verificationStatus!=='rejected');}\nfunction createDraft(){return {code:'',name:'',grade:'',thickness:'',dimensions:'',unit:'lembar',yieldQty:1,yieldUnit:'lembar',wastePercent:0,supplierId:'',supplierName:'',vendorCost:0,priceSource:'',priceDate:'',priceValidUntil:'',notes:'',status:'active'};}
 function mount(panel,core,options={}){
  if(!panel||!core||typeof core.validateMaterial!=='function')throw Error('Materials UI membutuhkan panel dan CSKMaterials core.');
  if(panel.dataset.materialsMounted==='1')return;
@@ -19,7 +19,7 @@ function mount(panel,core,options={}){
  const suppliers=()=>Array.isArray(options.suppliers)?options.suppliers:[];
  const materials=()=>typeof options.getMaterials==='function'?options.getMaterials():(Array.isArray(options.materials)?options.materials:[]);
  const notify=(text,bad=false)=>{message=text;const el=panel.querySelector('[data-m-message]');if(el){el.textContent=text;el.dataset.error=bad?'1':'0';}};
- const supplierOptions=()=>'<option value="">Tanpa supplier</option>'+suppliers().filter(s=>s.status!=='archived').map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+ const supplierOptions=()=>'<option value="">Tanpa supplier</option>'+eligibleSuppliers(suppliers()).map(s=>'<option value="'+esc(s.id)+'">'+esc(supplierLabel(s))+' · '+esc(s.verificationStatus||'pending')+'</option>').join('');
  function draw(){
   const rows=filterMaterials(materials(),query,status);
   panel.innerHTML='<section class="mat-ui">'+
@@ -50,7 +50,7 @@ function mount(panel,core,options={}){
  function historyHtml(x){
   const history=Array.isArray(x.priceHistory)?x.priceHistory:[];
   return '<section class="mat-history"><h3>Riwayat harga vendor</h3><p>Riwayat bersifat append-only. Harga lama tidak ditimpa.</p>'+
-   (history.length?'<div class="mat-table"><table><thead><tr><th>Tanggal</th><th>Harga</th><th>Supplier</th><th>Sumber</th></tr></thead><tbody>'+history.slice().reverse().map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+money(h.amount)+'</td><td>'+esc((suppliers().find(s=>s.id===h.supplierId)||{}).name||x.supplierName||'-')+'</td><td>'+esc(h.source)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mat-empty">Belum ada riwayat harga.</p>')+
+   (history.length?'<div class="mat-table"><table><thead><tr><th>Tanggal</th><th>Harga</th><th>Supplier</th><th>Sumber</th></tr></thead><tbody>'+history.slice().reverse().map(h=>'<tr><td>'+esc(h.date)+'</td><td>'+money(h.amount)+'</td><td>'+esc(supplierLabel(suppliers().find(s=>s.id===h.supplierId))||x.supplierName||'-')+'</td><td>'+esc(h.source)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mat-empty">Belum ada riwayat harga.</p>')+
    '<form data-m-price><div class="mat-fields">'+field('Harga baru (Rp)','amount','','0','number')+field('Tanggal harga','date','','YYYY-MM-DD','date')+field('Sumber bukti','source','','Quotation / invoice')+field('Berlaku sampai','validUntil','','YYYY-MM-DD','date')+'</div><button type="submit">Tambah riwayat harga</button></form></section>';
  }
  function bind(){
@@ -62,7 +62,7 @@ function mount(panel,core,options={}){
   form.addEventListener('submit',e=>{e.preventDefault();try{
    const data=Object.fromEntries(new FormData(form).entries());
    const supplier=suppliers().find(s=>s.id===data.supplierId);
-   data.supplierName=supplier?supplier.name:'';
+   if(data.supplierId&&(!supplier||supplier.verificationStatus==='rejected'))throw Error('Supplier tidak tersedia atau ditolak.');\n   data.supplierName=supplier?supplierLabel(supplier):'';
    data.id=selected||undefined;
    const clean=core.validateMaterial(data,{suppliers:suppliers()});
    if(typeof options.onSave!=='function')throw Error('Callback penyimpanan belum dipasang.');
@@ -82,6 +82,6 @@ function mount(panel,core,options={}){
  }
  draw();
 }
-const api={mount,filterMaterials,createDraft,money};
+const api={mount,filterMaterials,createDraft,money,supplierLabel,eligibleSuppliers};
 root.CSKMaterialsUI=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
