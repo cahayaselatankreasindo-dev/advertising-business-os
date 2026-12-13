@@ -61,3 +61,11 @@ test('Project Cost Ledger is Owner-only under current financial-data RBAC',()=>{
  assert.match(html,/tidak tersedia untuk akun ini/i);
  assert.doesNotMatch(html,/data-cost-form/);
 });
+
+test('new cost records receive collision-resistant IDs even within the same millisecond',()=>{
+ const now='2026-12-13T01:00:00.000Z';
+ const a=ui.buildRecord(draft({id:''}),projects,[],now);
+ const b=ui.buildRecord(draft({id:''}),projects,[],now);
+ assert.match(a.id,/^PCOST-/);
+ assert.notEqual(a.id,b.id);
+});
