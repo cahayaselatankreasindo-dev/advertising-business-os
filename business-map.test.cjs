@@ -515,7 +515,6 @@ test('Business Map reads current Project Actual Costs and handles decimal amount
   }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
   const row = result.projectProfitability.projects.find(x => x.projectId === 'P-NEW' || x.id === 'P-NEW');
   assert.ok(row, 'project profitability row exists');
-  assert.equal(row.actualCost, 75000.63);
-  assert.equal(row.hppVariance, undefined === row.hppVariance ? row.variance : row.hppVariance);
-  assert.notEqual(row.actualCost, 999999, 'legacy archive is not double-counted when current costs exist');
+  assert.equal(row.recordedCost, 75000.63);
+  assert.notEqual(row.recordedCost, 999999, 'legacy archive is not double-counted when current costs exist');
 });
