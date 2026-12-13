@@ -114,5 +114,5 @@ assert.ok(source.includes("x.status==='approved'||x.convertedInvoiceId"));
 assert.ok(source.includes(".join('\\n')"), 'WhatsApp copy uses actual newline escapes');
 assert.match(guard, /Commercial_Quotations:'quotations',Invoices:'invoices'/, 'commercial document deletes can be verified from cloud read-back');
 assert.ok(backend.includes('function assertUniqueCommercialDocumentNumbers_(ss, sheetName, incomingRows)'));
-assert.ok(backend.includes('mergeCommercialQuotationsSafely_(ss, payload.quotations)'));
+assert.ok(backend.includes('mergeCommercialQuotationsSafely_(ss, payload.quotations, true)'));
 assert.ok(backend.includes('assertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices)'));
