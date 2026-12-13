@@ -83,7 +83,7 @@
   }
   function resetDb() {
     if (typeof db === 'undefined') return;
-    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments'].forEach(function (key) { db[key] = []; });
+    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments','projectActualCosts'].forEach(function (key) { db[key] = []; });
     db.settings = { googleSheetUrl: apiUrl(), lastSync: '', lastSyncError: '' };
     db.role = 'team';
   }
@@ -145,7 +145,7 @@
   }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
-    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers'];
+    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers','projectActualCosts'];
   }
   function makeSyncPayload() {
     var payload = { action: 'sync_all' };
@@ -181,6 +181,7 @@
         var cloudRow = cloudById.get(String(localRow.id));
         if (!cloudRow) throw new Error('Verifikasi ' + key + ' gagal: ID ' + localRow.id + ' belum ditemukan di Google Sheets.');
         var ignoredFields = ['updatedAt','itemsJson','linesJson'];
+        if (key === 'projectActualCosts') ignoredFields.push('createdAt');
         var fields = Object.keys(localRow).filter(function (field) {
           return localRow[field] !== undefined && ignoredFields.indexOf(field) === -1;
         });
@@ -238,13 +239,28 @@
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () { syncTimer = null; syncNow(!!silent); }, 700);
   }
+  function installNavigationGuard() {
+    if (typeof window.nav !== 'function' || window.nav.__cskRoleGuard) return;
+    var originalNav = window.nav;
+    var guardedNav = function (page) {
+      if (identity && identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'].indexOf(page) >= 0) {
+        if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
+        return false;
+      }
+      return originalNav.apply(this, arguments);
+    };
+    guardedNav.__cskRoleGuard = true;
+    window.nav = guardedNav;
+  }
+
   function applyRole() {
+    installNavigationGuard();
     if (!identity) return;
     var isTeam = identity.role === 'team';
     document.querySelectorAll('.pillar-finance,.pillar-marketing,.pillar-riset,.pillar-marketing-mob').forEach(function (el) {
       el.style.display = isTeam ? 'none' : '';
     });
-    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'];
+    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'];
     document.querySelectorAll('[onclick]').forEach(function (el) {
       var source = el.getAttribute('onclick') || '';
       var match = source.match(/(?:nav|mobileGo)\(['"]([^'"]+)['"]\)/);
@@ -407,7 +423,7 @@
       status('Login diperlukan.');
       return false;
     }
-    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'].indexOf(page) >= 0) {
+    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'].indexOf(page) >= 0) {
       if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
       return false;
     }
@@ -457,7 +473,7 @@
     try {
       await post({ action: 'delete', sheet: sheet, id: id });
       var response = await get('get_data');
-      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices'})[sheet]];
+      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices',Project_Actual_Costs:'projectActualCosts'})[sheet]];
       if (!Array.isArray(rows)) throw new Error('Data penghapusan tidak dapat diverifikasi.');
       if (rows.some(function (row) { return String(row.id) === String(id); })) throw new Error('Penghapusan belum terverifikasi.');
       return true;
@@ -541,6 +557,7 @@
   });
 
   // Gate is inserted before the application becomes interactive.
+  installNavigationGuard();
   ensureGate();
   var initialUrl = apiUrl() || safeLocalGet(URL_KEY);
   var urlField = document.getElementById('csk-backend-url');

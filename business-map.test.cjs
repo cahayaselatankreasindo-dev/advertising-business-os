@@ -308,7 +308,7 @@ test('Business Map exposes invoice aging with source and cash distinction labels
 });
 
 
-test('project profitability separates saved HPP, recorded legacy costs, and verified invoice cash', function () {
+test('project profitability separates saved HPP, current actual costs, and verified invoice cash', function () {
   const result = businessMap.buildProjectProfitability(
     [
       { id: 'P-1', title: 'Booth Alpha', client: 'PT Alpha', value: 100000000 },
@@ -356,7 +356,7 @@ test('project profitability separates saved HPP, recorded legacy costs, and veri
   assert.equal(result.totals.cashReceived, 30000000);
 });
 
-test('project profitability excludes duplicate and invalid legacy costs and duplicate payments', function () {
+test('project profitability excludes duplicate and invalid actual costs and duplicate payments', function () {
   const result = businessMap.buildProjectProfitability(
     [{ id: 'P-1', title: 'Project', value: 50000000 }],
     [{ id: 'HPP-1', projectId: 'P-1', materialTotal: 10000000, labor: 5000000, other: 0, total: 15000000 }],
@@ -388,17 +388,17 @@ test('project profitability does not mutate frozen source collections', function
   const input = {
     projects: Object.freeze([Object.freeze({ id: 'P-1', title: 'Frozen', value: 100000 })]),
     costSheets: Object.freeze([Object.freeze({ id: 'H-1', projectId: 'P-1', materialTotal: 20000, labor: 10000, other: 0, total: 30000 })]),
-    projectCosts: Object.freeze([Object.freeze({ id: 'C-1', projectId: 'P-1', amount: 10000 })]),
+    projectActualCosts: Object.freeze([Object.freeze({ id: 'C-1', projectId: 'P-1', amount: 10000 })]),
     invoices: Object.freeze([Object.freeze({ id: 'I-1', projectId: 'P-1', status: 'sent', total: 100000 })]),
     invoicePayments: Object.freeze([Object.freeze({ id: 'PAY-1', invoiceId: 'I-1', amount: 50000 })])
   };
   const before = JSON.stringify(input);
-  businessMap.buildProjectProfitability(input.projects, input.costSheets, input.projectCosts, input.invoices, input.invoicePayments);
+  businessMap.buildProjectProfitability(input.projects, input.costSheets, input.projectActualCosts, input.invoices, input.invoicePayments);
   assert.equal(JSON.stringify(input), before);
 });
 
 test('Business Map exposes project profitability with source and estimate limitations', function () {
-  assert.ok(businessMapSource.includes('buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments)'));
+  assert.ok(businessMapSource.includes('buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments, legacyCostSource)'));
   assert.ok(businessMapSource.includes('Profitabilitas Proyek'));
   assert.ok(businessMapSource.includes('Laba estimasi HPP'));
   assert.ok(businessMapSource.includes('Purchase Order tidak dianggap sebagai biaya aktual'));
@@ -500,3 +500,37 @@ test('duplicate invoice IDs are excluded instead of accepting the first row by i
   assert.equal(result.nonIssuedInvoicePaymentCount, 1);
 });
 
+
+
+test('Business Map reads current Project Actual Costs and handles decimal amounts', function () {
+  const result = businessMap.calculateMetrics({
+    leads: [], finance: [], marketingSpend: [],
+    projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }, { id: 'P-OLD', title: 'Legacy only project', value: 500000, status: 'ongoing' }],
+    costSheets: [{ id: 'H-NEW', projectId: 'P-NEW', total: 800000, materialTotal: 500000, labor: 200000, other: 100000, updatedAt: '2026-12-01' }],
+    projectActualCosts: [
+      { id: 'AC-1', projectId: 'P-NEW', date: '2026-12-12', category: 'Material', qty: 2.5, unitPrice: 10000.25, amount: 25000.63 },
+      { id: 'AC-2', projectId: 'P-NEW', date: '2026-12-12', category: 'Instalasi', qty: 1, unitPrice: 50000, amount: 50000 }
+    ],
+    projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }, { id: 'LEGACY-2', projectId: 'P-OLD', amount: 125000 }]
+  }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
+  const row = result.projectProfitability.projects.find(x => x.projectId === 'P-NEW' || x.id === 'P-NEW');
+  assert.ok(row, 'project profitability row exists');
+  assert.equal(row.recordedCost, 75000.63);
+  assert.notEqual(row.recordedCost, 999999, 'legacy archive is not double-counted when current costs exist');
+  assert.equal(row.legacyArchivedCostCount, 1, 'legacy archive is disclosed separately');
+  assert.equal(row.costSource, 'current_actual_costs');
+  const oldProject = result.projectProfitability.projects.find(x => x.projectId === 'P-OLD');
+  assert.equal(oldProject.recordedCost, 0, 'legacy archive is not treated as current actual cost');
+  assert.equal(oldProject.costSource, 'none');
+  assert.equal(oldProject.legacyArchivedCostCount, 1);
+  const legacyOnly = businessMap.calculateMetrics({
+    leads: [], finance: [], marketingSpend: [],
+    projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }],
+    costSheets: [], projectActualCosts: [],
+    projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }],
+    invoices: [], invoicePayments: []
+  }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
+  assert.equal(legacyOnly.projectProfitability.projects[0].recordedCost, 0, 'legacy archive is not included in actual costs');
+  assert.equal(legacyOnly.projectProfitability.projects[0].costSource, 'none');
+  assert.equal(legacyOnly.projectProfitability.projects[0].legacyArchivedCostCount, 1);
+});

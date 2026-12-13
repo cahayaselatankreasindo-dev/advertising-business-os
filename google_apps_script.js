@@ -109,6 +109,10 @@ var FIELD_MAP = {
   Invoice_Payments: {
     headers: ["ID", "InvoiceID", "NomorInvoice", "TanggalPembayaran", "JenisPembayaran", "Nominal", "Metode", "Referensi", "Catatan", "FinanceID", "CreatedAt", "CreatedBy"],
     fields: ["id", "invoiceId", "invoiceNo", "paymentDate", "paymentType", "amount", "method", "reference", "notes", "financeId", "createdAt", "createdBy"]
+  },
+  Project_Actual_Costs: {
+    headers: ["ID", "ProjectID", "Tanggal", "Kategori", "Sumber", "Deskripsi", "Vendor", "Qty", "HargaSatuan", "Nominal", "StatusPembayaran", "Referensi", "Catatan", "CreatedAt", "UpdatedAt"],
+    fields: ["id", "projectId", "date", "category", "source", "description", "vendor", "qty", "unitPrice", "amount", "paymentStatus", "reference", "notes", "createdAt", "updatedAt"]
   }
 };
 // Legacy finance/cost tabs are read-only. Their schemas are intentionally not part of FIELD_MAP,
@@ -256,6 +260,7 @@ function setupSheet() {
   ensureSheet(ss, "Commercial_Quotations", FIELD_MAP.Commercial_Quotations.headers);
   ensureSheet(ss, "Invoices", FIELD_MAP.Invoices.headers);
   ensureSheet(ss, "Invoice_Payments", FIELD_MAP.Invoice_Payments.headers);
+  ensureSheet(ss, "Project_Actual_Costs", FIELD_MAP.Project_Actual_Costs.headers);
 
   // Validasi header tanpa menghapus kolom; kolom kontrak yang belum ada ditambahkan di kanan.
   Object.keys(FIELD_MAP).forEach(function (name) {
@@ -338,7 +343,7 @@ function dedupeHeaders(ss, sheetName) {
 
   var headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   var data = sheet.getDataRange().getValues();
-  var seen = {};
+  var seen = Object.create(null);
   var issues = [];
 
   headerRow.forEach(function (h, i) {
@@ -451,6 +456,8 @@ function doGet(e) {
       memory: readSheetData(ss, "Memory"),
       marketingSpend: readSheetData(ss, "Marketing_Spend"),
       materials: readSheetData(ss, "Materials"),
+      suppliers: identity.role === "owner" ? readSheetData(ss, "Suppliers") : [],
+      projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : [],
       costSheets: readSheetData(ss, "Cost_Sheets").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } return x; }),
       // Legacy finance archives are not even read for Team sessions.
       legacyCostings: identity.role === "owner" ? readLegacySheetData_(ss, "Costings") : [],
@@ -466,6 +473,90 @@ function doGet(e) {
     return jsonResponse({ status: "success", identity: identity, data: cskFilterDataForRole_(result, identity.role) });
   } catch (err) {
     return jsonResponse({ status: "error", code: String(err && err.message || err), message: "Akses ditolak atau sesi berakhir." });
+  }
+}
+
+
+/**
+ * Validasi dan simpan biaya aktual proyek pada koleksi baru.
+ * ID tidak boleh berpindah project; status pembayaran tidak membuat jurnal Finance.
+ */
+function mergeProjectActualCostsSafely_(ss, records, identity) {
+  if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
+  if (!Array.isArray(records)) throw new Error("INVALID_COLLECTION:projectActualCosts");
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var projects = readSheetData(ss, "Projects");
+    var projectIds = Object.create(null);
+    projects.forEach(function(project) { projectIds[String(project.id || "").trim()] = true; });
+    var existing = readSheetData(ss, "Project_Actual_Costs");
+    var existingById = Object.create(null);
+    existing.forEach(function(row) {
+      var existingId = String(row.id || "").trim();
+      if (!existingId) return;
+      if (existingById[existingId]) throw new Error("DUPLICATE_EXISTING_ACTUAL_COST_ID");
+      existingById[existingId] = row;
+    });
+    var seen = Object.create(null);
+    var now = new Date().toISOString();
+    var normalized = records.map(function(input, index) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("INVALID_RECORD:projectActualCosts:" + index);
+      var id = String(input.id == null ? "" : input.id).trim();
+      var projectId = String(input.projectId == null ? "" : input.projectId).trim();
+      if (!/^[A-Za-z0-9._:-]{1,80}$/.test(id)) throw new Error("INVALID_ACTUAL_COST_ID");
+      if (seen[id]) throw new Error("DUPLICATE_ACTUAL_COST_ID");
+      seen[id] = true;
+      if (!projectId || !Object.prototype.hasOwnProperty.call(projectIds, projectId)) throw new Error("PROJECT_NOT_FOUND");
+      var previous = existingById[id];
+      if (previous && String(previous.projectId) !== projectId) throw new Error("ACTUAL_COST_PROJECT_IMMUTABLE");
+      var date = String(input.date == null ? "" : input.date).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("INVALID_ACTUAL_COST_DATE");
+      var parsedDate = new Date(date + "T00:00:00Z");
+      if (isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error("INVALID_ACTUAL_COST_DATE");
+      var categories = ["Material","Jasa produksi","Finishing","Subkon / Vendor","Instalasi","Transport","Operasional","Lainnya"];
+      var sources = ["internal","vendor"];
+      var statuses = ["unpaid","partial","paid"];
+      var category = String(input.category || "").trim();
+      var source = String(input.source || "").trim();
+      var paymentStatus = String(input.paymentStatus || "unpaid").trim();
+      if (categories.indexOf(category) < 0) throw new Error("INVALID_ACTUAL_COST_CATEGORY");
+      if (sources.indexOf(source) < 0) throw new Error("INVALID_ACTUAL_COST_SOURCE");
+      if (statuses.indexOf(paymentStatus) < 0) throw new Error("INVALID_ACTUAL_COST_PAYMENT_STATUS");
+      var description = String(input.description || "").trim();
+      var vendor = String(input.vendor || "").trim();
+      var reference = String(input.reference || "").trim();
+      var notes = String(input.notes || "").trim();
+      if (!description || description.length > 240 || vendor.length > 160 || reference.length > 120 || notes.length > 1000) throw new Error("INVALID_ACTUAL_COST_TEXT");
+      if (source === "vendor" && !vendor) throw new Error("ACTUAL_COST_VENDOR_REQUIRED");
+      if (input.qty === null || input.qty === undefined || input.qty === "" ||
+          input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ||
+          typeof input.qty === "boolean" || typeof input.unitPrice === "boolean" ||
+          (typeof input.qty === "string" && !input.qty.trim()) ||
+          (typeof input.unitPrice === "string" && !input.unitPrice.trim()) ||
+          (input.amount !== undefined && typeof input.amount === "boolean")) throw new Error("INVALID_ACTUAL_COST_NUMBER");
+      var qty = Number(input.qty);
+      var unitPrice = Number(input.unitPrice);
+      if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9 || !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e12) throw new Error("INVALID_ACTUAL_COST_NUMBER");
+      var amount = Math.round((qty * unitPrice + Number.EPSILON) * 100) / 100;
+      if (!Number.isFinite(amount) || amount > 1e12) throw new Error("INVALID_ACTUAL_COST_AMOUNT");
+      if (input.amount !== undefined && input.amount !== null && input.amount !== "" && Number(input.amount) !== amount) throw new Error("ACTUAL_COST_AMOUNT_MISMATCH");
+      var normalizedRow = {
+        id: id, projectId: projectId, date: date, category: category, source: source,
+        description: description, vendor: vendor, qty: qty, unitPrice: unitPrice,
+        amount: amount, paymentStatus: paymentStatus, reference: reference, notes: notes
+      };
+      var contentFields = Object.keys(normalizedRow).filter(function(field) { return field !== "id"; });
+      var unchanged = !!previous && contentFields.every(function(field) {
+        return String(previous[field] == null ? "" : previous[field]) === String(normalizedRow[field] == null ? "" : normalizedRow[field]);
+      });
+      normalizedRow.createdAt = previous ? String(previous.createdAt || now) : now;
+      normalizedRow.updatedAt = unchanged ? String(previous.updatedAt || now) : now;
+      return normalizedRow;
+    });
+    return mergeSheet(ss, "Project_Actual_Costs", normalized);
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -711,6 +802,7 @@ function doPost(e) {
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
         if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
         if (payload.suppliers)      mergeSummary.Suppliers       = mergeSheet(ss, "Suppliers", payload.suppliers);
+        if (payload.projectActualCosts) mergeSummary.Project_Actual_Costs = mergeProjectActualCostsSafely_(ss, payload.projectActualCosts, identity);
         if (payload.costSheets) mergeSummary.Cost_Sheets = mergeSheet(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.services) mergeSummary.Services = mergeSheet(ss, "Services", payload.services);
         if (payload.purchaseOrders) mergeSummary.Purchase_Orders = mergeSheet(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
@@ -1069,7 +1161,7 @@ function cskAssertPayloadAllowed_(identity, payload) {
         Object.prototype.hasOwnProperty.call(payload, "projectCosts")) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
-    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
+    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices","projectActualCosts"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     var controlKeys = ["action", "sessionId"];

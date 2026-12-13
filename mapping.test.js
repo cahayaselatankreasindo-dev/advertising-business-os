@@ -202,6 +202,9 @@ seed('Memory', ['ID','Tanggal','Kategori','Judul','Isi'], [
 seed('Marketing_Spend', ['ID','Tanggal','Platform','Kampanye','Budget','Terpakai','LeadsDihasilkan','Catatan'], [
   ['K1','2026-09-04','Meta Ads','Sept',1000000,500000,8,''],
 ]);
+seed('Suppliers', ['ID','NamaBadanUsaha','NamaTampilan','Kategori','ProdukJasa','SpesifikasiTeknis','PIC','Telepon','Email','SumberKontak','Lokasi','CakupanPengiriman','MOQ','LeadTimeHari','SyaratPembayaran','SyaratPengiriman','CatatanKualitas','RiwayatCacat','TanggalOrderTerakhir','ReferensiProyek','PICInternal','StatusVerifikasi','SumberVerifikasi','DiverifikasiOleh','TanggalVerifikasi','TinjauanBerikutnya','ReferensiBukti','Catatan','UpdatedAt'], [
+  ['SUP-OLD','PT Supplier Lama','Supplier Lama','material','Acrylic','3 mm','Dina','081','old@example.test','referral','Serpong','Jabodetabek','','','','','','','','','Owner','pending','','','','','','','2026-12-01']
+]);
 
 // Legacy cost history is seeded separately and must remain read-only.
 const legacyCostItems = JSON.stringify([
@@ -235,8 +238,8 @@ const FIELD_MAP = sandbox.FIELD_MAP;
 eq(typeof FIELD_MAP, 'object', 'FIELD_MAP diekspor sebagai objek');
 if (FIELD_MAP) {
   eq(Object.keys(FIELD_MAP).sort(),
-    ['Clients','Commercial_Quotations','Cost_Sheets','Finance','Invoice_Payments','Invoices','Leads','Marketing_Spend','Materials','Memory','Projects','Purchase_Orders','Quotations','Services','Suppliers'].sort(),
-    'FIELD_MAP mencakup 14 tab');
+    ['Clients','Commercial_Quotations','Cost_Sheets','Finance','Invoice_Payments','Invoices','Leads','Marketing_Spend','Materials','Memory','Projects','Project_Actual_Costs','Purchase_Orders','Quotations','Services','Suppliers'].sort(),
+    'FIELD_MAP mencakup 16 tab');
   eq(FIELD_MAP.Leads.headers.slice(-3),
     ['NextFollowUp','LastContactAt','FollowUpNote'],
     'FIELD_MAP.Leads menambahkan field follow-up di kanan');
@@ -261,6 +264,9 @@ if (FIELD_MAP) {
   eq(FIELD_MAP.Invoice_Payments.fields,
     ['id','invoiceId','invoiceNo','paymentDate','paymentType','amount','method','reference','notes','financeId','createdAt','createdBy'],
     'FIELD_MAP.Invoice_Payments.fields lengkap');
+  eq(FIELD_MAP.Project_Actual_Costs.fields,
+    ['id','projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes','createdAt','updatedAt'],
+    'FIELD_MAP.Project_Actual_Costs.fields lengkap');
 }
 
 // ---------- 6. Tes BACA (doGet): Sheet -> field HTML ----------
@@ -286,6 +292,8 @@ if (got.status === 'success') {
   eq(got.data.legacyCostings[0].readOnly, true, 'legacy Costings is marked read-only');
   eq(got.data.projectCosts[0].amount, 75000, 'legacy Project_Costs maps Nominal -> amount');
   eq(got.data.projectCosts[0].paymentStatus, 'unpaid', 'legacy Project_Costs maps payment status');
+  eq(got.data.suppliers[0].id, 'SUP-OLD', 'Owner GET mengembalikan collection Suppliers');
+  eq(got.data.suppliers[0].legalName, 'PT Supplier Lama', 'Owner GET membaca field supplier melalui FIELD_MAP');
 }
 
 // ---------- 7. Tes TULIS (sync_all): MERGE — tidak menghapus data lama ----------
@@ -306,6 +314,7 @@ const postRes = callDoPost({
   memory: [{ id: 'M9', date: '2026-09-10', category: 'SOP', title: 't', content: 'c' }],
   marketingSpend: [{ id: 'K9', date: '2026-09-10', platform: 'TikTok Ads', campaign: 'k', budget: 200000, spent: 100000, leadsGenerated: 5, notes: '' }],
   suppliers: [{ id: 'SUP-1', legalName: 'PT Vendor Uji', displayName: 'Vendor Uji', category: 'material', productService: 'Akrilik', technicalSpec: '3 mm', contactPerson: 'Rina', phone: '0812', email: 'vendor@example.test', location: 'Jakarta', verificationStatus: 'pending', updatedAt: '2026-12-12T00:00:00.000Z' }],
+  projectActualCosts: [{ id: 'ACT-1', projectId: 'P9', date: '2026-12-13', category: 'Material', source: 'vendor', description: 'Acrylic 3 mm', vendor: 'PT Vendor Uji', qty: 2, unitPrice: 150000, amount: 300000, paymentStatus: 'paid', reference: 'INV-V-1', notes: 'sample' }],
 });
 eq(postRes.status, 'success', 'sync_all status success');
 
@@ -335,6 +344,13 @@ eq(newMkRow[6], 5, 'sync new Marketing: LeadsDihasilkan di kolom G');
 const newSupplierRow = findRow('Suppliers', 'SUP-1');
 eq(newSupplierRow[1], 'PT Vendor Uji', 'sync new Supplier: legalName masuk ke kolom NamaBadanUsaha');
 eq(newSupplierRow[6], 'Rina', 'sync new Supplier: contactPerson masuk ke kolom PIC');
+const newActualCostRow = findRow('Project_Actual_Costs', 'ACT-1');
+eq(newActualCostRow[1], 'P9', 'actual cost: projectId tersimpan di kolom ProjectID');
+eq(newActualCostRow[9], 300000, 'actual cost: amount dihitung qty × unitPrice');
+eq(newActualCostRow[10], 'paid', 'actual cost: status pembayaran tersimpan tanpa Finance mirror');
+const firstActualCostUpdatedAt = newActualCostRow[14];
+callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
+eq(findRow('Project_Actual_Costs', 'ACT-1')[14], firstActualCostUpdatedAt, 'actual cost retry is idempotent and preserves updatedAt when unchanged');
 
 // (c) sync_all ID yang SUDAH ADA -> diupdate, bukan diduplikasi
 const leadsBefore2 = sheets['Leads'].rows.length;
@@ -543,6 +559,10 @@ eq(!!ownerData.data.finance, true, 'RBAC: Owner menerima data Finance');
 eq(!!ownerData.data.marketingSpend, true, 'RBAC: Owner menerima data Marketing');
 eq(ownerData.data.legacyCostings.length, 1, 'RBAC: Owner dapat membaca arsip Costings');
 eq(ownerData.data.projectCosts.length, 1, 'RBAC: Owner dapat membaca arsip Project_Costs');
+eq(ownerData.data.suppliers.length, 2, 'RBAC: Owner menerima seluruh data Suppliers');
+eq(ownerData.data.suppliers.some(x => x.id === 'SUP-1'), true, 'Supplier sync_all write dapat diverifikasi lewat Owner GET read-back');
+eq(ownerData.data.projectActualCosts[0].id, 'ACT-1', 'Owner GET read-back mengembalikan actual cost setelah sync_all');
+eq(ownerData.data.projectActualCosts[0].amount, 300000, 'Owner GET read-back mengembalikan nominal actual cost');
 const legacyCostingsBefore = JSON.stringify(sheets['Costings'].rows);
 const legacyProjectCostsBefore = JSON.stringify(sheets['Project_Costs'].rows);
 const legacyWriteAttempt = callDoPost({ action:'sync_all', legacyCostings:[{ id:'SPOOF-LEGACY', hpp:1 }] }, OWNER_SESSION);
@@ -566,8 +586,37 @@ eq(Object.prototype.hasOwnProperty.call(teamData.data, 'memory'), false, 'RBAC: 
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'marketingSpend'), false, 'RBAC: Marketing tidak dikirim kepada Tim');
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'legacyCostings'), false, 'RBAC: arsip Costings tidak dikirim kepada Tim');
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'projectCosts'), false, 'RBAC: arsip Project_Costs tidak dikirim kepada Tim');
+eq(Object.prototype.hasOwnProperty.call(teamData.data, 'suppliers'), false, 'RBAC: Supplier Master tidak dikirim kepada Tim');
+eq(Object.prototype.hasOwnProperty.call(teamData.data, 'projectActualCosts'), false, 'RBAC: biaya aktual proyek tidak dikirim kepada Tim');
 
 const financeBeforeTeam = sheets['Finance'].rows.length;
+const teamActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-TEAM-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong', qty:1, unitPrice:50000, paymentStatus:'unpaid' }] }, TEAM_SESSION);
+eq(teamActualCost.status, 'error', 'RBAC: Tim tidak dapat menulis actual cost');
+eq(teamActualCost.code, 'FORBIDDEN_COLLECTION:projectActualCosts', 'RBAC: backend memberi alasan penolakan biaya aktual');
+eq(Object.prototype.hasOwnProperty.call(callDoGet(TEAM_SESSION).data, 'projectActualCosts'), false, 'GET Tim tetap tidak mengembalikan biaya aktual');
+
+const ownerActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-OWNER-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong Owner', qty:1, unitPrice:50000, paymentStatus:'paid', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
+eq(ownerActualCost.status, 'success', 'RBAC: Owner dapat menyimpan actual cost');
+const ownerActualCostReadback = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-OWNER-1');
+eq(!!ownerActualCostReadback, true, 'Owner actual cost dapat diverifikasi melalui GET');
+eq(ownerActualCostReadback.createdAt !== '1999-01-01T00:00:00.000Z', true, 'new actual cost creation timestamp is server-managed');
+const originalActualCreatedAt = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt;
+const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
+eq(stableActualUpdate.status, 'success', 'existing actual cost can be updated');
+eq(callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt, originalActualCreatedAt, 'existing actual cost createdAt is immutable');
+const financeAfterActualCost = sheets['Finance'].rows.length;
+eq(financeAfterActualCost, financeBeforeTeam, 'actual cost paid/unpaid tidak otomatis menulis Finance');
+const crossProjectOverwrite = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Hijack', vendor:'Vendor', qty:1, unitPrice:1 }] }, OWNER_SESSION);
+eq(crossProjectOverwrite.code, 'ACTUAL_COST_PROJECT_IMMUTABLE', 'actual cost ID tidak dapat dipindah ke project lain');
+const invalidVendorCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-BAD', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Vendor missing', qty:1, unitPrice:1 }] }, OWNER_SESSION);
+eq(invalidVendorCost.code, 'ACTUAL_COST_VENDOR_REQUIRED', 'actual cost vendor wajib diisi untuk source vendor');
+const invalidDateCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-DATE', projectId:'P1', date:'2026-02-30', category:'Material', source:'internal', description:'Bad date', qty:1, unitPrice:1 }] }, OWNER_SESSION);
+eq(invalidDateCost.code, 'INVALID_ACTUAL_COST_DATE', 'actual cost menolak tanggal kalender yang tidak valid');
+['constructor','toString','__proto__'].forEach(function(projectId,index){
+ const result=callDoPost({action:'sync_all',projectActualCosts:[{id:'ACT-RESERVED-'+index,projectId:projectId,date:'2026-12-13',category:'Material',source:'internal',description:'Orphan test',qty:1,unitPrice:1}]},OWNER_SESSION);
+ eq(result.code,'PROJECT_NOT_FOUND','reserved prototype key is not a valid project ID: '+projectId);
+});
+
 const forbiddenSync = callDoPost({ action: 'sync_all', finance: [{ id: 'HACK-FIN', amount: 999999 }] }, TEAM_SESSION);
 eq(forbiddenSync.status, 'error', 'RBAC: Tim tidak dapat mengirim Finance');
 eq(sheets['Finance'].rows.length, financeBeforeTeam, 'RBAC: Finance tidak berubah setelah percobaan Tim');
