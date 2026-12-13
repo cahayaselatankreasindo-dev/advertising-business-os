@@ -19,11 +19,25 @@ function buildReport(records,options,core){
  const projectId=String(opts.projectId||'').trim();
  if(!projectId)throw Error('Project ID wajib diisi.');
  const checked=core.validateMany(records||[]);
- const rows=checked.records.filter(x=>x.projectId===projectId).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ const periodStart=String(opts.periodStart||'').trim();
+ const periodEnd=String(opts.periodEnd||'').trim();
+ const validBoundary=value=>{
+  if(!value)return '';
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))throw Error('Periode harus berformat YYYY-MM-DD.');
+  const date=new Date(value+'T00:00:00Z');
+  if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw Error('Tanggal periode tidak valid.');
+  return value;
+ };
+ const start=validBoundary(periodStart),end=validBoundary(periodEnd);
+ if(start&&end&&start>end)throw Error('Tanggal awal periode tidak boleh melewati tanggal akhir.');
+ const projectRows=checked.records.filter(x=>x.projectId===projectId);
+ const rows=projectRows.filter(x=>(!start||x.date>=start)&&(!end||x.date<=end)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
  const summary=core.summarizeProject(rows,{projectId,hppTotal:opts.hppTotal,contractValue:opts.contractValue});
+ const projectAnomalies=checked.anomalies.filter(x=>x.projectId===projectId);
+ const unscopedAnomalyCount=checked.anomalies.filter(x=>!x.projectId).length;
  const projectName=String(opts.projectName||projectId);
- const meta={projectId,projectName,client:String(opts.client||''),periodStart:String(opts.periodStart||''),periodEnd:String(opts.periodEnd||''),generatedAt:String(opts.generatedAt||'')};
- return Object.freeze({meta:Object.freeze(meta),rows:Object.freeze(rows),summary,anomalies:Object.freeze(checked.anomalies),anomalyCount:checked.anomalies.length});
+ const meta={projectId,projectName,client:String(opts.client||''),periodStart:start,periodEnd:end,generatedAt:String(opts.generatedAt||'')};
+ return Object.freeze({meta:Object.freeze(meta),rows:Object.freeze(rows),summary,anomalies:Object.freeze(projectAnomalies),anomalyCount:projectAnomalies.length,unscopedAnomalyCount});
 }
 function toCSV(report){
  if(!report||!Array.isArray(report.rows)||!report.summary)throw Error('Report Project Cost tidak valid.');
