@@ -239,7 +239,7 @@ eq(typeof FIELD_MAP, 'object', 'FIELD_MAP diekspor sebagai objek');
 if (FIELD_MAP) {
   eq(Object.keys(FIELD_MAP).sort(),
     ['Clients','Commercial_Quotations','Cost_Sheets','Finance','Invoice_Payments','Invoices','Leads','Marketing_Spend','Materials','Memory','Projects','Project_Actual_Costs','Purchase_Orders','Quotations','Services','Suppliers'].sort(),
-    'FIELD_MAP mencakup 15 tab');
+    'FIELD_MAP mencakup 16 tab');
   eq(FIELD_MAP.Leads.headers.slice(-3),
     ['NextFollowUp','LastContactAt','FollowUpNote'],
     'FIELD_MAP.Leads menambahkan field follow-up di kanan');
