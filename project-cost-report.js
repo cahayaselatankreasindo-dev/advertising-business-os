@@ -23,7 +23,7 @@ function buildReport(records,options,core){
  const periodEnd=String(opts.periodEnd||'').trim();
  const validBoundary=value=>{
   if(!value)return '';
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))throw Error('Periode harus berformat YYYY-MM-DD.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('Periode harus berformat YYYY-MM-DD.');
   const date=new Date(value+'T00:00:00Z');
   if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==value)throw Error('Tanggal periode tidak valid.');
   return value;
