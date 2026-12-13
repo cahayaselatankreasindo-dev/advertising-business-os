@@ -119,6 +119,7 @@
     const batchLimit = Math.max(1, Math.min(40, Number(opts.maxBatchRecords) || MAX_BATCH_RECORDS));
 
     let role = '';
+    let accountScope = '';
     let queue = emptyQueue();
     let baseline = {};
     let baselineRevisions = {};
@@ -136,7 +137,16 @@
       throw new Error('Peran Safe Sync tidak valid.');
     }
     function stateKey() {
-      return STATE_KEY_PREFIX + role;
+      return STATE_KEY_PREFIX + role + '_' + accountScope;
+    }
+    function hashAccountScope(value) {
+      const text = String(value || role || 'unknown').trim().toLowerCase();
+      let hash = 2166136261;
+      for (let index = 0; index < text.length; index++) {
+        hash ^= text.charCodeAt(index);
+        hash = Math.imul(hash, 16777619);
+      }
+      return (hash >>> 0).toString(16);
     }
     function persist() {
       try {
@@ -205,8 +215,9 @@
       });
       baseline[area] = next;
     }
-    function init(db, nextRole) {
+    function init(db, nextRole, accountKey) {
       role = nextRole || (db && db.role) || 'team';
+      accountScope = hashAccountScope(accountKey || role);
       const areas = allowedAreas(role);
       dbRef = db;
       queue = emptyQueue();
