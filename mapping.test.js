@@ -322,7 +322,7 @@ const postRes = callDoPost({
   suppliers: [{ id: 'SUP-1', legalName: 'PT Vendor Uji', displayName: 'Vendor Uji', category: 'material', productService: 'Akrilik', technicalSpec: '3 mm', contactPerson: 'Rina', phone: '0812', email: 'vendor@example.test', location: 'Jakarta', verificationStatus: 'verified', verificationSource: 'Invoice Vendor', updatedAt: '2026-12-12T00:00:00.000Z' }],
   materials: [{ id: 'MAT-SUP-1', name: 'Akrilik 3 mm', unit: 'lembar', unitPrice: 150000, supplierId: 'SUP-1', updatedAt: '2026-12-12T00:00:00.000Z' }],
   purchaseOrders: [{ id: 'PO-SUP-1', projectId: 'P9', projectName: 'Logo', supplier: 'Vendor Uji', supplierId: 'SUP-1', date: '2026-12-13', items: [{ materialId: 'MAT-SUP-1', supplierId: 'SUP-1', supplierName: 'Vendor Uji', name: 'Akrilik 3 mm', unit: 'lembar', qty: 2, unitPrice: 150000, subtotal: 300000 }], total: 300000, status: 'draft', createdAt: '2026-12-13T00:00:00.000Z', updatedAt: '2026-12-13T00:00:00.000Z' }],
-  projectActualCosts: [{ id: 'ACT-1', projectId: 'P9', date: '2026-12-13', category: 'Material', source: 'vendor', description: 'Acrylic 3 mm', vendor: 'PT Vendor Uji', supplierId: 'SUP-1', qty: 2, unitPrice: 150000, amount: 300000, paymentStatus: 'paid', reference: 'INV-V-1', notes: 'sample' }],
+  projectActualCosts: [{ id: 'ACT-1', projectId: 'P9', date: '2026-12-13', category: 'Material', source: 'vendor', description: 'Acrylic 3 mm', vendor: 'Vendor Uji', supplierId: 'SUP-1', qty: 2, unitPrice: 150000, amount: 300000, paymentStatus: 'paid', reference: 'INV-V-1', notes: 'sample' }],
 });
 eq(postRes.status, 'success', 'sync_all status success');
 
@@ -362,7 +362,7 @@ eq(newActualCostRow[9], 300000, 'actual cost: amount dihitung qty × unitPrice')
 eq(newActualCostRow[10], 'paid', 'actual cost: status pembayaran tersimpan tanpa Finance mirror');
 eq(newActualCostRow[15], 'SUP-1', 'actual cost: supplierId tersimpan sebagai relasi supplier');
 const firstActualCostUpdatedAt = newActualCostRow[14];
-callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
+callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
 eq(findRow('Project_Actual_Costs', 'ACT-1')[14], firstActualCostUpdatedAt, 'actual cost retry is idempotent and preserves updatedAt when unchanged');
 
 // (c) sync_all ID yang SUDAH ADA -> diupdate, bukan diduplikasi
@@ -614,7 +614,7 @@ const ownerActualCostReadback = callDoGet(OWNER_SESSION).data.projectActualCosts
 eq(!!ownerActualCostReadback, true, 'Owner actual cost dapat diverifikasi melalui GET');
 eq(ownerActualCostReadback.createdAt !== '1999-01-01T00:00:00.000Z', true, 'new actual cost creation timestamp is server-managed');
 const originalActualCreatedAt = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt;
-const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
+const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
 eq(stableActualUpdate.status, 'success', 'existing actual cost can be updated');
 eq(callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt, originalActualCreatedAt, 'existing actual cost createdAt is immutable');
 const financeAfterActualCost = sheets['Finance'].rows.length;
