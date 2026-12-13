@@ -408,7 +408,7 @@
       status('Login diperlukan.');
       return false;
     }
-    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'].indexOf(page) >= 0) {
+    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'].indexOf(page) >= 0) {
       if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
       return false;
     }
