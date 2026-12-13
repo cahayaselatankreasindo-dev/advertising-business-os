@@ -280,10 +280,12 @@ async function run() {
     engine.track(db, 'owner');
     assert.equal((await engine.flush()).status, 'error', 'first transport attempt is interrupted');
     assert.equal(engine.countPending(), 1, 'interrupted request remains queued');
-    assert.equal((await engine.flush()).status, 'verified', 'second attempt completes');
+    const restarted = makeEngine(storage, api);
+    restarted.init(db, 'owner', 'owner-idempotent@example.test');
+    assert.equal((await restarted.flush()).status, 'verified', 'second attempt completes after page reload');
     assert.equal(api.state.calls.length, 2);
-    assert.equal(api.state.calls[0].operationId, api.state.calls[1].operationId, 'same exact request reuses its idempotency key');
-    assert.equal(engine.countPending(), 0);
+    assert.equal(api.state.calls[0].operationId, api.state.calls[1].operationId, 'same exact request reuses its idempotency key across reload');
+    assert.equal(restarted.countPending(), 0);
   }
 
   // A success response is not enough: the client retains the queue until read-back matches.
