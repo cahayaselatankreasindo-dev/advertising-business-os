@@ -369,6 +369,7 @@
       <button onclick="nav('hpp')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-calculator w-5 text-cyan-400"></i> HPP & Material
       </button>
+      <button onclick="nav('project-cost-ledger')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-list-alt w-5 text-amber-400"></i> Biaya Aktual Proyek</button>
       <button onclick="nav('documents')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
         <i class="fa fa-file-text-o w-5 text-amber-400"></i> Dokumen · Quotation & Invoice
       </button>
@@ -607,6 +608,11 @@
           </button>
         </div>
         <div id="projects-container" class="space-y-3"></div>
+      </section>
+
+      <!-- PROJECT ACTUAL COST LEDGER -->
+      <section id="page-project-cost-ledger" class="page-content hidden space-y-6 pillar-finance">
+        <div id="project-cost-ledger-root"></div>
       </section>
 
       <!-- SERVICES CATALOG -->
@@ -1433,6 +1439,7 @@
       costSheets: [],
       legacyCostings: [],
       projectCosts: [],
+      projectActualCosts: [],
       services: [],
       purchaseOrders: [],
       quotationSnapshots: [],
@@ -1464,6 +1471,7 @@
           db.costSheets = parsed.costSheets || [];
           db.legacyCostings = parsed.legacyCostings || [];
           db.projectCosts = parsed.projectCosts || [];
+          db.projectActualCosts = parsed.projectActualCosts || [];
           db.services = parsed.services || [];
           db.purchaseOrders = parsed.purchaseOrders || [];
           db.quotationSnapshots = parsed.quotationSnapshots || [];
@@ -1581,7 +1589,7 @@
     function mobileGo(page) { toggleMobileMore(false); nav(page); }
 
     function nav(page) {
-      if (['operations', 'email-center', 'personas'].includes(page) && db.role !== 'owner') {
+      if (['operations', 'email-center', 'personas', 'project-cost-ledger'].includes(page) && db.role !== 'owner') {
         if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
         return false;
       }
@@ -1603,6 +1611,7 @@
       target.setAttribute('aria-hidden', 'false');
 
       try {
+        if (page === 'project-cost-ledger') renderProjectCostLedger();
         if (page === 'business-map' && typeof window.renderBusinessMap === 'function') window.renderBusinessMap(window.__CSKBusinessMapData || db);
         if (page === 'documents') (window.renderDocuments || renderDocuments)();
         if (page === 'hpp') {
@@ -1730,6 +1739,70 @@
       return html;
     }
 
+    function renderProjectCostLedger() {
+      const root = document.getElementById('project-cost-ledger-root');
+      if (!root) return;
+      const auth = window.CSKAuth;
+      const identity = auth && typeof auth.getIdentity === 'function' ? auth.getIdentity() : null;
+      if (!identity || identity.role !== 'owner') {
+        root.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner.</div>';
+        return;
+      }
+      if (!window.CSKProjectCostLedgerUI) {
+        root.innerHTML = '<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Modul Project Cost Ledger belum termuat. Muat ulang aplikasi.</div>';
+        return;
+      }
+      if (!window.__cskProjectCostLedgerMount) {
+        window.__cskProjectCostLedgerMount = window.CSKProjectCostLedgerUI.mount(root, {
+          canManage: true,
+          canWrite: true,
+          canEdit: true,
+          canDelete: true,
+          getState: () => ({
+            projects: db.projects || [],
+            costSheets: db.costSheets || [],
+            costs: db.projectActualCosts || []
+          }),
+          save: async (record) => {
+            const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
+            const index = rows.findIndex(row => String(row.id) === String(record.id));
+            const previous = index >= 0 ? rows[index] : null;
+            if (index >= 0) rows[index] = record;
+            else rows.push(record);
+            db.projectActualCosts = rows;
+            const synced = await auth.sync(true);
+            if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Sinkronisasi biaya aktual gagal.');
+            const response = await auth.getData();
+            const cloudRows = response.data && response.data.projectActualCosts;
+            if (!Array.isArray(cloudRows)) throw new Error('Backend tidak mengembalikan Project Actual Costs untuk verifikasi.');
+            const stored = cloudRows.find(row => String(row.id) === String(record.id));
+            const fields = ['projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes'];
+            if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) {
+              throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
+            }
+            db.projectActualCosts = cloudRows;
+            renderAll();
+            return { verified: true, record: stored, previous: previous };
+          },
+          remove: async (id) => {
+            const deleted = await auth.deleteRecord('Project_Actual_Costs', id);
+            if (!deleted) throw new Error('Penghapusan belum terverifikasi dari server.');
+            const response = await auth.getData();
+            const cloudRows = response.data && response.data.projectActualCosts;
+            if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) {
+              throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
+            }
+            db.projectActualCosts = cloudRows;
+            renderAll();
+            return { verified: true };
+          },
+          onError: error => console.error('Project Cost Ledger:', error)
+        });
+      } else {
+        window.__cskProjectCostLedgerMount.render();
+      }
+    }
+
     // ============== RENDER ALL ==============
 
     function renderAll() {
@@ -1737,6 +1810,7 @@
       renderLeads();
       renderClients();
       renderProjects();
+      renderProjectCostLedger();
       renderFinance();
       renderMarketing();
       renderMemory();
@@ -2926,6 +3000,7 @@
             db.invoices = db.invoices || [];
             db.legacyCostings = db.legacyCostings || [];
             db.projectCosts = db.projectCosts || [];
+            db.projectActualCosts = db.projectActualCosts || [];
             if (!db.marketingSpend) db.marketingSpend = [];
             if (!db.role) db.role = 'owner';
             saveDB();
@@ -3127,5 +3202,6 @@
   <script src="./commercial-documents.js"></script>
   <script src="./crm-upgrade.js"></script>
   <script src="./business-map.js"></script>
+  <script src="./project-cost-ledger-ui.js"></script>
 </body>
 </html>
