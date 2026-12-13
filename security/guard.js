@@ -86,7 +86,7 @@
   }
   function resetDb() {
     if (typeof db === 'undefined') return;
-    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments','projectActualCosts'].forEach(function (key) { db[key] = []; });
+    ['leads','clients','projects','finance','memory','marketingSpend','materials','suppliers','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments','projectActualCosts'].forEach(function (key) { db[key] = []; });
     db.settings = { googleSheetUrl: apiUrl(), lastSync: '', lastSyncError: '' };
     db.role = 'team';
   }
@@ -197,7 +197,7 @@
       var result = await safeSyncEngine.flush();
       var pending = safeSyncEngine.countPending();
       if ((result.status === 'verified' || result.status === 'clean') && pending === 0) {
-        db.settings.lastSync = result.verifiedAt || db.settings.lastSync || new Date().toISOString();
+        if (result.verifiedAt) db.settings.lastSync = result.verifiedAt;
         db.settings.lastSyncModules = collectionsForRole().length;
         db.settings.lastSyncError = '';
         saveScoped();
@@ -487,7 +487,7 @@
       db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
       db.settings = db.settings || {};
       db.settings.googleSheetUrl = url;
-      db.settings.lastSync = cloud.lastSynced || '';
+      db.settings.lastSync = new Date().toISOString();
       db.settings.lastSyncError = '';
       var settingsUrlInput = document.getElementById('setting-google-url');
       if (settingsUrlInput) settingsUrlInput.value = url;
@@ -610,7 +610,7 @@
       var cloud = response.data || {};
       db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
       setLegacyReadOnlyCollections(cloud);
-      db.settings.lastSync = cloud.lastSynced || db.settings.lastSync || '';
+      db.settings.lastSync = new Date().toISOString();
       db.settings.lastSyncError = '';
       saveScoped();
       if (typeof renderAll === 'function') renderAll();
@@ -632,8 +632,8 @@
   window.pullData = async function () {
     if (!ready) return;
     if (typeof showToast === 'function') showToast('Menggabungkan data cloud dengan data lokal; data lama tidak ditimpa.');
-    await window.pullAndMerge();
-    if (typeof showToast === 'function') showToast('Data cloud dan lokal selesai digabungkan.');
+    var merged = await window.pullAndMerge();
+    if (merged && typeof showToast === 'function') showToast('Data cloud dan lokal selesai digabungkan.');
   };
   window.deleteOnCloud = async function (sheet, id) {
     if (!ready || !identity || !safeSyncEngine) return false;
