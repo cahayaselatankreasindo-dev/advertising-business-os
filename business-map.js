@@ -738,7 +738,9 @@
     };
     const followUps = buildFollowUpQueue(source.leads, today);
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
-    // Prefer current-schema actual costs. Use the legacy read-only archive only when the new collection is empty, avoiding double counting during transition.\n    const actualCostSource = Array.isArray(source.projectActualCosts) && source.projectActualCosts.length ? source.projectActualCosts : source.projectCosts;\n    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments);
+    // Prefer current-schema actual costs. Use the legacy read-only archive only when the new collection is empty, avoiding double counting during transition.
+    const actualCostSource = Array.isArray(source.projectActualCosts) && source.projectActualCosts.length ? source.projectActualCosts : source.projectCosts;
+    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
