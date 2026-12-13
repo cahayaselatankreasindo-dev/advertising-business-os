@@ -90,3 +90,16 @@ test('actual cost supplier link and project identity cannot be reassigned or rem
  assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{source:'internal',supplierId:''})]}),/ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE/);
  assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{projectId:'P-2'})]}),/ACTUAL_COST_PROJECT_IMMUTABLE/);
 });
+
+test('frontend records preferred material supplier separately from the actual PO supplier',()=>{
+ const html=fs.readFileSync('./index.html','utf8');
+ assert.match(html,/Supplier utama \/ rekomendasi/);
+ assert.match(html,/id="hpp-mat-supplier"/);
+ assert.match(html,/supplierId:supplier\.id/);
+ assert.match(html,/supplierId:selectedSupplierId/);
+ assert.match(html,/supplierId,supplier:supplierDisplayName\(supplier\)/);
+ assert.doesNotMatch(html,/m\.supplierId!==selectedSupplierId/,
+  'a material preferred supplier must not block an alternate verified PO supplier');
+ assert.match(html,/getState: \(\) => \(\{ projects: db\.projects \|\| \[\], costSheets: db\.costSheets \|\| \[\], costs: db\.projectActualCosts \|\| \[\], suppliers: db\.suppliers \|\| \[\] \}\)/,
+  'Project Cost Ledger receives Supplier Master rows for vendor cost selection');
+});
