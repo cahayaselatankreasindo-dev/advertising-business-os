@@ -239,7 +239,22 @@
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () { syncTimer = null; syncNow(!!silent); }, 700);
   }
+  function installNavigationGuard() {
+    if (typeof window.nav !== 'function' || window.nav.__cskRoleGuard) return;
+    var originalNav = window.nav;
+    var guardedNav = function (page) {
+      if (identity && identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'].indexOf(page) >= 0) {
+        if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
+        return false;
+      }
+      return originalNav.apply(this, arguments);
+    };
+    guardedNav.__cskRoleGuard = true;
+    window.nav = guardedNav;
+  }
+
   function applyRole() {
+    installNavigationGuard();
     if (!identity) return;
     var isTeam = identity.role === 'team';
     document.querySelectorAll('.pillar-finance,.pillar-marketing,.pillar-riset,.pillar-marketing-mob').forEach(function (el) {
@@ -542,6 +557,7 @@
   });
 
   // Gate is inserted before the application becomes interactive.
+  installNavigationGuard();
   ensureGate();
   var initialUrl = apiUrl() || safeLocalGet(URL_KEY);
   var urlField = document.getElementById('csk-backend-url');
