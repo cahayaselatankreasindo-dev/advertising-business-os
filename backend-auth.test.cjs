@@ -163,7 +163,7 @@ assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
 assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', projectActualCosts: []
 }), true, 'Owner may write Project Actual Costs');
-assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', projectActualCosts: []
 }), /FORBIDDEN_COLLECTION:projectActualCosts/, 'Team cannot write Project Actual Costs');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
