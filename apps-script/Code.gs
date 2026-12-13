@@ -590,10 +590,18 @@ function cskSyncCasResultKey_(sessionId, operationId) {
   if (!/^[A-Za-z0-9_-]{16,100}$/.test(operation)) throw new Error("INVALID_SYNC_OPERATION_ID");
   return cskSessionKey_(sessionId) + "_CAS_" + operation;
 }
+function cskReadCachedSyncCasResult_(raw, requestFingerprint) {
+  var result = JSON.parse(raw);
+  if (result.requestFingerprint !== requestFingerprint) throw new Error("SYNC_OPERATION_ID_REUSED");
+  return result;
+}
 function cskGetSyncCasStatus_(sessionId, operationId) {
   var key = cskSyncCasResultKey_(sessionId, operationId);
   var raw = CacheService.getScriptCache().get(key);
-  return raw ? JSON.parse(raw) : { status: "not_found", operationId: String(operationId || "") };
+  if (!raw) return { status: "not_found", operationId: String(operationId || "") };
+  var result = JSON.parse(raw);
+  if (result.requestFingerprint) delete result.requestFingerprint;
+  return result;
 }
 function cskCompareAndSetSync_(ss, identity, payload) {
   var collection = String(payload.collection || "");
@@ -603,22 +611,25 @@ function cskCompareAndSetSync_(ss, identity, payload) {
   var allowed = cskSyncCollectionKeysForRole_(identity && identity.role);
   if (allowed.indexOf(collection) < 0) throw new Error("FORBIDDEN_COLLECTION:" + collection);
   cskValidateSyncRecords_(payload.records, collection);
+  var requestFingerprint = cskSyncRevision_([{
+    collection: collection, expectedRevision: expectedRevision, records: payload.records
+  }]);
   var cache = CacheService.getScriptCache();
   var resultKey = cskSyncCasResultKey_(payload.sessionId, operationId);
   var cached = cache.get(resultKey);
-  if (cached) return JSON.parse(cached);
+  if (cached) return cskReadCachedSyncCasResult_(cached, requestFingerprint);
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     cached = cache.get(resultKey);
-    if (cached) return JSON.parse(cached);
-    cache.put(resultKey, JSON.stringify({ status: "pending", collection: collection, operationId: operationId }), 60);
+    if (cached) return cskReadCachedSyncCasResult_(cached, requestFingerprint);
+    cache.put(resultKey, JSON.stringify({ status: "pending", collection: collection, operationId: operationId, requestFingerprint: requestFingerprint }), 60);
     var currentRows = cskReadSyncCollection_(ss, collection);
     var currentRevision = cskSyncRevision_(currentRows);
     if (currentRevision !== expectedRevision) {
       var conflict = {
         status: "conflict", code: "SYNC_CONFLICT", collection: collection,
-        operationId: operationId, currentRevision: currentRevision
+        operationId: operationId, currentRevision: currentRevision, requestFingerprint: requestFingerprint
       };
       cache.put(resultKey, JSON.stringify(conflict), 300);
       return conflict;
@@ -630,14 +641,15 @@ function cskCompareAndSetSync_(ss, identity, payload) {
     var revision = cskSyncRevision_(readback);
     var success = {
       status: "success", collection: collection, operationId: operationId,
-      revision: revision, summary: summary, checkedAt: new Date().toISOString()
+      revision: revision, summary: summary, checkedAt: new Date().toISOString(),
+      requestFingerprint: requestFingerprint
     };
     cache.put(resultKey, JSON.stringify(success), 300);
     return success;
   } catch (err) {
     var failure = {
       status: "error", collection: collection, operationId: operationId,
-      code: String(err && err.message || err)
+      code: String(err && err.message || err), requestFingerprint: requestFingerprint
     };
     try { cache.put(resultKey, JSON.stringify(failure), 300); } catch (cacheError) {}
     throw err;
