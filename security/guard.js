@@ -492,7 +492,7 @@
       if (settingsUrlInput) settingsUrlInput.value = url;
       db.role = identity.role;
       if (!safeSyncEngine) throw new Error('SAFE_SYNC_ENGINE_UNAVAILABLE');
-      safeSyncEngine.init(db, identity.role);
+      safeSyncEngine.init(db, identity.role, identity.email);
       safeSyncEngine.merge(response, db, identity.role);
       ready = true;
       saveScoped();
