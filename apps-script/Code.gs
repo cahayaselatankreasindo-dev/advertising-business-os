@@ -482,7 +482,7 @@ function doGet(e) {
  * ID tidak boleh berpindah project; status pembayaran tidak membuat jurnal Finance.
  */
 function mergeProjectActualCostsSafely_(ss, records, identity) {
-  if (!identity || ["owner","team"].indexOf(identity.role) < 0) throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
+  if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
   if (!Array.isArray(records)) throw new Error("INVALID_COLLECTION:projectActualCosts");
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -498,7 +498,7 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       if (existingById[existingId]) throw new Error("DUPLICATE_EXISTING_ACTUAL_COST_ID");
       existingById[existingId] = row;
     });
-    var seen = {};
+    var seen = Object.create(null);
     var now = new Date().toISOString();
     var normalized = records.map(function(input, index) {
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("INVALID_RECORD:projectActualCosts:" + index);
@@ -550,10 +550,6 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       var unchanged = !!previous && contentFields.every(function(field) {
         return String(previous[field] == null ? "" : previous[field]) === String(normalizedRow[field] == null ? "" : normalizedRow[field]);
       });
-      if (previous && identity.role === "team") {
-        if (!unchanged) throw new Error("FORBIDDEN_ACTUAL_COST_EDIT");
-        return previous;
-      }
       normalizedRow.createdAt = previous ? String(previous.createdAt || now) : now;
       normalizedRow.updatedAt = unchanged ? String(previous.updatedAt || now) : now;
       return normalizedRow;
