@@ -18,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'apps-script/Code.gs'
+      - 'google_apps_script.js'
       - 'backend-auth.test.cjs'
       - 'business-map.js'
       - 'business-map.test.cjs'
@@ -49,7 +50,7 @@ jobs:
         run: node backend-auth.test.cjs
       - name: Full mapping and persistence regression
         run: node mapping.test.js
-      - name: Verify integrated app shell and Owner-only access
+      - name: Verify integrated app shell and role-based access
         run: |
           node - <<'NODE'
           const fs = require('fs');
@@ -65,7 +66,7 @@ jobs:
           if (!backend.includes('var teamCollections = ["leads","clients","projects","projectActualCosts"]')) throw new Error('Team actual-cost append access is missing');
           if (!backend.includes('FORBIDDEN_ACTUAL_COST_EDIT')) throw new Error('Team actual-cost edit guard is missing');
           if (!backend.includes('projectActualCosts: readSheetData(ss, "Project_Actual_Costs")')) throw new Error('Project Actual Costs read-back is missing');
-          if (!backend.includes('FORBIDDEN_PROJECT_ACTUAL_COSTS')) throw new Error('Backend Owner-only guard missing');
+          if (!backend.includes('FORBIDDEN_PROJECT_ACTUAL_COSTS')) throw new Error('Backend role guard missing');
           if (!map.includes('source.projectActualCosts')) throw new Error('Business Map is not connected to actual-cost collection');
           if (!sw.includes("'./project-cost-ledger-ui.js'")) throw new Error('PWA cache is missing ledger UI');
           console.log('CSK Business OS app-shell, RBAC, Business Map and PWA integration passed');
