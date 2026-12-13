@@ -56,9 +56,10 @@ test('render does not expose or read legacy projectCosts data',()=>{
  assert.match(html,/Project Cost Ledger/);assert.doesNotMatch(html,/Project_Costs/);
 });
 
-test('Team can create actual-cost entries but cannot edit or delete existing rows',()=>{
- const html=ui.render({canManage:false,canWrite:true,canEdit:false,canDelete:false,projects,costSheets:[],costs:[{id:'C-TEAM',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Team entry',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
- assert.match(html,/data-cost-form/);
+test('Team cannot view or create actual-cost entries',()=>{
+ const html=ui.render({canManage:false,canWrite:true,canEdit:true,canDelete:true,projects,costSheets:[],costs:[{id:'C-TEAM',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Team entry',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
+ assert.match(html,/hanya tersedia untuk Owner/i);
+ assert.doesNotMatch(html,/data-cost-form/);
  assert.doesNotMatch(html,/data-edit-id/);
  assert.doesNotMatch(html,/data-delete-id/);
 });
