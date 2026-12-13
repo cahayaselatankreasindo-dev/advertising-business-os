@@ -46,11 +46,15 @@ test('supplier reference must exist and be verified before new procurement',()=>
  assert.throws(()=>h.validate({materials:[{id:'MAT-UNKNOWN',name:'PVC board',unit:'sheet',unitPrice:50000,supplierId:'SUP-X'}]}),/SUPPLIER_NOT_FOUND:materials/);
 });
 
-test('purchase order header and every item must reference the material supplier consistently',()=>{
+test('purchase order lines must match the chosen supplier while allowing verified alternatives',()=>{
  const h=harness({Suppliers:[verified],Materials:[material]});
  assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-MISMATCH',items:[{materialId:'MAT-1',supplierId:'SUP-2'}]})]}),/PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED/);
  assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-NO-MATERIAL',items:[{materialId:'MAT-MISSING',supplierId:'SUP-1'}]})]}),/PURCHASE_ORDER_MATERIAL_NOT_FOUND/);
- assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-OTHER',supplierId:'SUP-2',items:[{materialId:'MAT-1',supplierId:'SUP-2'}]})]}),/SUPPLIER_NOT_FOUND|SUPPLIER_NOT_VERIFIED|PURCHASE_ORDER_SUPPLIER_MISMATCH/);
+ assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-OTHER',supplierId:'SUP-2',items:[{materialId:'MAT-1',supplierId:'SUP-2'}]})]}),/SUPPLIER_NOT_FOUND|SUPPLIER_NOT_VERIFIED/);
+ const alternateSupplier={id:'SUP-3',legalName:'CV Alternate',displayName:'Alternate Supplier',verificationStatus:'verified'};
+ const alternate=harness({Suppliers:[verified,alternateSupplier],Materials:[material]});
+ assert.doesNotThrow(()=>alternate.validate({purchaseOrders:[order({id:'PO-ALT',supplier:'Alternate Supplier',supplierId:'SUP-3',items:[{materialId:'MAT-1',supplierId:'SUP-3'}]})]}),
+  'a material preferred supplier must not block purchasing it from another verified supplier');
 });
 
 test('legacy unlinked materials and purchase orders remain syncable',()=>{
