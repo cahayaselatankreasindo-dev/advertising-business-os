@@ -398,7 +398,7 @@ test('project profitability does not mutate frozen source collections', function
 });
 
 test('Business Map exposes project profitability with source and estimate limitations', function () {
-  assert.ok(businessMapSource.includes('buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments)'));
+  assert.ok(businessMapSource.includes('buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments, legacyCostSource)'));
   assert.ok(businessMapSource.includes('Profitabilitas Proyek'));
   assert.ok(businessMapSource.includes('Laba estimasi HPP'));
   assert.ok(businessMapSource.includes('Purchase Order tidak dianggap sebagai biaya aktual'));
