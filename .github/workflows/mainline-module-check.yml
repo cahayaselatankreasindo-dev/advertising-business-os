@@ -21,6 +21,8 @@ on:
       - 'persona-leads.test.js'
       - 'mainline-modules.test.cjs'
       - 'service-worker.test.cjs'
+      - 'ui-render-safety.test.cjs'
+      - 'backup-import-safety.test.cjs'
       - 'project-cost-ledger-ui.js'
       - 'project-cost-ledger-ui.test.cjs'
       - 'supplier-master.js'
@@ -45,10 +47,16 @@ jobs:
           node --check persona-leads.js
           node --check supplier-master.js
           node --check project-cost-ledger-ui.js
+          node --check ui-render-safety.test.cjs
+          node --check service-worker.test.cjs
+          node --check backup-import-safety.test.cjs
       - name: Run mainline module regression tests
         run: node --test mainline-modules.test.cjs
-      - name: Run Service Worker security regression tests
-        run: node service-worker.test.cjs
+      - name: Run UI, Service Worker and backup safety regression tests
+        run: |
+          node ui-render-safety.test.cjs
+          node service-worker.test.cjs
+          node backup-import-safety.test.cjs
       - name: Run Project Cost Ledger UI tests
         run: node --test project-cost-ledger-ui.test.cjs
       - name: Run Supplier Master tests
