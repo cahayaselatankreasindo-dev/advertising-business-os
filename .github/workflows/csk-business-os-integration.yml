@@ -13,6 +13,8 @@ on:
       - 'project-cost-ledger-ui.js'
       - 'project-cost-ledger-ui.test.cjs'
       - 'security/guard.js'
+      - 'sync-safe.js'
+      - 'sync-safe.test.js'
       - 'sw.js'
       - '.github/workflows/csk-business-os-integration.yml'
   pull_request:
@@ -26,6 +28,8 @@ on:
       - 'project-cost-ledger-ui.js'
       - 'project-cost-ledger-ui.test.cjs'
       - 'security/guard.js'
+      - 'sync-safe.js'
+      - 'sync-safe.test.js'
       - 'sw.js'
       - '.github/workflows/csk-business-os-integration.yml'
 permissions:
@@ -44,6 +48,7 @@ jobs:
           node --check project-cost-ledger-ui.js
           node --check business-map.js
           node --check security/guard.js
+          node --check sync-safe.js
       - name: Project Cost Ledger and Business Map tests
         run: node --test project-cost-ledger-ui.test.cjs business-map.test.cjs
       - name: Backend authentication and RBAC tests
@@ -56,13 +61,16 @@ jobs:
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
           const guard = fs.readFileSync('security/guard.js', 'utf8');
+          const safeSync = fs.readFileSync('sync-safe.js', 'utf8');
           const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
           const map = fs.readFileSync('business-map.js', 'utf8');
           const sw = fs.readFileSync('sw.js', 'utf8');
           for (const item of ['page-project-cost-ledger','project-cost-ledger-ui.js','renderProjectCostLedger()','projectActualCosts']) {
             if (!html.includes(item)) throw new Error('Missing app integration: ' + item);
           }
-          if (!guard.includes("'projectActualCosts'") || !guard.includes("Project_Actual_Costs:'projectActualCosts'")) throw new Error('Owner sync/delete mapping missing');
+          if (!safeSync.includes("projectActualCosts: { sheet: 'Project_Actual_Costs' }")) throw new Error('Owner Project Actual Costs Safe Sync mapping missing');
+          if (!safeSync.includes("const TEAM_AREAS = ['leads', 'clients', 'projects']")) throw new Error('Safe Sync Team scope must remain CRM-only');
+          if (!safeSync.includes("const SERVER_OWNED_AREAS = ['invoicePayments', 'legacyCostings', 'projectCosts']")) throw new Error('Safe Sync server-owned collections must remain excluded');
           if (!backend.includes('var teamCollections = ["leads","clients","projects"]')) throw new Error('Team sync must remain limited to operational collections');
           if (!backend.includes('identity.role !== "owner"')) throw new Error('Actual-cost writes must be Owner-only');
           if (!backend.includes('projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : []')) throw new Error('Owner-only Project Actual Costs read-back is missing');

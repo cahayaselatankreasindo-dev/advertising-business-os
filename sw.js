@@ -1,7 +1,7 @@
 // Service Worker — CSK Business OS
 // Strategi: NETWORK-FIRST untuk HTML (biar update app langsung kepakai),
 // cache-first untuk aset statis (logo, manifest).
-const CACHE_NAME = 'csk-business-os-v3.2.16';
+const CACHE_NAME = 'csk-business-os-v3.2.17';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './manifest.json',
   './logo-horizontal.svg',
   './security/guard.js',
+  './sync-safe.js',
   './commercial-documents.js',
   './business-map.js',
   './csk-modules.css',

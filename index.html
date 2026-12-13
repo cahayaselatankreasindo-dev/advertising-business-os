@@ -325,6 +325,7 @@
       main.flex-1.overflow-y-auto { position:relative; z-index:1; }
     }
   </style>
+  <script src="./sync-safe.js" defer></script>
   <script src="./security/guard.js" defer></script>
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden select-none">
@@ -1777,8 +1778,11 @@
             return { verified: true, record: stored };
           },
           remove: async (id) => {
-            const deleted = await auth.deleteRecord('Project_Actual_Costs', id);
-            if (!deleted) throw new Error('Penghapusan belum terverifikasi dari server.');
+            const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
+            if (!rows.some(row => String(row.id) === String(id))) throw new Error('Biaya tidak ditemukan di database lokal. Muat ulang data sebelum menghapus.');
+            db.projectActualCosts = rows.filter(row => String(row.id) !== String(id));
+            const synced = await auth.sync(true);
+            if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Penghapusan biaya aktual gagal disinkronkan.');
             const response = await auth.getData();
             const cloudRows = response.data && response.data.projectActualCosts;
             if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
@@ -2952,8 +2956,12 @@
       const configured = !!settings.googleSheetUrl;
       const verified = !!settings.lastSync && !settings.lastSyncError;
       const failed = !!settings.lastSyncError;
-      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full ' + (!configured ? 'bg-slate-500' : failed ? 'bg-red-500' : verified ? 'bg-emerald-500' : 'bg-amber-400');
-      if (text) text.innerText = !configured ? 'Lokal Offline' : failed ? 'Sync bermasalah' : verified ? 'Cloud terverifikasi' : 'Cloud belum diuji';
+      const safe = window.CSKAuth && typeof window.CSKAuth.getSafeSyncStatus === 'function'
+        ? window.CSKAuth.getSafeSyncStatus() : null;
+      const pending = safe ? Number(safe.pending) || 0 : 0;
+      const conflicts = safe ? Number(safe.conflicts) || 0 : 0;
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full ' + (!configured ? 'bg-slate-500' : conflicts > 0 || failed ? 'bg-red-500' : pending > 0 ? 'bg-amber-400' : verified ? 'bg-emerald-500' : 'bg-amber-400');
+      if (text) text.innerText = !configured ? 'Lokal Offline' : conflicts > 0 ? conflicts + ' konflik perlu ditinjau' : pending > 0 ? pending + ' perubahan menunggu' : failed ? 'Sync bermasalah' : verified ? 'Cloud terverifikasi' : 'Cloud belum diuji';
     }
 
     async function syncWithGoogle(isSilent = false) {

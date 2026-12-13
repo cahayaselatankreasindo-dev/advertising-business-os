@@ -5,6 +5,7 @@ const { calculateCommercialTotals, nextDocumentNumber, findExistingProjectForDoc
 const html = fs.readFileSync('index.html', 'utf8');
 const source = fs.readFileSync('commercial-documents.js', 'utf8');
 const guard = fs.readFileSync('security/guard.js', 'utf8');
+const safeSync = fs.readFileSync('sync-safe.js', 'utf8');
 const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const mirror = fs.readFileSync('google_apps_script.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
@@ -79,8 +80,11 @@ for (const s of [backend, mirror]) {
 assert.equal(backend.trimEnd(), mirror.trimEnd());
 assert.match(guard, /'quotationSnapshots','quotations','invoices'/);
 assert.ok(guard.includes("db.invoicePayments = identity.role === 'owner'"));
-assert.doesNotMatch(guard.match(/function makeSyncPayload\(\)[\s\S]*?\n  }/)[0], /invoicePayments/, 'payment ledger is read-only in generic sync payload');
-assert.match(guard, /Commercial_Quotations:'quotations',Invoices:'invoices'/);
+assert.doesNotMatch(safeSync, /invoicePayments:\s*\{/, 'payment ledger is not a writable Safe Sync collection');
+assert.match(safeSync, /quotationSnapshots: \{ sheet: 'Quotations' \}/);
+assert.match(safeSync, /quotations: \{ sheet: 'Commercial_Quotations' \}/);
+assert.match(safeSync, /invoices: \{ sheet: 'Invoices' \}/);
+assert.match(safeSync, /SERVER_OWNED_AREAS = \['invoicePayments', 'legacyCostings', 'projectCosts'\]/);
 assert.match(sw, /commercial-documents\.js/);
 assert.match(workflow, /node commercial-documents\.test\.cjs/);
 const inline = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -112,7 +116,8 @@ assert.ok(source.includes('Quotation harus berstatus Disetujui sebelum dikonvers
 assert.ok(source.includes("['draft','sent','cancelled']"));
 assert.ok(source.includes("x.status==='approved'||x.convertedInvoiceId"));
 assert.ok(source.includes(".join('\\n')"), 'WhatsApp copy uses actual newline escapes');
-assert.match(guard, /Commercial_Quotations:'quotations',Invoices:'invoices'/, 'commercial document deletes can be verified from cloud read-back');
+assert.match(safeSync, /quotations: \{ sheet: 'Commercial_Quotations' \}/, 'commercial quotation writes use the Safe Sync collection map');
+assert.match(safeSync, /invoices: \{ sheet: 'Invoices' \}/, 'invoice writes use the Safe Sync collection map');
 assert.ok(backend.includes('function assertUniqueCommercialDocumentNumbers_(ss, sheetName, incomingRows)'));
 assert.ok(backend.includes('mergeCommercialQuotationsSafely_(ss, payload.quotations)'));
 assert.ok(backend.includes('assertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices)'));
