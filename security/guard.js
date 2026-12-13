@@ -144,7 +144,7 @@
     return json;
   }
   function collectionsForRole() {
-    if (identity.role === 'team') return ['leads','clients','projects','projectActualCosts'];
+    if (identity.role === 'team') return ['leads','clients','projects'];
     return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers','projectActualCosts'];
   }
   function makeSyncPayload() {
@@ -181,6 +181,7 @@
         var cloudRow = cloudById.get(String(localRow.id));
         if (!cloudRow) throw new Error('Verifikasi ' + key + ' gagal: ID ' + localRow.id + ' belum ditemukan di Google Sheets.');
         var ignoredFields = ['updatedAt','itemsJson','linesJson'];
+        if (key === 'projectActualCosts') ignoredFields.push('createdAt');
         var fields = Object.keys(localRow).filter(function (field) {
           return localRow[field] !== undefined && ignoredFields.indexOf(field) === -1;
         });
