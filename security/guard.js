@@ -244,7 +244,7 @@
     document.querySelectorAll('.pillar-finance,.pillar-marketing,.pillar-riset,.pillar-marketing-mob').forEach(function (el) {
       el.style.display = isTeam ? 'none' : '';
     });
-    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'];
+    var ownerPages = ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-cost-ledger'];
     document.querySelectorAll('[onclick]').forEach(function (el) {
       var source = el.getAttribute('onclick') || '';
       var match = source.match(/(?:nav|mobileGo)\(['"]([^'"]+)['"]\)/);
