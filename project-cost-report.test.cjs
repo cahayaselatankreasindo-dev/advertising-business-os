@@ -22,10 +22,8 @@ test('CSV exports summary and rows with quote escaping and formula injection pro
  assert.match(csv,/'?"/);assert.match(csv,/'=HYPERLINK/);
 });
 test('CSV quotes commas, quotes and newlines safely',()=>{
- const r=build();const csv=report.toCSV({...r,rows:[{...r.rows[0],description:'line 1, "line 2"
-line 3'}]});
- assert.match(csv,/"line 1, ""line 2""
-line 3"/);
+ const r=build();const csv=report.toCSV({...r,rows:[{...r.rows[0],description:'line 1, "line 2"\nline 3'}]});
+ assert.ok(csv.includes('"line 1, ""line 2""\nline 3"'));
 });
 test('HTML escapes untrusted project and cost fields',()=>{
  const html=report.toHTML(build());
