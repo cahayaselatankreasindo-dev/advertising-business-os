@@ -714,7 +714,6 @@
     logout: logout,
     sync: function (silent) { return syncNow(!!silent); },
     pull: function () { return window.pullAndMerge(); },
-    mergeSnapshot: mergeCloudSnapshot,
     deleteRecord: function (sheet, id) { return window.deleteOnCloud(sheet, id); },
     getData: getData,
     compareAndSet: compareAndSetSync,
