@@ -505,18 +505,22 @@ test('duplicate invoice IDs are excluded instead of accepting the first row by i
 test('Business Map reads current Project Actual Costs and handles decimal amounts', function () {
   const result = businessMap.calculateMetrics({
     leads: [], finance: [], marketingSpend: [],
-    projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }],
+    projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }, { id: 'P-OLD', title: 'Legacy only project', value: 500000, status: 'ongoing' }],
     costSheets: [{ id: 'H-NEW', projectId: 'P-NEW', total: 800000, materialTotal: 500000, labor: 200000, other: 100000, updatedAt: '2026-12-01' }],
     projectActualCosts: [
       { id: 'AC-1', projectId: 'P-NEW', date: '2026-12-12', category: 'Material', qty: 2.5, unitPrice: 10000.25, amount: 25000.63 },
       { id: 'AC-2', projectId: 'P-NEW', date: '2026-12-12', category: 'Instalasi', qty: 1, unitPrice: 50000, amount: 50000 }
     ],
-    projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }]
+    projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }, { id: 'LEGACY-2', projectId: 'P-OLD', amount: 125000 }]
   }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
   const row = result.projectProfitability.projects.find(x => x.projectId === 'P-NEW' || x.id === 'P-NEW');
   assert.ok(row, 'project profitability row exists');
   assert.equal(row.recordedCost, 75000.63);
   assert.notEqual(row.recordedCost, 999999, 'legacy archive is not double-counted when current costs exist');
+  assert.equal(row.costSource, 'current_actual_costs');
+  const oldProject = result.projectProfitability.projects.find(x => x.projectId === 'P-OLD');
+  assert.equal(oldProject.recordedCost, 125000, 'legacy fallback is applied per project when no current rows exist');
+  assert.equal(oldProject.costSource, 'legacy_read_only');
   const legacyOnly = businessMap.calculateMetrics({
     leads: [], finance: [], marketingSpend: [],
     projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }],
@@ -524,5 +528,6 @@ test('Business Map reads current Project Actual Costs and handles decimal amount
     projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }],
     invoices: [], invoicePayments: []
   }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
-  assert.equal(legacyOnly.projectProfitability.projects[0].recordedCost, 0, 'legacy Project_Costs is never treated as current actual cost');
+  assert.equal(legacyOnly.projectProfitability.projects[0].recordedCost, 999999, 'legacy archive remains visible when no current ledger rows exist');
+  assert.equal(legacyOnly.projectProfitability.projects[0].costSource, 'legacy_read_only');
 });
