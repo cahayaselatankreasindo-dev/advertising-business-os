@@ -542,7 +542,8 @@ function validateSupplierReferencesForSync_(ss, payload) {
       var materialId = String(line && line.materialId || "").trim();
       var material = materialId ? materialsById[materialId] : null;
       if (!material) throw new Error("PURCHASE_ORDER_MATERIAL_NOT_FOUND");
-      if (String(material.supplierId || "").trim() !== supplierId) throw new Error("PURCHASE_ORDER_SUPPLIER_MISMATCH");
+      // Material.supplierId is the preferred supplier, not an exclusive source.
+      // The selected PO supplier may differ; each PO line must match its PO header.
       var lineSupplierId = String(line && line.supplierId || "").trim();
       if (lineSupplierId !== supplierId) throw new Error("PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED");
     });
