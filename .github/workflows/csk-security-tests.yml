@@ -7,6 +7,7 @@ on:
       - security/csk-pin-rbac-hardening
       - feature/commercial-documents-standalone-20261109
       - fix/agent1-supplier-readback-actual-cost-20261213
+      - feature/procurement-supplier-links-20261213
   pull_request:
     branches:
       - main
