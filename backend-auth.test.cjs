@@ -24,6 +24,8 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
   assert.match(source, /function buildSupplierIndexes_\(/, path + ': supplier index supports verified supplier references');
   assert.match(source, /function validateSupplierReferencesForSync_\(/, path + ': material and PO supplier links are validated before merge');
+  assert.match(source, /var incomingCosts = Array\.isArray\(payload\.projectActualCosts\)/, path + ': actual cost supplier references are validated during preflight');
+  assert.match(source, /if \(identity\.role === "owner"\) validateSupplierReferencesForSync_\(ss, payload\)/, path + ': supplier relationship validation runs before collection merge');
   assert.match(source, /ACTUAL_COST_SUPPLIER_REQUIRED/, path + ': new vendor actual costs require supplierId');
   assert.match(source, /PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED/, path + ': PO lines must match the selected supplier');
   assert.match(source, /supplierId/, path + ': SupplierID is part of persisted procurement schemas');
