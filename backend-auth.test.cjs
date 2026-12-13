@@ -22,6 +22,10 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes('LockService.getScriptLock()'), path + ': payment writes use a script lock');
   assert.match(source, /if \(action === "delete" && role !== "owner"\) throw new Error\("FORBIDDEN_DELETE"\)/, path + ': Team cannot delete shared records through the API');
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
+  assert.match(source, /projectActualCosts: identity\.role === \"owner\" \? readSheetData\(ss, \"Project_Actual_Costs\"\) : \[\]/, path + ': actual project costs are Owner-only on GET');
+  assert.match(source, /if \(!identity \|\| identity\.role !== \"owner\"\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes require Owner role');
+  assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\"\]/, path + ': Team sync is limited to operational CRM collections');
+  assert.doesNotMatch(source.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/)[0], /projectActualCosts/, path + ': Team GET excludes project actual costs');
   assert.match(source, /CacheService\.getScriptCache\(\)/, path + ': sessions and login throttling use server cache');
   assert.match(source, /CSK_LOGIN_MAX_FAILURES_\s*=\s*5/, path + ': failed logins are rate-limited');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
@@ -121,7 +125,7 @@ function extractBackendFunction(name) {
 }
 const roleSandbox = {
   FIELD_MAP: {
-    Leads: {}, Clients: {}, Projects: {}, Invoices: {}, Suppliers: {},
+    Leads: {}, Clients: {}, Projects: {}, Invoices: {}, Suppliers: {}, Project_Actual_Costs: {},
     Commercial_Quotations: {}, Finance: {}, Invoice_Payments: {}
   }
 };
@@ -160,6 +164,15 @@ assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
 assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', leads: [], clients: [], projects: []
 }), true, 'Team retains operational CRM sync access');
+assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', projectActualCosts: []
+}), true, 'Owner may write Project Actual Costs');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
+  action: 'sync_all', projectActualCosts: []
+}), /FORBIDDEN_COLLECTION:projectActualCosts/, 'Team cannot sync actual project costs');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
+  action: 'sync_all', suppliers: []
+}), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', invoices: []
 }), /FORBIDDEN_COLLECTION:invoices/, 'Team cannot write invoices through generic sync');
@@ -191,14 +204,72 @@ assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', invoicePayments: []
 }), /PAYMENT_LEDGER_SERVER_ONLY/, 'payment ledger cannot be overwritten by generic sync');
 const roleData = {
-  leads: [1], clients: [2], projects: [3],
-  quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
+  leads: [1], clients: [2], projects: [3], projectActualCosts: [8],
+  suppliers: [9], quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
 };
 const teamData = roleSandbox.filterData(roleData, 'team');
 assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(teamData.projectActualCosts, undefined, 'Team cannot read actual project costs');
+assert.equal(teamData.suppliers, undefined, 'Team does not receive Supplier Master data');
 assert.equal(teamData.invoices, undefined, 'Team does not receive commercial invoices');
 assert.equal(teamData.quotations, undefined, 'Team does not receive commercial quotations');
 assert.equal(teamData.invoicePayments, undefined, 'Team does not receive payment ledger');
 assert.equal(roleSandbox.filterData(roleData, 'owner'), roleData, 'Owner receives the full authorized dataset');
 
 console.log('CSK PIN authentication, server-side RBAC, safe migration, and outbound-email safety checks passed.');
+
+const rootBackendForRoleTests = fs.readFileSync('google_apps_script.js', 'utf8');
+const rootRoleSandbox = { FIELD_MAP: roleSandbox.FIELD_MAP };
+const rootAuthorize = rootBackendForRoleTests.match(/function cskAssertPayloadAllowed_\([\s\S]*?\n\}/);
+const rootFilter = rootBackendForRoleTests.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/);
+assert.ok(rootAuthorize && rootFilter, 'root deployment copy exposes both role guards');
+vm.runInNewContext(rootAuthorize[0] + '\nthis.authorizePayload = cskAssertPayloadAllowed_;', rootRoleSandbox);
+vm.runInNewContext(rootFilter[0] + '\nthis.filterData = cskFilterDataForRole_;', rootRoleSandbox);
+assert.equal(rootRoleSandbox.authorizePayload({ role: 'owner' }, { action: 'sync_all', projectActualCosts: [] }), true);
+assert.throws(() => rootRoleSandbox.authorizePayload({ role: 'team' }, { action: 'sync_all', projectActualCosts: [] }), /FORBIDDEN_COLLECTION:projectActualCosts/);
+const rootTeamData = rootRoleSandbox.filterData({ leads: [1], clients: [2], projects: [3], projectActualCosts: [8] }, 'team');
+assert.deepEqual(Object.keys(rootTeamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(rootTeamData.projectActualCosts, undefined);
+
+
+const actualCostRows = [{
+  id: 'AC-EXISTING', projectId: 'P-1', date: '2026-12-13', category: 'Material',
+  source: 'internal', description: 'Acrylic', vendor: '', qty: 1, unitPrice: 10,
+  amount: 10, paymentStatus: 'unpaid', reference: '', notes: '',
+  createdAt: '2026-12-12T00:00:00.000Z', updatedAt: '2026-12-12T00:00:00.000Z'
+}];
+const actualCostState = { rows: actualCostRows, written: null };
+const actualCostSandbox = {
+  LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+  readSheetData: (_ss, sheet) => sheet === 'Projects' ? [{ id: 'P-1' }] : actualCostState.rows,
+  mergeSheet: (_ss, _sheet, rows) => { actualCostState.written = rows; rows.forEach(row => { const index = actualCostState.rows.findIndex(existing => String(existing.id) === String(row.id)); if (index >= 0) actualCostState.rows[index] = row; else actualCostState.rows.push(row); }); return rows; }
+};
+vm.runInNewContext(
+  extractBackendFunction('mergeProjectActualCostsSafely_') +
+  '\nthis.mergeActualCosts = mergeProjectActualCostsSafely_;',
+  actualCostSandbox
+);
+const existingCost = actualCostState.rows[0];
+assert.throws(() => actualCostSandbox.mergeActualCosts({}, [{
+  ...existingCost, description: 'Tampered by Team'
+}], { role: 'team' }), /FORBIDDEN_PROJECT_ACTUAL_COSTS/, 'Team cannot write any actual-cost record');
+const newOwnerCost = actualCostSandbox.mergeActualCosts({}, [{
+  id: 'AC-OWNER-NEW', projectId: 'P-1', date: '2026-12-13', category: 'Material',
+  source: 'internal', description: 'Owner entry', vendor: '', qty: 2, unitPrice: 15,
+  amount: 30, paymentStatus: 'unpaid', reference: '', notes: '',
+  createdAt: '1999-01-01T00:00:00.000Z'
+}], { role: 'owner' });
+assert.equal(newOwnerCost[0].createdAt === '1999-01-01T00:00:00.000Z', false, 'new createdAt is server-managed');
+const beforeCreatedAt = actualCostState.rows[0].createdAt;
+const updatedOwnerCost = actualCostSandbox.mergeActualCosts({}, [{
+  ...existingCost, description: 'Owner update', createdAt: '1999-01-01T00:00:00.000Z'
+}], { role: 'owner' });
+assert.equal(updatedOwnerCost[0].createdAt, beforeCreatedAt, 'existing createdAt is immutable');
+for (const projectId of ['constructor', 'toString', '__proto__']) {
+  assert.throws(() => actualCostSandbox.mergeActualCosts({}, [{
+    id: 'AC-RESERVED-' + projectId, projectId, date: '2026-12-13', category: 'Material',
+    source: 'internal', description: 'Reserved key', vendor: '', qty: 1, unitPrice: 1,
+    amount: 1, paymentStatus: 'unpaid', reference: '', notes: ''
+  }], { role: 'owner' }), /PROJECT_NOT_FOUND/, 'prototype-bearing project IDs are rejected: ' + projectId);
+}
+console.log('Project Actual Costs Owner-only, server timestamps, and safe project ID checks passed.');
