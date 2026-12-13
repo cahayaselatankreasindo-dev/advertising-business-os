@@ -457,7 +457,7 @@ function doGet(e) {
       marketingSpend: readSheetData(ss, "Marketing_Spend"),
       materials: readSheetData(ss, "Materials"),
       suppliers: identity.role === "owner" ? readSheetData(ss, "Suppliers") : [],
-      projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : [],
+      projectActualCosts: readSheetData(ss, "Project_Actual_Costs"),
       costSheets: readSheetData(ss, "Cost_Sheets").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } return x; }),
       // Legacy finance archives are not even read for Team sessions.
       legacyCostings: identity.role === "owner" ? readLegacySheetData_(ss, "Costings") : [],
@@ -482,7 +482,7 @@ function doGet(e) {
  * ID tidak boleh berpindah project; status pembayaran tidak membuat jurnal Finance.
  */
 function mergeProjectActualCostsSafely_(ss, records, identity) {
-  if (!identity || identity.role !== "owner") throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
+  if (!identity || ["owner","team"].indexOf(identity.role) < 0) throw new Error("FORBIDDEN_PROJECT_ACTUAL_COSTS");
   if (!Array.isArray(records)) throw new Error("INVALID_COLLECTION:projectActualCosts");
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -550,7 +550,11 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       var unchanged = !!previous && contentFields.every(function(field) {
         return String(previous[field] == null ? "" : previous[field]) === String(normalizedRow[field] == null ? "" : normalizedRow[field]);
       });
-      normalizedRow.createdAt = String(input.createdAt || (previous && previous.createdAt) || now);
+      if (previous && identity.role === "team") {
+        if (!unchanged) throw new Error("FORBIDDEN_ACTUAL_COST_EDIT");
+        return previous;
+      }
+      normalizedRow.createdAt = previous ? String(previous.createdAt || now) : now;
       normalizedRow.updatedAt = unchanged ? String(previous.updatedAt || now) : now;
       return normalizedRow;
     });
@@ -1120,6 +1124,7 @@ function cskFilterDataForRole_(data, role) {
     leads: data.leads || [],
     clients: data.clients || [],
     projects: data.projects || [],
+    projectActualCosts: data.projectActualCosts || [],
     lastSynced: data.lastSynced || new Date().toISOString()
   };
 }
@@ -1162,7 +1167,7 @@ function cskAssertPayloadAllowed_(identity, payload) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
     var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices","projectActualCosts"];
-    var teamCollections = ["leads","clients","projects"];
+    var teamCollections = ["leads","clients","projects","projectActualCosts"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     var controlKeys = ["action", "sessionId"];
     Object.keys(payload).forEach(function(key) {
