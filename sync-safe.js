@@ -495,6 +495,9 @@
       } else if (kind === 'delete') {
         if (baseline[area]) delete baseline[area][String(id)];
       }
+      if (!Object.keys(queue[area].upserts).length && !Object.keys(queue[area].deletes).length) {
+        delete pendingOperations[area];
+      }
     }
     function verifyBatch(area, records, deleteIds, remoteSnapshot) {
       const remoteData = remoteSnapshot.data || {};
