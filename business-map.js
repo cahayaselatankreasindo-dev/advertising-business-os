@@ -594,9 +594,9 @@
       const warnings = [];
       if (contractValue === null) warnings.push('Nilai proyek atau invoice terbit belum tersedia.');
       if (!hpp) warnings.push('HPP tersimpan belum tersedia.');
-      if (!costs.count) warnings.push('Belum ada biaya pada arsip Project_Costs.');
+      if (!costs.count) warnings.push('Belum ada biaya aktual yang tercatat pada Project Cost Ledger.');
       if (hpp && hpp.materialTotal > 0) warnings.push('HPP material adalah estimasi; pemakaian aktual belum direkonsiliasi dengan ledger inventory.');
-      if (costs.invalidCount || costs.duplicateCount) warnings.push('Arsip Project_Costs memiliki baris invalid atau ID duplikat yang dikecualikan.');
+      if (costs.invalidCount || costs.duplicateCount) warnings.push('Project Cost Ledger memiliki baris invalid atau ID duplikat yang dikecualikan.');
       if (invoice.invalidInvoiceCount || invoice.duplicateInvoiceCount || invoice.invalidPaymentCount ||
           invoice.duplicatePaymentCount || invoice.nonIssuedPaymentCount || invoice.overpaidInvoiceCount) {
         warnings.push('Invoice atau Invoice_Payments memiliki anomali yang memerlukan rekonsiliasi.');
