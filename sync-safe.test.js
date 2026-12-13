@@ -176,6 +176,23 @@ async function run() {
     assert.equal(engine.countPending(), 0);
   }
 
+  // A local-only legacy row may represent a remote deletion, so it needs explicit review.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner');
+    const db = makeDb();
+    db.leads = [{ id: 'L-orphan', name: 'Legacy-only row', status: 'new' }];
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    assert.deepEqual(engine.conflicts, ['leads/L-orphan']);
+    assert.equal((await engine.flush()).status, 'conflict');
+    const remote = await engine.readCloud();
+    engine.resolveConflict('leads', 'L-orphan', 'cloud', remote, db);
+    assert.equal(db.leads.length, 0, 'choosing Cloud accepts the remote deletion');
+    assert.equal(engine.countPending(), 0);
+  }
+
   // A concurrent unrelated cloud edit causes a CAS retry, not a false conflict.
   {
     const storage = makeStorage();
