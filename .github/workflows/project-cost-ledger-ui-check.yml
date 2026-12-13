@@ -23,6 +23,11 @@ jobs:
         with:
           node-version: 22
       - name: Validate syntax
-        run: node --check project-cost-ledger-ui.js
+        run: |
+          node --check project-cost-ledger-ui.js
+          node --check security/guard.js
+          node --check business-map.js
       - name: Run Project Cost Ledger UI tests
         run: node --test project-cost-ledger-ui.test.cjs
+      - name: Run Business Map metric invariants
+        run: node business-map.test.cjs
