@@ -1,0 +1,28 @@
+name: CSK Project Cost Ledger UI checks
+on:
+  pull_request:
+    paths:
+      - 'project-cost-ledger-ui.js'
+      - 'project-cost-ledger-ui.test.cjs'
+      - '.github/workflows/project-cost-ledger-ui-check.yml'
+  push:
+    branches:
+      - 'feat/project-cost-ledger-ui-20261213'
+    paths:
+      - 'project-cost-ledger-ui.js'
+      - 'project-cost-ledger-ui.test.cjs'
+      - '.github/workflows/project-cost-ledger-ui-check.yml'
+permissions:
+  contents: read
+jobs:
+  project-cost-ledger-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate syntax
+        run: node --check project-cost-ledger-ui.js
+      - name: Run Project Cost Ledger UI tests
+        run: node --test project-cost-ledger-ui.test.cjs
