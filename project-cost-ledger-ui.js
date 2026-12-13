@@ -9,7 +9,7 @@ const SOURCES=Object.freeze(['internal','vendor']);
 const PAYMENT_STATUSES=Object.freeze(['unpaid','partial','paid']);
 function text(v){return String(v===undefined||v===null?'':v).trim();}
 function esc(v){return String(v===undefined||v===null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function round(v){return Math.round((v+Number.EPSILON)*100)/100;}
+function round(v){return Math.round((v+Number.EPSILON)*100)/100;}\nlet idCounter=0;\nfunction createId(stamp){\n const source=root.crypto;\n if(source&&typeof source.getRandomValues==='function'){\n  const bytes=new Uint8Array(12);source.getRandomValues(bytes);\n  const random=Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('');\n  return 'PCOST-'+String(stamp||new Date().toISOString()).replace(/\\D/g,'').slice(0,17)+'-'+random;\n }\n idCounter+=1;\n return 'PCOST-'+String(stamp||new Date().toISOString()).replace(/\\D/g,'').slice(0,17)+'-'+idCounter.toString(36);\n}
 function money(v){return 'Rp '+Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2});}
 function validDate(v){
  const s=text(v);
@@ -110,7 +110,7 @@ function buildRecord(input,projects,existing,now,id){
  const prior=existing&&existing.find(x=>String(x.id)===String(clean.id));
  const stamp=now||new Date().toISOString();
  return Object.freeze(Object.assign({},clean,{
-  id:clean.id||id||('PCOST-'+stamp.replace(/\D/g,'').slice(0,17)),
+  id:clean.id||id||createId(stamp),
   createdAt:prior?text(prior.createdAt):text(clean.createdAt)||stamp,
   updatedAt:stamp
  }));
