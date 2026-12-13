@@ -5,7 +5,7 @@
 (function(root){
 'use strict';
 const CATEGORIES=Object.freeze(['Material','Jasa produksi','Finishing','Subkon / Vendor','Instalasi','Transport','Operasional','Lainnya']);
-const SOURCES=Object.freeze(['Material','Jasa produksi','Finishing','Subkon / Vendor','Instalasi','Transport','Operasional','Lainnya']);
+const SOURCES=Object.freeze(['internal','vendor']);
 const PAYMENT_STATUSES=Object.freeze(['unpaid','partial','paid']);
 const LIMIT=1e12;
 function cleanText(value,field,max=180,required=false){
@@ -41,7 +41,7 @@ function validateCost(input){
  const category=cleanText(input.category,'Kategori',40,true);
  if(!CATEGORIES.includes(category))throw Error('Kategori biaya tidak dikenal.');
  const source=cleanText(input.source,'Sumber biaya',40,true);
- if(!SOURCES.includes(source))throw Error('Sumber biaya tidak dikenal.');
+ if(!SOURCES.includes(source))throw Error('Sumber biaya tidak dikenal.');\n const vendor=cleanText(input.vendor,'Vendor',160,false);\n if(source==='vendor'&&!vendor)throw Error('Nama vendor wajib diisi untuk sumber biaya vendor.');
  const paymentStatus=cleanText(input.paymentStatus||'unpaid','Status pembayaran',20,true);
  if(!PAYMENT_STATUSES.includes(paymentStatus))throw Error('Status pembayaran tidak dikenal.');
  const qty=number(input.qty,'Qty',{min:Number.MIN_VALUE,max:1e9});
@@ -54,7 +54,7 @@ function validateCost(input){
   date:validDate(input.date),
   category,source,
   description:cleanText(input.description,'Deskripsi',240,true),
-  vendor:cleanText(input.vendor,'Vendor',160,false),
+  vendor,
   qty,unitPrice,amount:calculated,paymentStatus,
   reference:cleanText(input.reference,'Referensi',120,false),
   notes:cleanText(input.notes,'Catatan',1000,false),
@@ -70,7 +70,7 @@ function validateMany(records){
    const row=validateCost(item);
    if(seen.has(row.id))throw Error('ID biaya duplikat.');
    seen.add(row.id);valid.push(row);
-  }catch(error){anomalies.push({index,id:String(item&&item.id||''),reason:error.message});}
+  }catch(error){\n   const rawProjectId=item&&typeof item==='object'&&!Array.isArray(item)?String(item.projectId??'').trim().slice(0,100):'';\n   anomalies.push({index,id:String(item&&item.id||''),projectId:rawProjectId,reason:error.message});\n  }
  });
  return {records:valid,anomalies};
 }
