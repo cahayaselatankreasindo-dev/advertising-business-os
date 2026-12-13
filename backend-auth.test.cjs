@@ -22,6 +22,10 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes('LockService.getScriptLock()'), path + ': payment writes use a script lock');
   assert.match(source, /if \(action === "delete" && role !== "owner"\) throw new Error\("FORBIDDEN_DELETE"\)/, path + ': Team cannot delete shared records through the API');
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
+  assert.match(source, /projectActualCosts:\s*identity\.role === \"owner\" \? readSheetData\(ss, \"Project_Actual_Costs\"\) : \[\]/, path + ': actual project costs are read only for Owner');
+  assert.match(source, /if \(!identity \|\| identity\.role !== \"owner\"\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes are Owner-only');
+  assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\"\]/, path + ': Team cannot sync financial actual costs');
+  assert.doesNotMatch(source.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/)[0], /projectActualCosts/, path + ': Team response excludes actual project costs');
   assert.match(source, /CacheService\.getScriptCache\(\)/, path + ': sessions and login throttling use server cache');
   assert.match(source, /CSK_LOGIN_MAX_FAILURES_\s*=\s*5/, path + ': failed logins are rate-limited');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
@@ -213,3 +217,16 @@ assert.equal(teamData.invoicePayments, undefined, 'Team does not receive payment
 assert.equal(roleSandbox.filterData(roleData, 'owner'), roleData, 'Owner receives the full authorized dataset');
 
 console.log('CSK PIN authentication, server-side RBAC, safe migration, and outbound-email safety checks passed.');
+
+const rootBackendForRoleTests = fs.readFileSync('google_apps_script.js', 'utf8');
+const rootRoleSandbox = { FIELD_MAP: roleSandbox.FIELD_MAP };
+const rootAuthorize = rootBackendForRoleTests.match(/function cskAssertPayloadAllowed_\([\s\S]*?\n\}/);
+const rootFilter = rootBackendForRoleTests.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/);
+assert.ok(rootAuthorize && rootFilter, 'root deployment copy exposes both role guards');
+vm.runInNewContext(rootAuthorize[0] + '\nthis.authorizePayload = cskAssertPayloadAllowed_;', rootRoleSandbox);
+vm.runInNewContext(rootFilter[0] + '\nthis.filterData = cskFilterDataForRole_;', rootRoleSandbox);
+assert.equal(rootRoleSandbox.authorizePayload({ role: 'owner' }, { action: 'sync_all', projectActualCosts: [] }), true);
+assert.throws(() => rootRoleSandbox.authorizePayload({ role: 'team' }, { action: 'sync_all', projectActualCosts: [] }), /FORBIDDEN_COLLECTION:projectActualCosts/);
+const rootTeamData = rootRoleSandbox.filterData({ leads: [1], clients: [2], projects: [3], projectActualCosts: [8] }, 'team');
+assert.deepEqual(Object.keys(rootTeamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(rootTeamData.projectActualCosts, undefined);
