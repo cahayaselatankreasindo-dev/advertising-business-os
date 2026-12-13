@@ -380,10 +380,18 @@
     return Number.isSafeInteger(number) && number >= 0 ? number : null;
   }
 
-  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments) {
+  function safeActualCostMoney(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0 || number > 1e12) return null;
+    return Math.round((number + Number.EPSILON) * 100) / 100;
+  }
+
+  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments, legacyProjectCosts) {
     const projectRows = Array.isArray(projects) ? projects : [];
     const hppRows = Array.isArray(costSheets) ? costSheets : [];
     const costRows = Array.isArray(projectCosts) ? projectCosts : [];
+    const legacyCostRows = Array.isArray(legacyProjectCosts) ? legacyProjectCosts : [];
     const invoiceRows = Array.isArray(invoices) ? invoices : [];
     const paymentRows = Array.isArray(payments) ? payments : [];
 
@@ -428,9 +436,10 @@
     }
 
     function costsForProject(projectId) {
-      const matching = costRows.filter(function (row) {
+      const currentMatching = costRows.filter(function (row) {
         return row && String(row.projectId || '').trim() === projectId;
       });
+      const matching = currentMatching;
       const idCounts = new Map();
       matching.forEach(function (row) {
         const id = String(row.id || '').trim();
@@ -451,14 +460,14 @@
         if (duplicateIds.has(id)) return;
         let value = null;
         if (row.amount === '' || row.amount === null || row.amount === undefined) {
-          const qty = safePositiveMoney(row.qty);
-          const unitPrice = safePositiveMoney(row.unitPrice);
-          const calculated = qty !== null && unitPrice !== null ? qty * unitPrice : null;
-          value = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+          const qty = Number(row.qty);
+          const unitPrice = Number(row.unitPrice);
+          const calculated = Number.isFinite(qty) && qty > 0 && Number.isFinite(unitPrice) && unitPrice >= 0 ? qty * unitPrice : null;
+          value = calculated !== null ? safeActualCostMoney(calculated) : null;
         } else {
-          value = safePositiveMoney(row.amount);
+          value = safeActualCostMoney(row.amount);
         }
-        if (value === null || !Number.isSafeInteger(total + value)) {
+        if (value === null || !Number.isFinite(total + value) || total + value > Number.MAX_SAFE_INTEGER) {
           invalidCount += 1;
           return;
         }
@@ -472,6 +481,7 @@
         count: count,
         invalidCount: invalidCount,
         duplicateCount: duplicateIds.size,
+        source: matching.length ? 'current_actual_costs' : 'none',
         categories: Object.keys(categories).sort().map(function (category) {
           return { category: category, amount: categories[category] };
         })
@@ -571,8 +581,9 @@
       const projectValue = safePositiveMoney(project && project.value);
       const hpp = projectId ? latestHpp(projectId) : null;
       const costs = projectId ? costsForProject(projectId) : {
-        total: 0, count: 0, invalidCount: 0, duplicateCount: 0, categories: []
+        total: 0, count: 0, invalidCount: 0, duplicateCount: 0, source: 'none', categories: []
       };
+      const legacyArchivedCostCount = projectId ? legacyCostRows.filter(function (row) { return row && String(row.projectId || '').trim() === projectId; }).length : 0;
       const invoice = projectId ? invoiceAndCashForProject(projectId) : {
         invoiceTotal: 0, invoiceCount: 0, cashReceived: 0,
         invalidInvoiceCount: 0, duplicateInvoiceCount: 0, nonIssuedInvoiceCount: 0,
@@ -587,9 +598,10 @@
       const warnings = [];
       if (contractValue === null) warnings.push('Nilai proyek atau invoice terbit belum tersedia.');
       if (!hpp) warnings.push('HPP tersimpan belum tersedia.');
-      if (!costs.count) warnings.push('Belum ada biaya pada arsip Project_Costs.');
+      if (!costs.count) warnings.push('Belum ada biaya aktual yang tercatat pada Project_Actual_Costs.');
+      if (legacyArchivedCostCount) warnings.push(legacyArchivedCostCount + ' baris arsip Project_Costs lama tidak dimasukkan ke biaya aktual.');
       if (hpp && hpp.materialTotal > 0) warnings.push('HPP material adalah estimasi; pemakaian aktual belum direkonsiliasi dengan ledger inventory.');
-      if (costs.invalidCount || costs.duplicateCount) warnings.push('Arsip Project_Costs memiliki baris invalid atau ID duplikat yang dikecualikan.');
+      if (costs.invalidCount || costs.duplicateCount) warnings.push('Project Cost Ledger memiliki baris invalid atau ID duplikat yang dikecualikan.');
       if (invoice.invalidInvoiceCount || invoice.duplicateInvoiceCount || invoice.invalidPaymentCount ||
           invoice.duplicatePaymentCount || invoice.nonIssuedPaymentCount || invoice.overpaidInvoiceCount) {
         warnings.push('Invoice atau Invoice_Payments memiliki anomali yang memerlukan rekonsiliasi.');
@@ -606,6 +618,8 @@
         estimatedMarginPct: estimatedMarginPct,
         recordedCost: costs.total,
         recordedCostCount: costs.count,
+        costSource: costs.source,
+        legacyArchivedCostCount: legacyArchivedCostCount,
         recordedCostBalance: recordedCostBalance,
         invalidCostCount: costs.invalidCount,
         duplicateCostCount: costs.duplicateCount,
@@ -640,6 +654,7 @@
       estimatedHpp: analyzable.reduce(function (total, row) { return total + row.hpp.total; }, 0),
       estimatedProfit: analyzable.reduce(function (total, row) { return total + row.estimatedProfit; }, 0),
       recordedCosts: projectsWithMetrics.reduce(function (total, row) { return total + row.recordedCost; }, 0),
+      legacyArchivedCostCount: projectsWithMetrics.reduce(function (total, row) { return total + row.legacyArchivedCostCount; }, 0),
       recordedCostBalance: projectsWithMetrics.reduce(function (total, row) {
         return total + (row.recordedCostBalance === null ? 0 : row.recordedCostBalance);
       }, 0),
@@ -731,7 +746,10 @@
     };
     const followUps = buildFollowUpQueue(source.leads, today);
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
-    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments);
+    // Actual profitability uses only the current writable collection. Legacy Project_Costs stays a read-only archive and is never treated as current incurred cost.
+    const actualCostSource = Array.isArray(source.projectActualCosts) ? source.projectActualCosts : [];
+    const legacyCostSource = Array.isArray(source.projectCosts) ? source.projectCosts : [];
+    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments, legacyCostSource);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
@@ -954,15 +972,16 @@
       '</tr>';
     }).join('') : '<tr><td colspan="7" class="p-4 text-xs text-stone-400 text-center">Belum ada data proyek untuk dianalisis.</td></tr>';
     const projectProfitabilitySection =
-      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Profitabilitas Proyek</h2><p class="mt-1 text-[11px] text-stone-500">Analisis indikatif lintas proyek · tidak dibatasi filter periode transaksi</p></div><span class="text-[10px] text-stone-400">Sumber: Projects, Cost_Sheets, Project_Costs, Invoices, Invoice_Payments</span></div>' +
-      '<div class="grid grid-cols-2 xl:grid-cols-5 gap-2 mt-3">' +
+      '<section class="bg-white rounded-xl border border-stone-200 p-4"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h2 class="font-bold text-sm">Profitabilitas Proyek</h2><p class="mt-1 text-[11px] text-stone-500">Analisis indikatif lintas proyek · tidak dibatasi filter periode transaksi</p></div><span class="text-[10px] text-stone-400">Sumber: Projects, Cost_Sheets, Project_Actual_Costs, Invoices, Invoice_Payments</span></div>' +
+      '<div class="grid grid-cols-2 xl:grid-cols-6 gap-2 mt-3">' +
       '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">Nilai proyek dianalisis</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.contractValue) + '</div><div class="text-[10px] text-stone-500 mt-1">' + profitability.totals.analyzableCount + ' proyek dengan HPP</div></div>' +
       '<div class="rounded-lg bg-stone-50 p-3"><div class="text-[10px] uppercase text-stone-500">HPP tersimpan</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.estimatedHpp) + '</div><div class="text-[10px] text-stone-500 mt-1">' + profitability.totals.projectsWithHpp + ' proyek</div></div>' +
       '<div class="rounded-lg bg-emerald-50 p-3"><div class="text-[10px] uppercase text-emerald-700">Laba estimasi HPP</div><div class="mt-1 text-base font-bold text-emerald-800 break-words">' + formatRp(profitability.totals.estimatedProfit) + '</div><div class="text-[10px] text-emerald-700 mt-1">' + (profitability.totals.estimatedMarginPct === null ? 'Margin belum tersedia' : 'Margin ' + profitability.totals.estimatedMarginPct.toFixed(1) + '%') + '</div></div>' +
       '<div class="rounded-lg bg-amber-50 p-3"><div class="text-[10px] uppercase text-amber-700">Biaya tercatat</div><div class="mt-1 text-base font-bold text-amber-800 break-words">' + formatRp(profitability.totals.recordedCosts) + '</div><div class="text-[10px] text-amber-700 mt-1">' + profitability.totals.projectsWithRecordedCosts + ' proyek</div></div>' +
+      '<div class="rounded-lg bg-slate-50 p-3"><div class="text-[10px] uppercase text-slate-500">Arsip biaya lama</div><div class="mt-1 text-base font-bold break-words">' + profitability.totals.legacyArchivedCostCount + ' baris</div><div class="text-[10px] text-slate-500 mt-1">Tidak dihitung sebagai biaya aktual</div></div>' +
       '<div class="rounded-lg bg-slate-50 p-3"><div class="text-[10px] uppercase text-slate-500">Kas masuk terverifikasi</div><div class="mt-1 text-base font-bold break-words">' + formatRp(profitability.totals.cashReceived) + '</div><div class="text-[10px] text-slate-500 mt-1">Invoice_Payments</div></div></div>' +
-      '<div class="overflow-x-auto mt-4"><table class="w-full min-w-[920px] text-left"><thead class="bg-stone-50 text-[10px] uppercase text-stone-500"><tr><th class="p-3">Proyek</th><th class="p-3 text-right">Nilai proyek</th><th class="p-3 text-right">HPP</th><th class="p-3 text-right">Margin estimasi</th><th class="p-3 text-right">Biaya tercatat</th><th class="p-3 text-right">Sisa vs biaya tercatat</th><th class="p-3 text-right">Kas diterima</th></tr></thead><tbody>' + profitabilityRows + '</tbody></table></div>' +
-      '<div class="mt-3 rounded-lg border border-amber-100 bg-amber-50/70 p-3 text-[10px] leading-relaxed text-amber-900">' + profitability.notes.map(escapeHtml).join(' ') + ' Nilai proyek berasal dari Projects; jika kosong, total invoice terbit digunakan sebagai fallback. Baris Project_Costs dengan ID ganda atau nominal tidak valid dikecualikan. Nilai ini tidak menggantikan laporan akuntansi.</div>' +
+      '<div class="overflow-x-auto mt-4"><table class="w-full min-w-[920px] text-left"><thead class="bg-stone-50 text-[10px] uppercase text-stone-500"><tr><th class="p-3">Proyek</th><th class="p-3 text-right">Nilai proyek</th><th class="p-3 text-right">HPP</th><th class="p-3 text-right">Margin estimasi</th><th class="p-3 text-right">Biaya aktual</th><th class="p-3 text-right">Sisa vs biaya aktual</th><th class="p-3 text-right">Kas diterima</th></tr></thead><tbody>' + profitabilityRows + '</tbody></table></div>' +
+      '<div class="mt-3 rounded-lg border border-amber-100 bg-amber-50/70 p-3 text-[10px] leading-relaxed text-amber-900">' + profitability.notes.map(escapeHtml).join(' ') + ' Nilai proyek berasal dari Projects; jika kosong, total invoice terbit digunakan sebagai fallback. Baris Project_Actual_Costs dengan ID ganda atau nominal tidak valid dikecualikan. Arsip Project_Costs lama hanya dihitung sebagai jumlah baris dan tidak masuk ke biaya aktual. Nilai ini tidak menggantikan laporan akuntansi.</div>' +
       '<div class="mt-2 text-[10px] text-stone-500">Anomali yang dikecualikan: ' + profitability.totals.costAnomalyCount + ' biaya · ' + profitability.totals.invoiceAnomalyCount + ' invoice/pembayaran.</div></section>';
 
     const content = root.document.getElementById('bm-content');
