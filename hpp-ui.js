@@ -102,8 +102,7 @@ function init(panel,engine,options={}){
       'Total HPP: '+rp(r.totalHpp),'HARGA PENAWARAN (belum PPN): '+rp(r.price),
       'Harga per hasil jadi: '+rp(r.pricePerUnit),'Laba kotor estimasi: '+rp(r.profit)+' ('+r.marginPercent+'%)',
       'Catatan: '+r.quote.notes,'PPN/pajak belum termasuk. Bukan faktur atau bukti pembayaran.'
-    ].join('
-');
+    ].join('\n');
   }
   panel.addEventListener('input',function(e){
     var t=e.target,field=t.dataset.f,box=t.closest('[data-row], [data-extra]');
