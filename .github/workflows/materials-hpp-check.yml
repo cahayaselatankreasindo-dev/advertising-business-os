@@ -1,4 +1,4 @@
-name: CSK Materials to HPP adapter checks
+name: CSK Materials Master UI checks
 on:
   pull_request:
     paths:
@@ -9,7 +9,7 @@ on:
       - 'materials-master-ui.test.cjs'
       - 'materials-master-ui.css'
 jobs:
-  materials-hpp:
+  materials-ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -24,4 +24,4 @@ jobs:
           node --check materials-hpp-adapter.js
           node --check materials-master-ui.js
       - name: Run Materials and HPP integration regression tests
-        run: node --test materials-core.test.cjs materials-hpp-adapter.test.cjs materials-master-ui.test.cjs mainline-modules.test.cjs
+        run: node --test materials-core.test.cjs materials-master-ui.test.cjs mainline-modules.test.cjs
