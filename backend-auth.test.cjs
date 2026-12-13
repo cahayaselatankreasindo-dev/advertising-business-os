@@ -328,17 +328,24 @@ const casSandbox = {
     });
     return { total: records.length, writes: 1 };
   },
-  cskAssertTeamLeadTransitions_: () => true
+  cskAssertTeamLeadTransitions_: () => true,
+  autoTriggerPillars: () => true,
+  assertCommercialRecordDeletionAllowed_: () => true,
+  findRowById: (_ss, _sheet, id) => {
+    const index = casState.rows.findIndex(row => String(row.id) === String(id));
+    return index < 0 ? -1 : index + 2;
+  }
 };
 const casFunctions = [
   'cskSyncCollectionKeysForRole_', 'cskCanonicalSyncValue_', 'cskSyncRevision_',
   'cskBuildSyncRevisions_', 'cskSyncSheetForCollection_', 'cskReadSyncCollection_',
-  'cskValidateSyncRecords_', 'cskNormalizeSyncValue_', 'cskVerifySyncReadback_',
+  'cskValidateSyncRecords_', 'cskValidateSyncDeleteIds_', 'cskDeleteSyncRecords_', 'cskVerifySyncDeletes_', 'cskNormalizeSyncValue_', 'cskVerifySyncReadback_',
   'cskMergeSyncCollection_', 'cskSyncCasResultKey_', 'cskGetSyncCasStatus_',
   'cskCompareAndSetSync_', 'cskReadCachedSyncCasResult_', 'cskHex_', 'cskSessionKey_', 'cskAssertPayloadAllowed_'
 ];
 vm.runInNewContext(casFunctions.map(extractCasFunction).join('\n'), casSandbox);
 const casSession = 'S'.repeat(40);
+const casSpreadsheet = { getSheetByName: () => ({ deleteRow: rowNumber => { casState.rows.splice(rowNumber - 2, 1); } }) };
 const originalRevision = casSandbox.cskSyncRevision_(casState.rows);
 const operation = 'op-1234567890abcdef';
 const request = {
@@ -350,6 +357,7 @@ const casAuth = { role: 'team' };
 const casAuthRequest = { action: 'sync_compare_and_set', ...request };
 assert.equal(casSandbox.cskAssertPayloadAllowed_(casAuth, casAuthRequest), true, 'Team may CAS operational CRM collections');
 assert.throws(() => casSandbox.cskAssertPayloadAllowed_(casAuth, { ...casAuthRequest, collection: 'materials' }), /FORBIDDEN_COLLECTION:materials/, 'Team cannot CAS Owner-only materials');
+assert.throws(() => casSandbox.cskAssertPayloadAllowed_(casAuth, { ...casAuthRequest, deleteIds: ['L-1'] }), /FORBIDDEN_DELETE/, 'Team cannot delete through CAS');
 assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'invoicePayments' }), /PAYMENT_LEDGER_SERVER_ONLY/, 'payment ledger remains server-owned');
 assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'legacyCostings' }), /LEGACY_COST_DATA_READ_ONLY/, 'legacy Costings remains read-only');
 assert.throws(() => casSandbox.cskAssertPayloadAllowed_({ role: 'owner' }, { ...casAuthRequest, collection: 'projectCosts' }), /LEGACY_COST_DATA_READ_ONLY/, 'legacy Project_Costs remains read-only');
@@ -388,5 +396,13 @@ const staleRequest = { ...request, operationId: 'op-abcdef1234567890' };
 const casConflict = casSandbox.cskCompareAndSetSync_({}, casAuth, staleRequest);
 assert.equal(casConflict.status, 'conflict', 'stale revision returns a conflict');
 assert.equal(casState.writes, 1, 'conflict leaves cloud records unchanged');
-assert.equal(casLocks.acquired, casLocks.released, 'CAS releases its script lock after success and conflict');
-console.log('CSK session-authenticated CAS, idempotency, role boundaries, and read-back tests passed.');
+const deleteRevision = casSandbox.cskSyncRevision_(casState.rows);
+const deleteResult = casSandbox.cskCompareAndSetSync_(casSpreadsheet, { role: 'owner' }, {
+  sessionId: casSession, operationId: 'op-delete-1234567890', collection: 'leads',
+  expectedRevision: deleteRevision, records: [], deleteIds: ['L-2']
+});
+assert.equal(deleteResult.status, 'success', 'Owner CAS can delete an explicitly queued record');
+assert.equal(deleteResult.deleteSummary.deleted, 1, 'CAS reports the verified deletion count');
+assert.equal(casState.rows.some(row => row.id === 'L-2'), false, 'deleted record is absent after read-back');
+assert.equal(casLocks.acquired, casLocks.released, 'CAS releases its script lock after success, conflict and delete');
+console.log('CSK session-authenticated CAS, idempotency, delete recovery, role boundaries, and read-back tests passed.');
