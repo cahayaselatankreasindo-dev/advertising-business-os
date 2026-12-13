@@ -457,7 +457,7 @@ function doGet(e) {
       marketingSpend: readSheetData(ss, "Marketing_Spend"),
       materials: readSheetData(ss, "Materials"),
       suppliers: identity.role === "owner" ? readSheetData(ss, "Suppliers") : [],
-      projectActualCosts: readSheetData(ss, "Project_Actual_Costs"),
+      projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : [],
       costSheets: readSheetData(ss, "Cost_Sheets").map(function(x){ try { x.items = JSON.parse(x.itemsJson || "[]"); } catch(e) { x.items = []; } return x; }),
       // Legacy finance archives are not even read for Team sessions.
       legacyCostings: identity.role === "owner" ? readLegacySheetData_(ss, "Costings") : [],
@@ -1120,7 +1120,6 @@ function cskFilterDataForRole_(data, role) {
     leads: data.leads || [],
     clients: data.clients || [],
     projects: data.projects || [],
-    projectActualCosts: data.projectActualCosts || [],
     lastSynced: data.lastSynced || new Date().toISOString()
   };
 }
@@ -1163,7 +1162,7 @@ function cskAssertPayloadAllowed_(identity, payload) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
     var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices","projectActualCosts"];
-    var teamCollections = ["leads","clients","projects","projectActualCosts"];
+    var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
     var controlKeys = ["action", "sessionId"];
     Object.keys(payload).forEach(function(key) {
