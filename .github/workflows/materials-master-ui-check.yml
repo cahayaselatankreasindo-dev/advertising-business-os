@@ -1,0 +1,24 @@
+name: CSK Materials Master UI checks
+on:
+  pull_request:
+    paths:
+      - 'materials-core.js'
+      - 'materials-core.test.cjs'
+      - 'materials-master-ui.js'
+      - 'materials-master-ui.test.cjs'
+      - 'materials-master-ui.css'
+jobs:
+  materials-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate module syntax
+        run: |
+          node --check materials-core.js
+          node --check materials-master-ui.js
+      - name: Run Materials Master UI regression tests
+        run: node --test materials-core.test.cjs materials-master-ui.test.cjs mainline-modules.test.cjs
