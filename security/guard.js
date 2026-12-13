@@ -182,6 +182,7 @@
         if (!cloudRow) throw new Error('Verifikasi ' + key + ' gagal: ID ' + localRow.id + ' belum ditemukan di Google Sheets.');
         var ignoredFields = ['updatedAt','itemsJson','linesJson'];
         if (key === 'projectActualCosts') ignoredFields.push('createdAt');
+        if (key === 'projectActualCosts') ignoredFields.push('createdAt');
         var fields = Object.keys(localRow).filter(function (field) {
           return localRow[field] !== undefined && ignoredFields.indexOf(field) === -1;
         });
