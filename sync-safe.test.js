@@ -137,6 +137,27 @@ async function run() {
     assert.equal(engine.countPending(), 0);
   }
 
+  // A legacy local backup that disagrees with cloud is shown as a conflict, never silently overwritten.
+  {
+    const storage = makeStorage();
+    const api = makeApi({
+      leads: [{ id: 'L-legacy', name: 'Cloud version', status: 'qualified' }],
+      clients: [], projects: []
+    }, 'owner');
+    const db = makeDb();
+    db.leads = [{ id: 'L-legacy', name: 'Local backup version', status: 'new' }];
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    assert.deepEqual(engine.conflicts, ['leads/L-legacy']);
+    assert.equal(db.leads[0].name, 'Local backup version', 'local backup remains visible for a user decision');
+    assert.equal((await engine.flush()).status, 'conflict');
+    const remote = await engine.readCloud();
+    engine.resolveConflict('leads', 'L-legacy', 'cloud', remote, db);
+    assert.equal(db.leads[0].name, 'Cloud version');
+    assert.equal(engine.countPending(), 0);
+  }
+
   // A concurrent unrelated cloud edit causes a CAS retry, not a false conflict.
   {
     const storage = makeStorage();
