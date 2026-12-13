@@ -380,6 +380,13 @@
     return Number.isSafeInteger(number) && number >= 0 ? number : null;
   }
 
+  function safeActualCostMoney(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0 || number > 1e12) return null;
+    return Math.round((number + Number.EPSILON) * 100) / 100;
+  }
+
   function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments) {
     const projectRows = Array.isArray(projects) ? projects : [];
     const hppRows = Array.isArray(costSheets) ? costSheets : [];
@@ -451,14 +458,14 @@
         if (duplicateIds.has(id)) return;
         let value = null;
         if (row.amount === '' || row.amount === null || row.amount === undefined) {
-          const qty = safePositiveMoney(row.qty);
-          const unitPrice = safePositiveMoney(row.unitPrice);
-          const calculated = qty !== null && unitPrice !== null ? qty * unitPrice : null;
-          value = Number.isSafeInteger(calculated) && calculated > 0 ? calculated : null;
+          const qty = Number(row.qty);
+          const unitPrice = Number(row.unitPrice);
+          const calculated = Number.isFinite(qty) && qty > 0 && Number.isFinite(unitPrice) && unitPrice >= 0 ? qty * unitPrice : null;
+          value = calculated !== null ? safeActualCostMoney(calculated) : null;
         } else {
-          value = safePositiveMoney(row.amount);
+          value = safeActualCostMoney(row.amount);
         }
-        if (value === null || !Number.isSafeInteger(total + value)) {
+        if (value === null || !Number.isFinite(total + value) || total + value > Number.MAX_SAFE_INTEGER) {
           invalidCount += 1;
           return;
         }
@@ -731,7 +738,7 @@
     };
     const followUps = buildFollowUpQueue(source.leads, today);
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
-    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, source.projectCosts, source.invoices, source.invoicePayments);
+    // Prefer current-schema actual costs. Use the legacy read-only archive only when the new collection is empty, avoiding double counting during transition.\n    const actualCostSource = Array.isArray(source.projectActualCosts) && source.projectActualCosts.length ? source.projectActualCosts : source.projectCosts;\n    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
