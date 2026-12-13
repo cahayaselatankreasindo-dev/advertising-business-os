@@ -293,6 +293,7 @@ async function run() {
     const api = makeApi({
       leads: [{ id: 'L-1', name: 'Lead One', status: 'new' }],
       clients: [], projects: [], materials: [{ id: 'M-1', name: 'Material' }],
+      projectActualCosts: [{ id: 'PAC-1', projectId: 'P-1', amount: 100 }],
       invoicePayments: [{ id: 'IP-1' }], legacyCostings: [{ id: 'LC-1' }],
       projectCosts: [{ id: 'PC-1' }]
     }, 'team');
@@ -301,11 +302,13 @@ async function run() {
     engine.init(db, 'team');
     engine.merge(await api.getSnapshot(), db, 'team');
     db.materials.push({ id: 'M-2', name: 'Local material edit' });
+    db.projectActualCosts.push({ id: 'PAC-2', projectId: 'P-1', amount: 200 });
     db.invoicePayments.push({ id: 'IP-2' });
     db.legacyCostings.push({ id: 'LC-2' });
     db.projectCosts.push({ id: 'PC-2' });
     engine.track(db, 'team');
-    assert.equal(engine.countPending(), 0, 'Team cannot queue Owner-only or server-owned collections');
+    assert.equal(db.projectActualCosts.length, 0, 'Team cannot read Owner-only Project Actual Costs');
+    assert.equal(engine.countPending(), 0, 'Team cannot queue Project Actual Costs or other Owner-only/server-owned collections');
     db.leads = [];
     const tracked = engine.track(db, 'team');
     assert.equal(tracked.restoredTeamRows, true);
