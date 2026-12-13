@@ -31,6 +31,7 @@ function validateDraft(input,projects){
  if(!description||description.length>240)throw Error('Deskripsi wajib diisi dan maksimal 240 karakter.');
  const vendor=text(x.vendor);
  if(vendor.length>160||(source==='vendor'&&!vendor))throw Error('Nama vendor wajib diisi untuk sumber vendor (maksimal 160 karakter).');
+ if(x.qty===undefined||x.qty===null||x.qty===''||x.unitPrice===undefined||x.unitPrice===null||x.unitPrice==='')throw Error('Kuantitas dan harga satuan wajib diisi.');
  const qty=Number(x.qty),unitPrice=Number(x.unitPrice);
  if(typeof x.qty==='boolean'||!Number.isFinite(qty)||qty<=0||qty>1e9)throw Error('Kuantitas harus lebih besar dari nol.');
  if(typeof x.unitPrice==='boolean'||!Number.isFinite(unitPrice)||unitPrice<0||unitPrice>1e12)throw Error('Harga satuan tidak valid.');
@@ -66,7 +67,7 @@ function summarize(projectId,projects,costSheets,costs){
  actualCost=round(actualCost);
  return Object.freeze({
   projectId:id,projectName:text(project&&project.title)||'Proyek tidak ditemukan',
-  contractValue:Number.isSafeInteger(Number(project&&project.value))?Number(project.value):null,
+  contractValue:project&&project.value!==''&&project.value!==null&&project.value!==undefined&&Number.isSafeInteger(Number(project.value))?Number(project.value):null,
   hppTotal,actualCost,variance:hppTotal===null?null:round(actualCost-hppTotal),
   remainingHpp:hppTotal===null?null:round(hppTotal-actualCost),
   entryCount,invalidCount,duplicateCount:duplicates.size
