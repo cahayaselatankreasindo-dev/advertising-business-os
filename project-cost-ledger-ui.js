@@ -76,7 +76,10 @@ function summarize(projectId,projects,costSheets,costs){
 }
 function render(options){
  const o=options||{};
- if(o.canManage!==true)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner.</section>';
+ const canWrite=o.canWrite===true||o.canManage===true;
+ const canEdit=o.canEdit===true||o.canManage===true;
+ const canDelete=o.canDelete===true||o.canManage===true;
+ if(!canWrite)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akses Project Cost Ledger tidak tersedia untuk akun ini.</section>';
  const projects=Array.isArray(o.projects)?o.projects:[];
  const costs=Array.isArray(o.costs)?o.costs:[];
  const selected=text(o.selectedProjectId)||text(projects[0]&&projects[0].id);
@@ -130,7 +133,8 @@ function mount(container,options){
   const form=event.target&&event.target.closest?event.target.closest('[data-cost-form]'):null;
   if(!form)return;
   event.preventDefault();
-  if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
+  if(!(o.canWrite===true||o.canManage===true)){status('Akses tidak tersedia.',true);return;}
+  if(field(form,'id')&&!(o.canEdit===true||o.canManage===true)){status('Tim hanya dapat menambahkan entri baru; perubahan entri lama memerlukan Owner.',true);return;}
   try{
    const x=state(),id=field(form,'id');
    const existing=x.costs.find(row=>String(row.id)===String(id));
@@ -160,7 +164,7 @@ function mount(container,options){
    return;
   }
   if(del){
-   if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
+   if(!(o.canDelete===true||o.canManage===true)){status('Penghapusan hanya dapat dilakukan Owner.',true);return;}
    const id=del.getAttribute('data-delete-id');
    const confirmDelete=typeof o.confirmDelete==='function'?o.confirmDelete:(message=>typeof root.confirm==='function'?root.confirm(message):false);
    if(!confirmDelete('Hapus catatan biaya '+id+'?'))return;
@@ -174,7 +178,7 @@ function mount(container,options){
   }
  }
  function onChange(event){if(event.target&&event.target.name==='projectFilter'){selected=event.target.value;paint();}}
- if(o.canManage!==true){paint();return {render:paint,destroy(){destroyed=true;container.innerHTML='';}};}
+ if(!(o.canWrite===true||o.canManage===true)){paint();return {render:paint,destroy(){destroyed=true;container.innerHTML='';}};}
  container.addEventListener('submit',onSubmit);
  container.addEventListener('click',onClick);
  container.addEventListener('change',onChange);
