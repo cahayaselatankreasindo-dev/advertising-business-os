@@ -110,7 +110,82 @@ function buildRecord(input,projects,existing,now,id){
   updatedAt:stamp
  }));
 }
-const API={CATEGORIES,SOURCES,PAYMENT_STATUSES,validDate,validateDraft,buildRecord,summarize,render,escapeHTML:esc};
+function mount(container,options){
+ const o=options||{};
+ if(!container)throw Error('Root Project Cost Ledger tidak tersedia.');
+ const getState=typeof o.getState==='function'?o.getState:()=>({projects:o.projects||[],costSheets:o.costSheets||[],costs:o.costs||[]});
+ const save=typeof o.save==='function'?o.save:null;
+ const remove=typeof o.remove==='function'?o.remove:null;
+ if(typeof save!=='function'||typeof remove!=='function')throw Error('Adapter simpan dan hapus terverifikasi wajib tersedia.');
+ let selected=text(o.selectedProjectId),destroyed=false;
+ function state(){const x=getState()||{};return {projects:Array.isArray(x.projects)?x.projects:[],costSheets:Array.isArray(x.costSheets)?x.costSheets:[],costs:Array.isArray(x.costs)?x.costs:[]};}
+ function paint(){if(destroyed)return;const x=state();if(!selected&&x.projects[0])selected=String(x.projects[0].id);container.innerHTML=render({canManage:o.canManage===true,projects:x.projects,costSheets:x.costSheets,costs:x.costs,selectedProjectId:selected});}
+ function status(message,isError){const node=container.querySelector('[data-ledger-status]');if(node){node.textContent=message;node.className='self-center text-xs '+(isError?'text-red-700':'text-slate-500');}}
+ function field(form,name){const el=form.elements.namedItem(name);return el?el.value:'';}
+ function setField(form,name,value){const el=form.elements.namedItem(name);if(el)el.value=value===undefined||value===null?'':String(value);}
+ function resetForm(){const form=container.querySelector('[data-cost-form]');if(form){form.reset();setField(form,'id','');}}
+ async function onSubmit(event){
+  const form=event.target&&event.target.closest?event.target.closest('[data-cost-form]'):null;
+  if(!form)return;
+  event.preventDefault();
+  if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
+  try{
+   const x=state(),id=field(form,'id');
+   const existing=x.costs.find(row=>String(row.id)===String(id));
+   const input={id,projectId:selected||field(form,'projectId'),date:field(form,'date'),category:field(form,'category'),source:field(form,'source'),description:field(form,'description'),vendor:field(form,'vendor'),qty:field(form,'qty'),unitPrice:field(form,'unitPrice'),paymentStatus:field(form,'paymentStatus'),reference:field(form,'reference'),notes:field(form,'notes'),createdAt:existing&&existing.createdAt||''};
+   const record=buildRecord(input,x.projects,x.costs,new Date().toISOString(),o.makeId&&o.makeId());
+   status('Menyimpan dan memverifikasi data…');
+   const result=await save(record,{isUpdate:!!existing});
+   if(!result||result.verified!==true)throw Error('Simpan belum terverifikasi dari server. Data tidak boleh dinyatakan berhasil.');
+   resetForm();paint();status('Biaya tersimpan dan terverifikasi.');
+   if(typeof o.onSaved==='function')o.onSaved(record,result);
+  }catch(error){status(String(error&&error.message||error),true);if(typeof o.onError==='function')o.onError(error);}
+ }
+ async function onClick(event){
+  const edit=event.target&&event.target.closest?event.target.closest('[data-edit-id]'):null;
+  const del=event.target&&event.target.closest?event.target.closest('[data-delete-id]'):null;
+  const reset=event.target&&event.target.closest?event.target.closest('[data-reset-form]'):null;
+  if(reset){resetForm();return;}
+  if(edit){
+   const row=state().costs.find(x=>String(x.id)===String(edit.getAttribute('data-edit-id')));
+   const form=container.querySelector('[data-cost-form]');
+   if(!row||!form)return;
+   selected=String(row.projectId||selected);
+   paint();
+   const target=container.querySelector('[data-cost-form]');
+   ['id','date','category','source','vendor','description','qty','unitPrice','paymentStatus','reference','notes'].forEach(k=>setField(target,k,row[k]));
+   status('Mode edit: '+row.id);
+   return;
+  }
+  if(del){
+   if(o.canManage!==true){status('Akses Owner diperlukan.',true);return;}
+   const id=del.getAttribute('data-delete-id');
+   const confirmDelete=typeof o.confirmDelete==='function'?o.confirmDelete:(message=>typeof root.confirm==='function'?root.confirm(message):false);
+   if(!confirmDelete('Hapus catatan biaya '+id+'?'))return;
+   try{
+    status('Menghapus dan memverifikasi data…');
+    const result=await remove(id);
+    if(!(result===true||(result&&result.verified===true)))throw Error('Penghapusan belum terverifikasi dari server.');
+    paint();status('Biaya berhasil dihapus dan terverifikasi.');
+    if(typeof o.onDeleted==='function')o.onDeleted(id,result);
+   }catch(error){status(String(error&&error.message||error),true);if(typeof o.onError==='function')o.onError(error);}
+  }
+ }
+ function onChange(event){if(event.target&&event.target.name==='projectFilter'){selected=event.target.value;paint();}}
+ if(o.canManage!==true){paint();return {render:paint,destroy(){destroyed=true;container.innerHTML='';}};}
+ container.addEventListener('submit',onSubmit);
+ container.addEventListener('click',onClick);
+ container.addEventListener('change',onChange);
+ paint();
+ return {render:paint,destroy(){
+  if(destroyed)return;destroyed=true;
+  container.removeEventListener('submit',onSubmit);
+  container.removeEventListener('click',onClick);
+  container.removeEventListener('change',onChange);
+  container.innerHTML='';
+ }};
+}
+const API={CATEGORIES,SOURCES,PAYMENT_STATUSES,validDate,validateDraft,buildRecord,summarize,render,mount,escapeHTML:esc};
 root.CSKProjectCostLedgerUI=API;
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
