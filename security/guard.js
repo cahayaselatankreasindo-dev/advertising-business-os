@@ -20,6 +20,9 @@
   var syncTimer = null;
   var syncRunning = false;
   var syncQueued = false;
+  var safeSyncEngine = null;
+  var safeSyncPanel = null;
+  var safeSyncRemoteSnapshot = null;
 
   function safeLocalGet(key) {
     try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
@@ -110,15 +113,17 @@
     if (!ready || typeof db === 'undefined') return;
     db.settings = db.settings || {};
     db.role = identity.role;
+    if (safeSyncEngine) {
+      try { safeSyncEngine.track(db, identity.role); }
+      catch (error) { db.settings.lastSyncError = String(error && error.message || error); }
+    }
     if (identity.role === 'owner') {
-      // Owner collections are not persisted in browser storage. Google Sheets is the source of truth.
-      // Keep only an in-memory recovery copy until the server confirms synchronization.
+      // Keep an in-memory recovery copy until the CAS write is verified by server read-back.
       try { legacyOwnerCache = JSON.parse(JSON.stringify(db)); } catch (e) { legacyOwnerCache = null; }
-      // Keep legacy browser data until the cloud write is read back and verified.
-      // Removing it before verification can permanently lose data on refresh/login failure.
     } else {
       safeLocalSet(TEAM_KEY, JSON.stringify({ leads: db.leads || [], clients: db.clients || [], projects: db.projects || [] }));
     }
+    updateSafeSyncUI();
   }
   async function post(payload) {
     var url = apiUrl();
@@ -131,100 +136,106 @@
     });
     return { submitted: true };
   }
-  async function get(action) {
+  async function get(action, extraParams) {
     var url = apiUrl();
     if (!url || !sessionId) throw new Error('URL backend atau sesi belum tersedia.');
     var target = new URL(url);
     target.searchParams.set('sessionId', sessionId);
     if (action) target.searchParams.set('action', action);
+    Object.keys(extraParams || {}).forEach(function (key) {
+      if (extraParams[key] !== undefined && extraParams[key] !== null) {
+        target.searchParams.set(key, String(extraParams[key]));
+      }
+    });
     var response = await fetch(target.toString(), { cache: 'no-store' });
     if (!response.ok) throw new Error('Backend tidak merespons (' + response.status + ').');
     var json = await response.json();
     if (json.status !== 'success') throw new Error(json.code || json.message || 'Permintaan ditolak.');
     return json;
   }
+  async function getData() {
+    return get('get_data');
+  }
+  async function compareAndSetSync(request) {
+    if (!ready || !sessionId) throw new Error('AUTH_REQUIRED');
+    if (!request || !request.collection || !request.expectedRevision || !request.operationId) {
+      throw new Error('INVALID_SYNC_CAS_REQUEST');
+    }
+    await post({
+      action: 'sync_compare_and_set',
+      collection: request.collection,
+      expectedRevision: request.expectedRevision,
+      operationId: request.operationId,
+      records: Array.isArray(request.records) ? request.records : [],
+      deleteIds: Array.isArray(request.deleteIds) ? request.deleteIds : []
+    });
+    for (var attempt = 0; attempt < 16; attempt++) {
+      var response = await get('sync_status', { operationId: request.operationId });
+      var result = response && response.result;
+      if (result && ['success', 'conflict', 'error'].indexOf(result.status) >= 0) return result;
+      await new Promise(function (resolve) { setTimeout(resolve, 250); });
+    }
+    return { status: 'pending', operationId: request.operationId };
+  }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
     return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers','projectActualCosts'];
-  }
-  function makeSyncPayload() {
-    var payload = { action: 'sync_all' };
-    collectionsForRole().forEach(function (key) { payload[key] = Array.isArray(db[key]) ? db[key] : []; });
-    return payload;
-  }
-  function canonicalize(value) {
-    if (Array.isArray(value)) return value.map(canonicalize);
-    if (value && typeof value === 'object') {
-      return Object.keys(value).sort().reduce(function (out, key) {
-        out[key] = canonicalize(value[key]);
-        return out;
-      }, {});
-    }
-    return value;
-  }
-  function normalizeSyncValue(value, field) {
-    if (value === undefined || value === null) return '';
-    if (field === 'date' || field === 'deadline' || field === 'dueDate') return String(value).slice(0, 10);
-    if (typeof value === 'object') return JSON.stringify(canonicalize(value));
-    return String(value).trim();
-  }
-  async function verifySync(payload) {
-    var result = await get('get_data');
-    var data = result.data || {};
-    var checked = [];
-    collectionsForRole().forEach(function (key) {
-      var expected = Array.isArray(payload[key]) ? payload[key] : [];
-      var rows = Array.isArray(data[key]) ? data[key] : [];
-      var cloudById = new Map(rows.filter(function (row) { return row && row.id !== undefined; }).map(function (row) { return [String(row.id), row]; }));
-      expected.forEach(function (localRow) {
-        if (!localRow || localRow.id === undefined || localRow.id === null) throw new Error('Verifikasi ' + key + ' gagal: ada data lokal tanpa ID.');
-        var cloudRow = cloudById.get(String(localRow.id));
-        if (!cloudRow) throw new Error('Verifikasi ' + key + ' gagal: ID ' + localRow.id + ' belum ditemukan di Google Sheets.');
-        var ignoredFields = ['updatedAt','itemsJson','linesJson'];
-        if (key === 'projectActualCosts') ignoredFields.push('createdAt');
-        var fields = Object.keys(localRow).filter(function (field) {
-          return localRow[field] !== undefined && ignoredFields.indexOf(field) === -1;
-        });
-        var mismatches = fields.filter(function (field) {
-          return normalizeSyncValue(localRow[field], field) !== normalizeSyncValue(cloudRow[field], field);
-        });
-        if (mismatches.length) throw new Error('Verifikasi ' + key + ' gagal untuk ID ' + localRow.id + '. Nilai berbeda pada: ' + mismatches.join(', ') + '.');
-      });
-      checked.push(key);
-    });
-    return { modules: checked.length, checkedAt: data.lastSynced || new Date().toISOString() };
   }
   async function syncNow(silent) {
     if (!ready || !identity) return false;
     if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
     if (syncRunning) { syncQueued = true; return false; }
+    if (!safeSyncEngine) {
+      if (typeof showToast === 'function' && !silent) showToast('Safe Sync belum dimuat. Sinkronisasi dihentikan agar data tidak ditimpa.', true);
+      return false;
+    }
     syncRunning = true;
     var succeeded = false;
     try {
-      var payload = makeSyncPayload();
-      await post(payload);
-      var verified = await verifySync(payload);
-      db.settings.lastSync = verified.checkedAt;
-      db.settings.lastSyncModules = verified.modules;
-      db.settings.lastSyncError = '';
-      saveScoped();
-      if (identity && identity.role === 'owner') {
-        legacyOwnerCache = null;
-        // Retire legacy local copies only after the server read-back confirms every row.
-        try { localStorage.removeItem(DB_KEY); localStorage.removeItem(OWNER_KEY); } catch (e) {}
-      }
-      succeeded = true;
-      if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
-      if (!silent && typeof showToast === 'function') showToast('Sinkronisasi terverifikasi: ' + verified.modules + ' modul.');
-    } catch (e) {
-      if (typeof db !== 'undefined') {
-        db.settings = db.settings || {};
-        db.settings.lastSyncError = String(e && e.message || e);
+      safeSyncEngine.track(db, identity.role);
+      var result = await safeSyncEngine.flush();
+      var pending = safeSyncEngine.countPending();
+      if ((result.status === 'verified' || result.status === 'clean') && pending === 0) {
+        db.settings.lastSync = result.verifiedAt || db.settings.lastSync || new Date().toISOString();
+        db.settings.lastSyncModules = collectionsForRole().length;
+        db.settings.lastSyncError = '';
         saveScoped();
+        if (identity.role === 'owner') {
+          legacyOwnerCache = null;
+          try { localStorage.removeItem(DB_KEY); localStorage.removeItem(OWNER_KEY); } catch (e) {}
+        }
+        succeeded = true;
+        if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
+        updateSafeSyncUI();
+        if (!silent && typeof showToast === 'function') {
+          showToast(result.status === 'verified' ? 'Safe Sync terverifikasi melalui read-back server.' : 'Tidak ada perubahan yang menunggu sinkronisasi.');
+        }
+      } else {
+        var message = result.message || (result.status === 'conflict'
+          ? 'Ada konflik perubahan cloud. Pilih data yang akan dipertahankan.'
+          : pending + ' perubahan masih menunggu konfirmasi server.');
+        db.settings.lastSyncError = message;
+        saveScoped();
+        if (result.status === 'conflict') {
+          safeSyncRemoteSnapshot = await safeSyncEngine.readCloud().catch(function () { return null; });
+          openSafeSyncPanel();
+          await renderSafeSyncPanel(safeSyncRemoteSnapshot);
+        } else if (!silent && typeof showToast === 'function') {
+          showToast(message, true);
+        }
+        if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
+        updateSafeSyncUI();
       }
+    } catch (e) {
+      db.settings = db.settings || {};
+      db.settings.lastSyncError = String(e && e.message || e);
+      saveScoped();
       if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
-      if (!silent && typeof showToast === 'function') showToast('Sinkronisasi belum terverifikasi: ' + String(e && e.message || e), true);
-      if (/SESSION_EXPIRED|SESSION_REVOKED|AUTH_REQUIRED/.test(String(e && e.message || e))) lockScreen('Sesi berakhir. Silakan masuk kembali.');
+      updateSafeSyncUI();
+      if (!silent && typeof showToast === 'function') showToast('Safe Sync belum terverifikasi: ' + db.settings.lastSyncError, true);
+      if (/SESSION_EXPIRED|SESSION_REVOKED|AUTH_REQUIRED/.test(String(e && e.message || e))) {
+        lockScreen('Sesi berakhir. Silakan masuk kembali.');
+      }
     } finally {
       syncRunning = false;
       if (syncQueued) {
@@ -278,11 +289,150 @@
     if (old) old.remove();
     var badge = document.createElement('div');
     badge.id = 'csk-session-badge';
-    badge.innerHTML = '<span id="csk-session-role"></span><button type="button" id="csk-logout-button">Keluar</button>';
+    badge.innerHTML = '<span id="csk-session-role"></span><button type="button" id="csk-safe-sync-open">Safe Sync</button><button type="button" id="csk-logout-button">Keluar</button>';
     document.body.appendChild(badge);
     document.getElementById('csk-logout-button').addEventListener('click', logout);
+    document.getElementById('csk-safe-sync-open').addEventListener('click', openSafeSyncPanel);
+    createSafeSyncPanel();
+    updateSafeSyncUI();
     applyRole();
   }
+  function createSafeSyncPanel() {
+    if (safeSyncPanel && document.body.contains(safeSyncPanel)) return safeSyncPanel;
+    var style = document.getElementById('csk-safe-sync-style');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'csk-safe-sync-style';
+      style.textContent = '#csk-safe-sync-panel{position:fixed;right:16px;bottom:76px;z-index:10050;width:min(440px,calc(100vw - 24px));max-height:72vh;overflow:auto;background:#fff;color:#172033;border:1px solid #dbe2ea;border-radius:14px;box-shadow:0 16px 48px rgba(15,23,42,.22);padding:16px;font:13px/1.45 system-ui,sans-serif}#csk-safe-sync-panel[hidden]{display:none}#csk-safe-sync-panel .csk-safe-sync-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}#csk-safe-sync-panel .csk-safe-sync-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#csk-safe-sync-panel button{border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;background:#f8fafc;color:#172033;font-weight:600;cursor:pointer}#csk-safe-sync-panel button.primary{background:#172033;color:#fff;border-color:#172033}#csk-safe-sync-panel .csk-safe-sync-conflict{border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:10px 0}#csk-safe-sync-panel .csk-safe-sync-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}#csk-safe-sync-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;background:#f8fafc;border-radius:7px;padding:8px;font-size:11px}#csk-safe-sync-panel .csk-safe-sync-actions button{flex:1}#csk-session-badge #csk-safe-sync-open{margin-left:8px}@media(max-width:520px){#csk-safe-sync-panel{right:8px;bottom:72px;width:calc(100vw - 16px);max-height:68vh}#csk-safe-sync-panel .csk-safe-sync-compare{grid-template-columns:1fr}}';
+      document.head.appendChild(style);
+    }
+    safeSyncPanel = document.createElement('section');
+    safeSyncPanel.id = 'csk-safe-sync-panel';
+    safeSyncPanel.hidden = true;
+    safeSyncPanel.setAttribute('role', 'dialog');
+    safeSyncPanel.setAttribute('aria-label', 'Safe Sync dan pemulihan konflik');
+    safeSyncPanel.innerHTML = '<div class="csk-safe-sync-head"><strong>Safe Sync</strong><button type="button" id="csk-safe-sync-close" aria-label="Tutup">Tutup</button></div><p id="csk-safe-sync-summary">Memeriksa antrean...</p><div class="csk-safe-sync-actions"><button type="button" class="primary" id="csk-safe-sync-run">Sinkronkan sekarang</button><button type="button" id="csk-safe-sync-refresh">Periksa konflik</button></div><div id="csk-safe-sync-conflicts"></div>';
+    document.body.appendChild(safeSyncPanel);
+    safeSyncPanel.querySelector('#csk-safe-sync-close').addEventListener('click', closeSafeSyncPanel);
+    safeSyncPanel.querySelector('#csk-safe-sync-run').addEventListener('click', function () { syncNow(false); });
+    safeSyncPanel.querySelector('#csk-safe-sync-refresh').addEventListener('click', function () { renderSafeSyncPanel(); });
+    return safeSyncPanel;
+  }
+  function openSafeSyncPanel() {
+    var panel = createSafeSyncPanel();
+    panel.hidden = false;
+    renderSafeSyncPanel();
+    updateSafeSyncUI();
+  }
+  function closeSafeSyncPanel() {
+    if (safeSyncPanel) safeSyncPanel.hidden = true;
+  }
+  function updateSafeSyncUI() {
+    var button = document.getElementById('csk-safe-sync-open');
+    if (!safeSyncEngine) {
+      if (button) button.textContent = 'Safe Sync';
+      return;
+    }
+    var pending = safeSyncEngine.countPending();
+    var conflictCount = safeSyncEngine.conflicts.length;
+    if (button) button.textContent = conflictCount ? 'Safe Sync · ' + conflictCount + ' konflik' : (pending ? 'Safe Sync · ' + pending + ' antrean' : 'Safe Sync');
+    if (safeSyncPanel && !safeSyncPanel.hidden) {
+      var summary = safeSyncPanel.querySelector('#csk-safe-sync-summary');
+      if (summary) summary.textContent = conflictCount
+        ? pending + ' perubahan menunggu. ' + conflictCount + ' konflik perlu diputuskan.'
+        : (pending ? pending + ' perubahan menunggu konfirmasi server.' : 'Tidak ada perubahan yang menunggu sinkronisasi.');
+    }
+  }
+  async function renderSafeSyncPanel(remoteSnapshot) {
+    var panel = createSafeSyncPanel();
+    var list = panel.querySelector('#csk-safe-sync-conflicts');
+    var summary = panel.querySelector('#csk-safe-sync-summary');
+    var conflictKeys = safeSyncEngine ? safeSyncEngine.conflicts : [];
+    var pending = safeSyncEngine ? safeSyncEngine.countPending() : 0;
+    summary.textContent = conflictKeys.length
+      ? pending + ' perubahan menunggu. Bandingkan data perangkat dan cloud sebelum memilih.'
+      : (pending ? pending + ' perubahan menunggu konfirmasi server.' : 'Tidak ada perubahan yang menunggu sinkronisasi.');
+    list.replaceChildren();
+    if (!conflictKeys.length) {
+      var empty = document.createElement('p');
+      empty.textContent = safeSyncEngine && safeSyncEngine.lastError ? safeSyncEngine.lastError : 'Tidak ada konflik aktif.';
+      list.appendChild(empty);
+      return;
+    }
+    var remote = remoteSnapshot || safeSyncRemoteSnapshot;
+    if (!remote && safeSyncEngine) {
+      try { remote = await safeSyncEngine.readCloud(); safeSyncRemoteSnapshot = remote; }
+      catch (error) {
+        var failed = document.createElement('p');
+        failed.textContent = 'Data cloud belum dapat dibaca: ' + String(error && error.message || error);
+        list.appendChild(failed);
+        return;
+      }
+    }
+    conflictKeys.forEach(function (key) {
+      var split = key.indexOf('/');
+      var area = key.slice(0, split);
+      var id = key.slice(split + 1);
+      var localRows = Array.isArray(db[area]) ? db[area] : [];
+      var cloudRows = remote && remote.data && Array.isArray(remote.data[area]) ? remote.data[area] : [];
+      var localRecord = localRows.find(function (row) { return row && String(row.id) === id; }) || null;
+      var cloudRecord = cloudRows.find(function (row) { return row && String(row.id) === id; }) || null;
+      var card = document.createElement('article');
+      card.className = 'csk-safe-sync-conflict';
+      var title = document.createElement('strong');
+      title.textContent = area + ' · ' + id;
+      card.appendChild(title);
+      var compare = document.createElement('div');
+      compare.className = 'csk-safe-sync-compare';
+      function addVersion(label, record) {
+        var section = document.createElement('div');
+        var heading = document.createElement('small');
+        heading.textContent = label;
+        var pre = document.createElement('pre');
+        pre.textContent = record ? JSON.stringify(record, null, 2).slice(0, 1800) : '(record tidak ada / dihapus)';
+        section.appendChild(heading);
+        section.appendChild(pre);
+        compare.appendChild(section);
+      }
+      addVersion('Perangkat', localRecord);
+      addVersion('Cloud', cloudRecord);
+      card.appendChild(compare);
+      var actions = document.createElement('div');
+      actions.className = 'csk-safe-sync-actions';
+      var cloudButton = document.createElement('button');
+      cloudButton.type = 'button';
+      cloudButton.textContent = 'Gunakan Cloud';
+      cloudButton.addEventListener('click', function () { resolveSafeSyncConflict(area, id, 'cloud'); });
+      var localButton = document.createElement('button');
+      localButton.type = 'button';
+      localButton.className = 'primary';
+      localButton.textContent = 'Pertahankan Perangkat';
+      localButton.addEventListener('click', function () { resolveSafeSyncConflict(area, id, 'local'); });
+      actions.appendChild(cloudButton);
+      actions.appendChild(localButton);
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+    updateSafeSyncUI();
+  }
+  async function resolveSafeSyncConflict(area, id, strategy) {
+    if (!safeSyncEngine || !ready) return false;
+    try {
+      safeSyncRemoteSnapshot = await safeSyncEngine.readCloud();
+      safeSyncEngine.resolveConflict(area, id, strategy, safeSyncRemoteSnapshot, db);
+      saveScoped();
+      if (typeof renderAll === 'function') renderAll();
+      updateSafeSyncUI();
+      if (strategy === 'local' && safeSyncEngine.countPending()) await syncNow(true);
+      safeSyncRemoteSnapshot = await safeSyncEngine.readCloud();
+      await renderSafeSyncPanel(safeSyncRemoteSnapshot);
+      return true;
+    } catch (error) {
+      if (typeof showToast === 'function') showToast('Konflik belum terselesaikan: ' + String(error && error.message || error), true);
+      return false;
+    }
+  }
+
   function lockScreen(message) {
     ready = false;
     identity = null;
@@ -291,6 +441,8 @@
     if (typeof renderAll === 'function') renderAll();
     var badge = document.getElementById('csk-session-badge');
     if (badge) badge.remove();
+    closeSafeSyncPanel();
+    safeSyncRemoteSnapshot = null;
     var gate = ensureGate();
     gate.style.display = 'flex';
     var email = document.getElementById('csk-login-email');
@@ -329,7 +481,7 @@
       var cloud = response.data || {};
       setLegacyReadOnlyCollections(cloud);
       collectionsForRole().forEach(function (collection) {
-        db[collection] = mergeById(cloud[collection], local[collection]);
+        db[collection] = Array.isArray(local[collection]) ? local[collection] : [];
       });
       db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
       db.settings = db.settings || {};
@@ -339,6 +491,9 @@
       var settingsUrlInput = document.getElementById('setting-google-url');
       if (settingsUrlInput) settingsUrlInput.value = url;
       db.role = identity.role;
+      if (!safeSyncEngine) throw new Error('SAFE_SYNC_ENGINE_UNAVAILABLE');
+      safeSyncEngine.init(db, identity.role);
+      safeSyncEngine.merge(response, db, identity.role);
       ready = true;
       saveScoped();
       applyRole();
@@ -375,9 +530,13 @@
       if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
       syncSucceeded = await syncNow(true);
     }
-    if (logoutRole === 'owner' && !syncSucceeded && legacyOwnerCache) {
-      var proceed = confirm('Ada data Owner yang belum berhasil diverifikasi tersimpan di Google Sheets. Jika keluar sekarang, perubahan lokal yang belum tersinkron akan hilang. Tetap keluar?');
+    if (!syncSucceeded && safeSyncEngine && safeSyncEngine.countPending()) {
+      var proceed = confirm('Masih ada ' + safeSyncEngine.countPending() + ' perubahan yang belum terverifikasi. Antrean Safe Sync tetap disimpan di perangkat. Tetap keluar?');
       if (!proceed) return;
+    }
+    if (logoutRole === 'owner' && !syncSucceeded && legacyOwnerCache) {
+      var keepBackup = confirm('Salinan pemulihan Owner masih tersimpan di memori halaman. Tetap keluar dan tutup sesi?');
+      if (!keepBackup) return;
       legacyOwnerCache = null;
     }
     try { if (sessionId) await post({ action: 'logout' }); } catch (e) { /* sesi lokal tetap ditutup */ }
@@ -393,7 +552,7 @@
     if (url) safeLocalSet(URL_KEY, url);
     if (hasLegacy || hasOwner) {
       var merged = Object.assign({}, legacy, owner);
-      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices'].forEach(function (key) {
+      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','suppliers','projectActualCosts'].forEach(function (key) {
         merged[key] = mergeById(legacy[key], owner[key]);
       });
       merged.settings = Object.assign({}, legacy.settings || {}, owner.settings || {});
@@ -441,21 +600,30 @@
   };
   window.syncWithGoogle = function (silent) { return syncNow(!!silent); };
   window.pullAndMerge = async function () {
-    if (!ready) return;
+    if (!ready || !safeSyncEngine) return false;
     try {
-      var response = await get('get_data');
+      var response = await safeSyncEngine.readCloud();
+      safeSyncEngine.merge(response, db, identity.role);
       var cloud = response.data || {};
-      setLegacyReadOnlyCollections(cloud);
-      collectionsForRole().forEach(function (key) { db[key] = mergeById(cloud[key], db[key]); });
       db.invoicePayments = identity.role === 'owner' && Array.isArray(cloud.invoicePayments) ? cloud.invoicePayments : [];
-      db.settings.lastSync = cloud.lastSynced || new Date().toISOString();
+      setLegacyReadOnlyCollections(cloud);
+      db.settings.lastSync = cloud.lastSynced || db.settings.lastSync || '';
       db.settings.lastSyncError = '';
       saveScoped();
       if (typeof renderAll === 'function') renderAll();
       if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
+      updateSafeSyncUI();
+      if (safeSyncEngine.conflicts.length) {
+        safeSyncRemoteSnapshot = response;
+        openSafeSyncPanel();
+        await renderSafeSyncPanel(response);
+      }
+      return true;
     } catch (e) {
       console.warn('CSK pullAndMerge failed:', e);
       if (/SESSION_EXPIRED|SESSION_REVOKED|AUTH_REQUIRED/.test(String(e && e.message || e))) lockScreen('Sesi berakhir. Silakan masuk kembali.');
+      if (typeof showToast === 'function') showToast('Data cloud belum dapat digabungkan: ' + String(e && e.message || e), true);
+      return false;
     }
   };
   window.pullData = async function () {
@@ -464,24 +632,15 @@
     await window.pullAndMerge();
     if (typeof showToast === 'function') showToast('Data cloud dan lokal selesai digabungkan.');
   };
-  window.deleteOnCloud = async function (sheet, id) {
-    if (!ready || !identity) return false;
+  window.deleteOnCloud = async function () {
+    if (!ready || !identity || !safeSyncEngine) return false;
     if (identity.role !== 'owner') {
       if (typeof showToast === 'function') showToast('Penghapusan data hanya dapat dilakukan oleh Owner.', true);
       return false;
     }
-    try {
-      await post({ action: 'delete', sheet: sheet, id: id });
-      var response = await get('get_data');
-      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices',Project_Actual_Costs:'projectActualCosts'})[sheet]];
-      if (!Array.isArray(rows)) throw new Error('Data penghapusan tidak dapat diverifikasi.');
-      if (rows.some(function (row) { return String(row.id) === String(id); })) throw new Error('Penghapusan belum terverifikasi.');
-      return true;
-    } catch (e) {
-      console.warn('CSK cloud delete failed:', e);
-      if (typeof showToast === 'function') showToast('Penghapusan cloud belum terverifikasi: ' + String(e && e.message || e), true);
-      return false;
-    }
+    // The app mutates its local record immediately after this guard. saveScoped()
+    // then queues the deletion for the revision-checked CAS write.
+    return true;
   };
   window.saveGoogleUrl = function () {
     if (!ready || identity.role !== 'owner') return alert('Hanya Owner yang dapat mengubah koneksi backend.');
@@ -529,8 +688,8 @@
       throw new Error('PAYMENT_NOT_VERIFIED_CHECK_AND_RETRY');
     }
     db.invoicePayments = paymentRows;
-    db.finance = financeRows;
-    db.invoices = Array.isArray(cloud.invoices) ? cloud.invoices : db.invoices;
+    setLegacyReadOnlyCollections(cloud);
+    safeSyncEngine.merge(response, db, identity.role);
     saveScoped();
     if (typeof renderAll === 'function') renderAll();
     if (typeof updateCloudIndicator === 'function') updateCloudIndicator();
@@ -544,14 +703,41 @@
     sync: function (silent) { return syncNow(!!silent); },
     pull: function () { return window.pullAndMerge(); },
     deleteRecord: function (sheet, id) { return window.deleteOnCloud(sheet, id); },
-    getData: function () { return get('get_data'); },
+    getData: getData,
+    compareAndSet: compareAndSetSync,
+    trackLocalChanges: function () {
+      if (!safeSyncEngine || !ready) return { pending: 0 };
+      var result = safeSyncEngine.track(db, identity.role);
+      updateSafeSyncUI();
+      return result;
+    },
+    getSafeSyncStatus: function () {
+      return {
+        pending: safeSyncEngine && ready ? safeSyncEngine.countPending() : 0,
+        conflicts: safeSyncEngine && ready ? safeSyncEngine.conflicts.length : 0,
+        lastError: safeSyncEngine ? safeSyncEngine.lastError : '',
+        verifiedAt: safeSyncEngine ? safeSyncEngine.verifiedAt : '',
+        busy: !!(safeSyncEngine && safeSyncEngine.busy)
+      };
+    },
+    resolveSafeSyncConflict: resolveSafeSyncConflict,
     recordInvoicePayment: recordInvoicePayment
   };
 
+  if (window.CSKSafeSync && typeof window.CSKSafeSync.createEngine === 'function') {
+    safeSyncEngine = window.CSKSafeSync.createEngine(localStorage, {
+      getSnapshot: getData,
+      compareAndSet: compareAndSetSync
+    });
+  } else {
+    console.error('CSK Safe Sync module is missing; legacy sync has been disabled.');
+  }
+
   // Warn before leaving while Owner changes or a legacy migration still await verified cloud sync.
   window.addEventListener('beforeunload', function (event) {
-    if (!ready || !identity || identity.role !== 'owner') return;
-    if (!legacyOwnerCache && !syncTimer && !syncRunning && !syncQueued) return;
+    if (!ready || !identity) return;
+    var pending = safeSyncEngine ? safeSyncEngine.countPending() : 0;
+    if (!legacyOwnerCache && !pending && !syncTimer && !syncRunning && !syncQueued) return;
     event.preventDefault();
     event.returnValue = '';
   });
