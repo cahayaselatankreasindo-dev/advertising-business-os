@@ -320,9 +320,11 @@
           if (queue[area].upserts[id]) {
             merged.set(id, item);
           } else if (!cloudById[id]) {
-            // A local-only row is a new offline record. Queue it instead of silently dropping it.
+            // Without a persisted baseline, absence in cloud may mean a remote deletion.
+            // Keep the local copy, queue it, and require an explicit user decision.
             queue[area].upserts[id] = clone(item);
             merged.set(id, item);
+            mergeConflicts.push(area + '/' + id);
           } else {
             const localFingerprint = stableFingerprint(item);
             const cloudFingerprint = stableFingerprint(cloudById[id]);
@@ -505,7 +507,7 @@
       try {
         let remote = await readCloud();
         const work = copyQueueForWork();
-        const initialConflicts = [];
+        const initialConflicts = conflicts.slice();
         allowedAreas(role).forEach(function (area) {
           Object.keys(work[area].upserts).forEach(function (id) {
             const kind = classify(area, id, 'upsert', work[area].upserts[id], remote.data);
