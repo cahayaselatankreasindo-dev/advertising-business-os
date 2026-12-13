@@ -587,19 +587,24 @@ eq(Object.prototype.hasOwnProperty.call(teamData.data, 'marketingSpend'), false,
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'legacyCostings'), false, 'RBAC: arsip Costings tidak dikirim kepada Tim');
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'projectCosts'), false, 'RBAC: arsip Project_Costs tidak dikirim kepada Tim');
 eq(Object.prototype.hasOwnProperty.call(teamData.data, 'suppliers'), false, 'RBAC: Supplier Master tidak dikirim kepada Tim');
-eq(teamData.data.projectActualCosts[0].id, 'ACT-1', 'RBAC: Tim dapat membaca projectActualCosts');
+eq(Object.prototype.hasOwnProperty.call(teamData.data, 'projectActualCosts'), false, 'RBAC: biaya aktual proyek tidak dikirim kepada Tim');
 
 const financeBeforeTeam = sheets['Finance'].rows.length;
 const teamActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-TEAM-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong', qty:1, unitPrice:50000, paymentStatus:'unpaid' }] }, TEAM_SESSION);
-eq(teamActualCost.status, 'success', 'RBAC: Tim dapat menulis actual cost untuk project yang tersedia');
-eq(callDoGet(TEAM_SESSION).data.projectActualCosts.some(x => x.id === 'ACT-TEAM-1'), true, 'Team actual cost write dapat diverifikasi lewat GET');
+eq(teamActualCost.status, 'error', 'RBAC: Tim tidak dapat menulis actual cost');
+eq(teamActualCost.code, 'FORBIDDEN_COLLECTION:projectActualCosts', 'RBAC: backend memberi alasan penolakan biaya aktual');
+eq(Object.prototype.hasOwnProperty.call(callDoGet(TEAM_SESSION).data, 'projectActualCosts'), false, 'GET Tim tetap tidak mengembalikan biaya aktual');
+
+const ownerActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-OWNER-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong Owner', qty:1, unitPrice:50000, paymentStatus:'paid' }] }, OWNER_SESSION);
+eq(ownerActualCost.status, 'success', 'RBAC: Owner dapat menyimpan actual cost');
+eq(callDoGet(OWNER_SESSION).data.projectActualCosts.some(x => x.id === 'ACT-OWNER-1'), true, 'Owner actual cost dapat diverifikasi melalui GET');
 const financeAfterActualCost = sheets['Finance'].rows.length;
 eq(financeAfterActualCost, financeBeforeTeam, 'actual cost paid/unpaid tidak otomatis menulis Finance');
-const crossProjectOverwrite = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Hijack', vendor:'Vendor', qty:1, unitPrice:1 }] }, TEAM_SESSION);
+const crossProjectOverwrite = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Hijack', vendor:'Vendor', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(crossProjectOverwrite.code, 'ACTUAL_COST_PROJECT_IMMUTABLE', 'actual cost ID tidak dapat dipindah ke project lain');
-const invalidVendorCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-BAD', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Vendor missing', qty:1, unitPrice:1 }] }, TEAM_SESSION);
+const invalidVendorCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-BAD', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Vendor missing', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(invalidVendorCost.code, 'ACTUAL_COST_VENDOR_REQUIRED', 'actual cost vendor wajib diisi untuk source vendor');
-const invalidDateCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-DATE', projectId:'P1', date:'2026-02-30', category:'Material', source:'internal', description:'Bad date', qty:1, unitPrice:1 }] }, TEAM_SESSION);
+const invalidDateCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-DATE', projectId:'P1', date:'2026-02-30', category:'Material', source:'internal', description:'Bad date', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(invalidDateCost.code, 'INVALID_ACTUAL_COST_DATE', 'actual cost menolak tanggal kalender yang tidak valid');
 
 const forbiddenSync = callDoPost({ action: 'sync_all', finance: [{ id: 'HACK-FIN', amount: 999999 }] }, TEAM_SESSION);
