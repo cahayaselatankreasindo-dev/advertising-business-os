@@ -343,7 +343,7 @@ function dedupeHeaders(ss, sheetName) {
 
   var headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   var data = sheet.getDataRange().getValues();
-  var seen = {};
+  var seen = Object.create(null);
   var issues = [];
 
   headerRow.forEach(function (h, i) {
@@ -488,10 +488,10 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
   lock.waitLock(30000);
   try {
     var projects = readSheetData(ss, "Projects");
-    var projectIds = {};
+    var projectIds = Object.create(null);
     projects.forEach(function(project) { projectIds[String(project.id || "").trim()] = true; });
     var existing = readSheetData(ss, "Project_Actual_Costs");
-    var existingById = {};
+    var existingById = Object.create(null);
     existing.forEach(function(row) {
       var existingId = String(row.id || "").trim();
       if (!existingId) return;
@@ -507,7 +507,7 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       if (!/^[A-Za-z0-9._:-]{1,80}$/.test(id)) throw new Error("INVALID_ACTUAL_COST_ID");
       if (seen[id]) throw new Error("DUPLICATE_ACTUAL_COST_ID");
       seen[id] = true;
-      if (!projectId || !projectIds[projectId]) throw new Error("PROJECT_NOT_FOUND");
+      if (!projectId || !Object.prototype.hasOwnProperty.call(projectIds, projectId)) throw new Error("PROJECT_NOT_FOUND");
       var previous = existingById[id];
       if (previous && String(previous.projectId) !== projectId) throw new Error("ACTUAL_COST_PROJECT_IMMUTABLE");
       var date = String(input.date == null ? "" : input.date).trim();
