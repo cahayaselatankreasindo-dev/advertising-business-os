@@ -123,6 +123,7 @@
     let queue = emptyQueue();
     let baseline = {};
     let baselineRevisions = {};
+    let pendingOperations = {};
     let verifiedAt = '';
     let snapshot = {};
     let busy = false;
@@ -152,8 +153,8 @@
       try {
         storage.setItem(stateKey(), JSON.stringify({
           version: 2, role: role, accountScope: accountScope, queue: queue, baseline: baseline,
-          baselineRevisions: baselineRevisions, verifiedAt: verifiedAt,
-          conflicts: conflicts, lastError: lastError
+          baselineRevisions: baselineRevisions, pendingOperations: pendingOperations,
+          verifiedAt: verifiedAt, conflicts: conflicts, lastError: lastError
         }));
       } catch (error) {
         lastError = 'Antrean Safe Sync gagal disimpan di perangkat: ' + String(error && error.message || error);
@@ -224,6 +225,7 @@
       queue = emptyQueue();
       baseline = {};
       baselineRevisions = {};
+      pendingOperations = {};
       conflicts = [];
       verifiedAt = '';
       lastError = '';
@@ -244,6 +246,9 @@
             if (raw.baselineRevisions && typeof raw.baselineRevisions[area] === 'string') {
               baselineRevisions[area] = raw.baselineRevisions[area];
             }
+          });
+          pendingOperations = copyIndex(raw.pendingOperations, function (value) {
+            return !!value && typeof value.fingerprint === 'string' && typeof value.operationId === 'string';
           });
           verifiedAt = raw.verifiedAt || '';
           conflicts = Array.isArray(raw.conflicts) ? raw.conflicts.filter(function (key) {
@@ -362,6 +367,7 @@
         });
         db[area] = Array.from(merged.values());
         rebaseline(area, cloudRows);
+        if (!Object.keys(queue[area].upserts).length && !Object.keys(queue[area].deletes).length) delete pendingOperations[area];
         if (typeof revisions[area] === 'string') baselineRevisions[area] = revisions[area];
       });
       conflicts = unique(conflicts.filter(function (key) {
@@ -381,6 +387,7 @@
       queue = emptyQueue();
       baseline = {};
       baselineRevisions = {};
+      pendingOperations = {};
       conflicts = [];
       lastError = '';
       allowedAreas(role).forEach(function (area) {
@@ -403,6 +410,7 @@
       queue = emptyQueue();
       baseline = {};
       baselineRevisions = {};
+      pendingOperations = {};
       conflicts = [];
       verifiedAt = '';
       lastError = '';
@@ -448,6 +456,7 @@
         else delete baseline[area][recordId];
       }
       if (typeof revisions[area] === 'string') baselineRevisions[area] = revisions[area];
+      delete pendingOperations[area];
       conflicts = conflicts.filter(function (item) { return item !== key; });
       lastError = conflicts.length ? conflicts.length + ' konflik cloud masih perlu ditinjau.' : '';
       snapshot = takeSnapshot(db);
@@ -513,6 +522,7 @@
       if (remoteSnapshot.revisions && typeof remoteSnapshot.revisions[area] === 'string') {
         baselineRevisions[area] = remoteSnapshot.revisions[area];
       }
+      delete pendingOperations[area];
       persist();
     }
     async function flush() {
@@ -573,12 +583,22 @@
               if (typeof expectedRevision !== 'string' || !expectedRevision) {
                 throw new Error('MISSING_COLLECTION_REVISION:' + area);
               }
-              const operationId = makeOperationId();
+              const request = {
+                collection: area, expectedRevision: expectedRevision,
+                records: batchRecords, deleteIds: batchDeletes
+              };
+              const requestFingerprint = stableFingerprint(request);
+              const previousOperation = pendingOperations[area];
+              const operationId = previousOperation && previousOperation.fingerprint === requestFingerprint
+                ? previousOperation.operationId : makeOperationId();
+              pendingOperations[area] = { fingerprint: requestFingerprint, operationId: operationId };
+              persist();
               const result = await api.compareAndSet({
                 collection: area, expectedRevision: expectedRevision,
                 operationId: operationId, records: batchRecords, deleteIds: batchDeletes
               });
               if (result && result.status === 'conflict') {
+                delete pendingOperations[area];
                 remote = await readCloud();
                 const racedConflicts = [];
                 activeBatch.forEach(function (item) {
@@ -611,6 +631,8 @@
                 return { status: 'unverified', pending: countPending(), message: lastError };
               }
               if (result.status !== 'success') {
+                delete pendingOperations[area];
+                persist();
                 throw new Error(result.code || result.message || 'CAS_WRITE_FAILED');
               }
               remote = await readCloud();
