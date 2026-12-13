@@ -1778,8 +1778,11 @@
             return { verified: true, record: stored };
           },
           remove: async (id) => {
-            const deleted = await auth.deleteRecord('Project_Actual_Costs', id);
-            if (!deleted) throw new Error('Penghapusan belum terverifikasi dari server.');
+            const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
+            if (!rows.some(row => String(row.id) === String(id))) throw new Error('Biaya tidak ditemukan di database lokal. Muat ulang data sebelum menghapus.');
+            db.projectActualCosts = rows.filter(row => String(row.id) !== String(id));
+            const synced = await auth.sync(true);
+            if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Penghapusan biaya aktual gagal disinkronkan.');
             const response = await auth.getData();
             const cloudRows = response.data && response.data.projectActualCosts;
             if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
