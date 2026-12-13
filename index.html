@@ -1759,7 +1759,7 @@
       if (!window.__cskProjectCostLedgerMount) {
         window.__cskProjectCostLedgerMount = window.CSKProjectCostLedgerUI.mount(root, {
           canManage: true, canWrite: true, canEdit: true, canDelete: true,
-          getState: () => ({ projects: db.projects || [], costSheets: db.costSheets || [], costs: db.projectActualCosts || [] }),
+          getState: () => ({ projects: db.projects || [], costSheets: db.costSheets || [], costs: db.projectActualCosts || [], suppliers: db.suppliers || [] }),
           save: async (record) => {
             const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
             const index = rows.findIndex(row => String(row.id) === String(record.id));
@@ -1771,7 +1771,7 @@
             const cloudRows = response.data && response.data.projectActualCosts;
             if (!Array.isArray(cloudRows)) throw new Error('Backend tidak mengembalikan Project Actual Costs untuk verifikasi.');
             const stored = cloudRows.find(row => String(row.id) === String(record.id));
-            const fields = ['projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes'];
+            const fields = ['projectId','date','category','source','description','vendor','supplierId','qty','unitPrice','amount','paymentStatus','reference','notes'];
             if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
             db.projectActualCosts = cloudRows;
             renderAll();
