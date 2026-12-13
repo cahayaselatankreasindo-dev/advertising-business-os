@@ -22,6 +22,11 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes('LockService.getScriptLock()'), path + ': payment writes use a script lock');
   assert.match(source, /if \(action === "delete" && role !== "owner"\) throw new Error\("FORBIDDEN_DELETE"\)/, path + ': Team cannot delete shared records through the API');
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
+  assert.match(source, /function buildSupplierIndexes_\(/, path + ': supplier index supports verified supplier references');
+  assert.match(source, /function validateSupplierReferencesForSync_\(/, path + ': material and PO supplier links are validated before merge');
+  assert.match(source, /ACTUAL_COST_SUPPLIER_REQUIRED/, path + ': new vendor actual costs require supplierId');
+  assert.match(source, /PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED/, path + ': PO lines must match the selected supplier');
+  assert.match(source, /supplierId/, path + ': SupplierID is part of persisted procurement schemas');
   assert.match(source, /projectActualCosts: identity\.role === \"owner\" \? readSheetData\(ss, \"Project_Actual_Costs\"\) : \[\]/, path + ': actual project costs are Owner-only on GET');
   assert.match(source, /if \(!identity \|\| identity\.role !== \"owner\"\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes require Owner role');
   assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\"\]/, path + ': Team sync is limited to operational CRM collections');
