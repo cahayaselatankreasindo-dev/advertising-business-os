@@ -10,7 +10,9 @@ function filterMaterials(items,query,status){
   return match&&(status==='all'||String(x.status||'active')===status);
  }).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'id'));
 }
-function supplierLabel(s){return String((s&&s.displayName)|| (s&&s.legalName)||'').trim();}\nfunction eligibleSuppliers(items){return (Array.isArray(items)?items:[]).filter(s=>s&&s.verificationStatus!=='rejected');}\nfunction createDraft(){return {code:'',name:'',grade:'',thickness:'',dimensions:'',unit:'lembar',yieldQty:1,yieldUnit:'lembar',wastePercent:0,supplierId:'',supplierName:'',vendorCost:0,priceSource:'',priceDate:'',priceValidUntil:'',notes:'',status:'active'};}
+function supplierLabel(s){return String((s&&s.displayName)|| (s&&s.legalName)||'').trim();}
+function eligibleSuppliers(items){return (Array.isArray(items)?items:[]).filter(s=>s&&s.verificationStatus!=='rejected');}
+function createDraft(){return {code:'',name:'',grade:'',thickness:'',dimensions:'',unit:'lembar',yieldQty:1,yieldUnit:'lembar',wastePercent:0,supplierId:'',supplierName:'',vendorCost:0,priceSource:'',priceDate:'',priceValidUntil:'',notes:'',status:'active'};}
 function mount(panel,core,options={}){
  if(!panel||!core||typeof core.validateMaterial!=='function')throw Error('Materials UI membutuhkan panel dan CSKMaterials core.');
  if(panel.dataset.materialsMounted==='1')return;
@@ -62,7 +64,8 @@ function mount(panel,core,options={}){
   form.addEventListener('submit',e=>{e.preventDefault();try{
    const data=Object.fromEntries(new FormData(form).entries());
    const supplier=suppliers().find(s=>s.id===data.supplierId);
-   if(data.supplierId&&(!supplier||supplier.verificationStatus==='rejected'))throw Error('Supplier tidak tersedia atau ditolak.');\n   data.supplierName=supplier?supplierLabel(supplier):'';
+   if(data.supplierId&&(!supplier||supplier.verificationStatus==='rejected'))throw Error('Supplier tidak tersedia atau ditolak.');
+   data.supplierName=supplier?supplierLabel(supplier):'';
    data.id=selected||undefined;
    const clean=core.validateMaterial(data,{suppliers:suppliers()});
    if(typeof options.onSave!=='function')throw Error('Callback penyimpanan belum dipasang.');
