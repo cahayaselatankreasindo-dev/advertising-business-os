@@ -320,6 +320,8 @@
             delete queue[area].upserts[id];
             baseline[area] = baseline[area] || Object.create(null);
             baseline[area][id] = stableFingerprint(cloudById[id]);
+            const localIndex = localRows.findIndex(function (row) { return row && String(row.id) === id; });
+            if (localIndex >= 0) localRows[localIndex] = clone(cloudById[id]);
           }
         });
         Object.keys(queue[area].deletes).forEach(function (id) {
@@ -487,13 +489,20 @@
       return prior && stableFingerprint(remoteRecord) === prior ? 'safe' : 'conflict';
     }
     function markApplied(area, id, kind, record, remoteData) {
+      const key = String(id);
+      const current = queue[area].upserts[key];
+      const reconcileLocal = kind === 'upsert' && !!current && stableFingerprint(current) === stableFingerprint(record);
       removeQueueItem(area, id, kind, record);
-      const remoteRecord = byId(remoteData && remoteData[area])[String(id)] || null;
+      const remoteRecord = byId(remoteData && remoteData[area])[key] || null;
       if (kind === 'upsert' && remoteRecord) {
         if (!baseline[area]) baseline[area] = Object.create(null);
-        baseline[area][String(id)] = stableFingerprint(remoteRecord);
+        baseline[area][key] = stableFingerprint(remoteRecord);
+        if (reconcileLocal && Array.isArray(db[area])) {
+          const localIndex = db[area].findIndex(function (row) { return row && String(row.id) === key; });
+          if (localIndex >= 0) db[area][localIndex] = clone(remoteRecord);
+        }
       } else if (kind === 'delete') {
-        if (baseline[area]) delete baseline[area][String(id)];
+        if (baseline[area]) delete baseline[area][key];
       }
       if (!Object.keys(queue[area].upserts).length && !Object.keys(queue[area].deletes).length) {
         delete pendingOperations[area];
@@ -511,11 +520,18 @@
     function applyVerifiedBatch(area, records, deleteIds, remoteSnapshot) {
       const cloudById = byId(remoteSnapshot.data && remoteSnapshot.data[area]);
       records.forEach(function (record) {
+        const id = String(record.id);
+        const current = queue[area].upserts[id];
+        const reconcileLocal = !!current && stableFingerprint(current) === stableFingerprint(record);
         removeQueueItem(area, record.id, 'upsert', record);
-        const cloudRecord = cloudById[String(record.id)];
+        const cloudRecord = cloudById[id];
         if (cloudRecord) {
           if (!baseline[area]) baseline[area] = Object.create(null);
-          baseline[area][String(record.id)] = stableFingerprint(cloudRecord);
+          baseline[area][id] = stableFingerprint(cloudRecord);
+          if (reconcileLocal && Array.isArray(db[area])) {
+            const localIndex = db[area].findIndex(function (row) { return row && String(row.id) === id; });
+            if (localIndex >= 0) db[area][localIndex] = clone(cloudRecord);
+          }
         }
       });
       deleteIds.forEach(function (id) {
