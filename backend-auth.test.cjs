@@ -22,11 +22,10 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.ok(source.includes('LockService.getScriptLock()'), path + ': payment writes use a script lock');
   assert.match(source, /if \(action === "delete" && role !== "owner"\) throw new Error\("FORBIDDEN_DELETE"\)/, path + ': Team cannot delete shared records through the API');
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
-  assert.match(source, /projectActualCosts: readSheetData\(ss, \"Project_Actual_Costs\"\)/, path + ': actual project costs are available to authorized Team users');
-  assert.match(source, /if \(!identity \|\| \[\"owner\",\"team\"\]\.indexOf\(identity\.role\) < 0\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes require an authenticated role');
-  assert.ok(source.includes('FORBIDDEN_ACTUAL_COST_EDIT'), path + ': Team cannot change existing actual-cost records');
-  assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\",\"projectActualCosts\"\]/, path + ': Team may add actual costs through the guarded collection');
-  assert.match(source.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/)[0], /projectActualCosts: data\.projectActualCosts \|\| \[\]/, path + ': Team can read the project-cost ledger');
+  assert.match(source, /projectActualCosts: identity\.role === \"owner\" \? readSheetData\(ss, \"Project_Actual_Costs\"\) : \[\]/, path + ': actual project costs are Owner-only on GET');
+  assert.match(source, /if \(!identity \|\| identity\.role !== \"owner\"\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes require Owner role');
+  assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\"\]/, path + ': Team sync is limited to operational CRM collections');
+  assert.doesNotMatch(source.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/)[0], /projectActualCosts/, path + ': Team GET excludes project actual costs');
   assert.match(source, /CacheService\.getScriptCache\(\)/, path + ': sessions and login throttling use server cache');
   assert.match(source, /CSK_LOGIN_MAX_FAILURES_\s*=\s*5/, path + ': failed logins are rate-limited');
   assert.match(source, /CSK_SESSION_TTL_SECONDS_\s*=\s*1800/, path + ': sessions have a bounded lifetime');
@@ -168,9 +167,9 @@ assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
 assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', projectActualCosts: []
 }), true, 'Owner may write Project Actual Costs');
-assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', projectActualCosts: []
-}), true, 'Team may sync actual project costs');
+}), /FORBIDDEN_COLLECTION:projectActualCosts/, 'Team cannot sync actual project costs');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', suppliers: []
 }), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
@@ -209,8 +208,8 @@ const roleData = {
   suppliers: [9], quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
 };
 const teamData = roleSandbox.filterData(roleData, 'team');
-assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projectActualCosts', 'projects']);
-assert.deepEqual(teamData.projectActualCosts, [8], 'Team can read actual project costs');
+assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(teamData.projectActualCosts, undefined, 'Team cannot read actual project costs');
 assert.equal(teamData.suppliers, undefined, 'Team does not receive Supplier Master data');
 assert.equal(teamData.invoices, undefined, 'Team does not receive commercial invoices');
 assert.equal(teamData.quotations, undefined, 'Team does not receive commercial quotations');
@@ -227,10 +226,10 @@ assert.ok(rootAuthorize && rootFilter, 'root deployment copy exposes both role g
 vm.runInNewContext(rootAuthorize[0] + '\nthis.authorizePayload = cskAssertPayloadAllowed_;', rootRoleSandbox);
 vm.runInNewContext(rootFilter[0] + '\nthis.filterData = cskFilterDataForRole_;', rootRoleSandbox);
 assert.equal(rootRoleSandbox.authorizePayload({ role: 'owner' }, { action: 'sync_all', projectActualCosts: [] }), true);
-assert.equal(rootRoleSandbox.authorizePayload({ role: 'team' }, { action: 'sync_all', projectActualCosts: [] }), true);
+assert.throws(() => rootRoleSandbox.authorizePayload({ role: 'team' }, { action: 'sync_all', projectActualCosts: [] }), /FORBIDDEN_COLLECTION:projectActualCosts/);
 const rootTeamData = rootRoleSandbox.filterData({ leads: [1], clients: [2], projects: [3], projectActualCosts: [8] }, 'team');
-assert.deepEqual(Object.keys(rootTeamData).sort(), ['clients', 'lastSynced', 'leads', 'projectActualCosts', 'projects']);
-assert.deepEqual(rootTeamData.projectActualCosts, [8]);
+assert.deepEqual(Object.keys(rootTeamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.equal(rootTeamData.projectActualCosts, undefined);
 
 
 const actualCostRows = [{
@@ -253,12 +252,24 @@ vm.runInNewContext(
 const existingCost = actualCostState.rows[0];
 assert.throws(() => actualCostSandbox.mergeActualCosts({}, [{
   ...existingCost, description: 'Tampered by Team'
-}], { role: 'team' }), /FORBIDDEN_ACTUAL_COST_EDIT/, 'Team cannot edit existing actual-cost records');
-const addedByTeam = actualCostSandbox.mergeActualCosts({}, [
-  existingCost,
-  { id: 'AC-TEAM-NEW', projectId: 'P-1', date: '2026-12-13', category: 'Material',
-    source: 'internal', description: 'Team entry', vendor: '', qty: 2, unitPrice: 15,
-    amount: 30, paymentStatus: 'unpaid', reference: '', notes: '' }
-], { role: 'team' });
-assert.equal(addedByTeam.length, 2, 'Team may append a new actual-cost record');
-assert.equal(addedByTeam[0].id, 'AC-EXISTING', 'Existing row remains unchanged during Team sync');
+}], { role: 'team' }), /FORBIDDEN_PROJECT_ACTUAL_COSTS/, 'Team cannot write any actual-cost record');
+const newOwnerCost = actualCostSandbox.mergeActualCosts({}, [{
+  id: 'AC-OWNER-NEW', projectId: 'P-1', date: '2026-12-13', category: 'Material',
+  source: 'internal', description: 'Owner entry', vendor: '', qty: 2, unitPrice: 15,
+  amount: 30, paymentStatus: 'unpaid', reference: '', notes: '',
+  createdAt: '1999-01-01T00:00:00.000Z'
+}], { role: 'owner' });
+assert.equal(newOwnerCost[0].createdAt === '1999-01-01T00:00:00.000Z', false, 'new createdAt is server-managed');
+const beforeCreatedAt = actualCostState.rows[0].createdAt;
+const updatedOwnerCost = actualCostSandbox.mergeActualCosts({}, [{
+  ...existingCost, description: 'Owner update', createdAt: '1999-01-01T00:00:00.000Z'
+}], { role: 'owner' });
+assert.equal(updatedOwnerCost[0].createdAt, beforeCreatedAt, 'existing createdAt is immutable');
+for (const projectId of ['constructor', 'toString', '__proto__']) {
+  assert.throws(() => actualCostSandbox.mergeActualCosts({}, [{
+    id: 'AC-RESERVED-' + projectId, projectId, date: '2026-12-13', category: 'Material',
+    source: 'internal', description: 'Reserved key', vendor: '', qty: 1, unitPrice: 1,
+    amount: 1, paymentStatus: 'unpaid', reference: '', notes: ''
+  }], { role: 'owner' }), /PROJECT_NOT_FOUND/, 'prototype-bearing project IDs are rejected: ' + projectId);
+}
+console.log('Project Actual Costs Owner-only, server timestamps, and safe project ID checks passed.');
