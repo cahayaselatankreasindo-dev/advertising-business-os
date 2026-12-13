@@ -595,9 +595,15 @@ eq(teamActualCost.status, 'error', 'RBAC: Tim tidak dapat menulis actual cost');
 eq(teamActualCost.code, 'FORBIDDEN_COLLECTION:projectActualCosts', 'RBAC: backend memberi alasan penolakan biaya aktual');
 eq(Object.prototype.hasOwnProperty.call(callDoGet(TEAM_SESSION).data, 'projectActualCosts'), false, 'GET Tim tetap tidak mengembalikan biaya aktual');
 
-const ownerActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-OWNER-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong Owner', qty:1, unitPrice:50000, paymentStatus:'paid' }] }, OWNER_SESSION);
+const ownerActualCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-OWNER-1', projectId:'P1', date:'2026-12-13', category:'Jasa produksi', source:'internal', description:'Jasa potong Owner', qty:1, unitPrice:50000, paymentStatus:'paid', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
 eq(ownerActualCost.status, 'success', 'RBAC: Owner dapat menyimpan actual cost');
-eq(callDoGet(OWNER_SESSION).data.projectActualCosts.some(x => x.id === 'ACT-OWNER-1'), true, 'Owner actual cost dapat diverifikasi melalui GET');
+const ownerActualCostReadback = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-OWNER-1');
+eq(!!ownerActualCostReadback, true, 'Owner actual cost dapat diverifikasi melalui GET');
+eq(ownerActualCostReadback.createdAt !== '1999-01-01T00:00:00.000Z', true, 'new actual cost creation timestamp is server-managed');
+const originalActualCreatedAt = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt;
+const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
+eq(stableActualUpdate.status, 'success', 'existing actual cost can be updated');
+eq(callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt, originalActualCreatedAt, 'existing actual cost createdAt is immutable');
 const financeAfterActualCost = sheets['Finance'].rows.length;
 eq(financeAfterActualCost, financeBeforeTeam, 'actual cost paid/unpaid tidak otomatis menulis Finance');
 const crossProjectOverwrite = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Hijack', vendor:'Vendor', qty:1, unitPrice:1 }] }, OWNER_SESSION);
@@ -606,6 +612,10 @@ const invalidVendorCost = callDoPost({ action:'sync_all', projectActualCosts:[{ 
 eq(invalidVendorCost.code, 'ACTUAL_COST_VENDOR_REQUIRED', 'actual cost vendor wajib diisi untuk source vendor');
 const invalidDateCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-DATE', projectId:'P1', date:'2026-02-30', category:'Material', source:'internal', description:'Bad date', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(invalidDateCost.code, 'INVALID_ACTUAL_COST_DATE', 'actual cost menolak tanggal kalender yang tidak valid');
+['constructor','toString','__proto__'].forEach(function(projectId,index){
+ const result=callDoPost({action:'sync_all',projectActualCosts:[{id:'ACT-RESERVED-'+index,projectId:projectId,date:'2026-12-13',category:'Material',source:'internal',description:'Orphan test',qty:1,unitPrice:1}]},OWNER_SESSION);
+ eq(result.code,'PROJECT_NOT_FOUND','reserved prototype key is not a valid project ID: '+projectId);
+});
 
 const forbiddenSync = callDoPost({ action: 'sync_all', finance: [{ id: 'HACK-FIN', amount: 999999 }] }, TEAM_SESSION);
 eq(forbiddenSync.status, 'error', 'RBAC: Tim tidak dapat mengirim Finance');
