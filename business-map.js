@@ -387,10 +387,11 @@
     return Math.round((number + Number.EPSILON) * 100) / 100;
   }
 
-  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments) {
+  function buildProjectProfitability(projects, costSheets, projectCosts, invoices, payments, legacyProjectCosts) {
     const projectRows = Array.isArray(projects) ? projects : [];
     const hppRows = Array.isArray(costSheets) ? costSheets : [];
     const costRows = Array.isArray(projectCosts) ? projectCosts : [];
+    const legacyCostRows = Array.isArray(legacyProjectCosts) ? legacyProjectCosts : [];
     const invoiceRows = Array.isArray(invoices) ? invoices : [];
     const paymentRows = Array.isArray(payments) ? payments : [];
 
@@ -435,9 +436,13 @@
     }
 
     function costsForProject(projectId) {
-      const matching = costRows.filter(function (row) {
+      const currentMatching = costRows.filter(function (row) {
         return row && String(row.projectId || '').trim() === projectId;
       });
+      const useLegacy = currentMatching.length === 0;
+      const matching = useLegacy ? legacyCostRows.filter(function (row) {
+        return row && String(row.projectId || '').trim() === projectId;
+      }) : currentMatching;
       const idCounts = new Map();
       matching.forEach(function (row) {
         const id = String(row.id || '').trim();
@@ -479,6 +484,7 @@
         count: count,
         invalidCount: invalidCount,
         duplicateCount: duplicateIds.size,
+        source: matching.length ? (useLegacy ? 'legacy_read_only' : 'current_actual_costs') : 'none',
         categories: Object.keys(categories).sort().map(function (category) {
           return { category: category, amount: categories[category] };
         })
@@ -578,7 +584,7 @@
       const projectValue = safePositiveMoney(project && project.value);
       const hpp = projectId ? latestHpp(projectId) : null;
       const costs = projectId ? costsForProject(projectId) : {
-        total: 0, count: 0, invalidCount: 0, duplicateCount: 0, categories: []
+        total: 0, count: 0, invalidCount: 0, duplicateCount: 0, source: 'none', categories: []
       };
       const invoice = projectId ? invoiceAndCashForProject(projectId) : {
         invoiceTotal: 0, invoiceCount: 0, cashReceived: 0,
@@ -594,7 +600,8 @@
       const warnings = [];
       if (contractValue === null) warnings.push('Nilai proyek atau invoice terbit belum tersedia.');
       if (!hpp) warnings.push('HPP tersimpan belum tersedia.');
-      if (!costs.count) warnings.push('Belum ada biaya aktual yang tercatat pada Project Cost Ledger.');
+      if (!costs.count) warnings.push('Belum ada biaya aktual yang tercatat pada Project Cost Ledger atau arsip lama.');
+      if (costs.source === 'legacy_read_only') warnings.push('Biaya berasal dari arsip Project_Costs read-only; belum ada entri baru pada Project Cost Ledger.');
       if (hpp && hpp.materialTotal > 0) warnings.push('HPP material adalah estimasi; pemakaian aktual belum direkonsiliasi dengan ledger inventory.');
       if (costs.invalidCount || costs.duplicateCount) warnings.push('Project Cost Ledger memiliki baris invalid atau ID duplikat yang dikecualikan.');
       if (invoice.invalidInvoiceCount || invoice.duplicateInvoiceCount || invoice.invalidPaymentCount ||
@@ -613,6 +620,7 @@
         estimatedMarginPct: estimatedMarginPct,
         recordedCost: costs.total,
         recordedCostCount: costs.count,
+        costSource: costs.source,
         recordedCostBalance: recordedCostBalance,
         invalidCostCount: costs.invalidCount,
         duplicateCostCount: costs.duplicateCount,
@@ -740,7 +748,8 @@
     const invoiceAging = buildInvoiceAging(source.invoices, source.invoicePayments, today);
     // Actual profitability uses only the current writable collection. Legacy Project_Costs stays a read-only archive and is never treated as current incurred cost.
     const actualCostSource = Array.isArray(source.projectActualCosts) ? source.projectActualCosts : [];
-    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments);
+    const legacyCostSource = Array.isArray(source.projectCosts) ? source.projectCosts : [];
+    const projectProfitability = buildProjectProfitability(source.projects, source.costSheets, actualCostSource, source.invoices, source.invoicePayments, legacyCostSource);
     const campaigns = groupCampaigns(marketing);
     const zeroLeadCampaigns = campaigns.filter(function (campaign) { return campaign.spent > 0 && campaign.reportedLeads === 0; });
     const diagnostics = [];
