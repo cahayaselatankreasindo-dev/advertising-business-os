@@ -35,3 +35,8 @@ test('supplier adapter uses legal/display names and excludes rejected suppliers'
  assert.equal(ui.supplierLabel(suppliers[1]),'CV Vendor Dua');
  assert.deepEqual(ui.eligibleSuppliers(suppliers).map(s=>s.id),['S1','S2']);
 });
+
+test('supplier labels fall back to legal name when display name is empty',()=>{
+ assert.equal(ui.supplierLabel({id:'S2',displayName:'',legalName:'CV Supplier Legal',verificationStatus:'pending'}),'CV Supplier Legal');
+ assert.equal(ui.eligibleSuppliers([{id:'S2',verificationStatus:'pending'},{id:'S3',verificationStatus:'rejected'}]).length,1);
+});
