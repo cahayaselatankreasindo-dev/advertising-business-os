@@ -520,8 +520,9 @@ test('Business Map reads current Project Actual Costs and handles decimal amount
   assert.equal(row.legacyArchivedCostCount, 1, 'legacy archive is disclosed separately');
   assert.equal(row.costSource, 'current_actual_costs');
   const oldProject = result.projectProfitability.projects.find(x => x.projectId === 'P-OLD');
-  assert.equal(oldProject.recordedCost, 125000, 'legacy fallback is applied per project when no current rows exist');
-  assert.equal(oldProject.costSource, 'legacy_read_only');
+  assert.equal(oldProject.recordedCost, 0, 'legacy archive is not treated as current actual cost');
+  assert.equal(oldProject.costSource, 'none');
+  assert.equal(oldProject.legacyArchivedCostCount, 1);
   const legacyOnly = businessMap.calculateMetrics({
     leads: [], finance: [], marketingSpend: [],
     projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }],
@@ -529,6 +530,7 @@ test('Business Map reads current Project Actual Costs and handles decimal amount
     projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }],
     invoices: [], invoicePayments: []
   }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
-  assert.equal(legacyOnly.projectProfitability.projects[0].recordedCost, 999999, 'legacy archive remains visible when no current ledger rows exist');
-  assert.equal(legacyOnly.projectProfitability.projects[0].costSource, 'legacy_read_only');
+  assert.equal(legacyOnly.projectProfitability.projects[0].recordedCost, 0, 'legacy archive is not included in actual costs');
+  assert.equal(legacyOnly.projectProfitability.projects[0].costSource, 'none');
+  assert.equal(legacyOnly.projectProfitability.projects[0].legacyArchivedCostCount, 1);
 });
