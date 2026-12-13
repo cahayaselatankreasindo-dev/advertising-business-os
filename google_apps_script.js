@@ -491,7 +491,12 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
     projects.forEach(function(project) { projectIds[String(project.id || "").trim()] = true; });
     var existing = readSheetData(ss, "Project_Actual_Costs");
     var existingById = {};
-    existing.forEach(function(row) { existingById[String(row.id)] = row; });
+    existing.forEach(function(row) {
+      var existingId = String(row.id || "").trim();
+      if (!existingId) return;
+      if (existingById[existingId]) throw new Error("DUPLICATE_EXISTING_ACTUAL_COST_ID");
+      existingById[existingId] = row;
+    });
     var seen = {};
     var now = new Date().toISOString();
     var normalized = records.map(function(input, index) {
@@ -523,20 +528,30 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       var notes = String(input.notes || "").trim();
       if (!description || description.length > 240 || vendor.length > 160 || reference.length > 120 || notes.length > 1000) throw new Error("INVALID_ACTUAL_COST_TEXT");
       if (source === "vendor" && !vendor) throw new Error("ACTUAL_COST_VENDOR_REQUIRED");
-      if (typeof input.qty === "boolean" || typeof input.unitPrice === "boolean" || (input.amount !== undefined && typeof input.amount === "boolean")) throw new Error("INVALID_ACTUAL_COST_NUMBER");
+      if (input.qty === null || input.qty === undefined || input.qty === "" ||
+          input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ||
+          typeof input.qty === "boolean" || typeof input.unitPrice === "boolean" ||
+          (typeof input.qty === "string" && !input.qty.trim()) ||
+          (typeof input.unitPrice === "string" && !input.unitPrice.trim()) ||
+          (input.amount !== undefined && typeof input.amount === "boolean")) throw new Error("INVALID_ACTUAL_COST_NUMBER");
       var qty = Number(input.qty);
       var unitPrice = Number(input.unitPrice);
       if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9 || !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e12) throw new Error("INVALID_ACTUAL_COST_NUMBER");
       var amount = Math.round((qty * unitPrice + Number.EPSILON) * 100) / 100;
       if (!Number.isFinite(amount) || amount > 1e12) throw new Error("INVALID_ACTUAL_COST_AMOUNT");
       if (input.amount !== undefined && input.amount !== null && input.amount !== "" && Number(input.amount) !== amount) throw new Error("ACTUAL_COST_AMOUNT_MISMATCH");
-      return {
+      var normalizedRow = {
         id: id, projectId: projectId, date: date, category: category, source: source,
         description: description, vendor: vendor, qty: qty, unitPrice: unitPrice,
-        amount: amount, paymentStatus: paymentStatus, reference: reference, notes: notes,
-        createdAt: String(input.createdAt || (previous && previous.createdAt) || now),
-        updatedAt: now
+        amount: amount, paymentStatus: paymentStatus, reference: reference, notes: notes
       };
+      var contentFields = Object.keys(normalizedRow).filter(function(field) { return field !== "id"; });
+      var unchanged = !!previous && contentFields.every(function(field) {
+        return String(previous[field] == null ? "" : previous[field]) === String(normalizedRow[field] == null ? "" : normalizedRow[field]);
+      });
+      normalizedRow.createdAt = String(input.createdAt || (previous && previous.createdAt) || now);
+      normalizedRow.updatedAt = unchanged ? String(previous.updatedAt || now) : now;
+      return normalizedRow;
     });
     return mergeSheet(ss, "Project_Actual_Costs", normalized);
   } finally {
