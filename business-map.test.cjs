@@ -517,6 +517,7 @@ test('Business Map reads current Project Actual Costs and handles decimal amount
   assert.ok(row, 'project profitability row exists');
   assert.equal(row.recordedCost, 75000.63);
   assert.notEqual(row.recordedCost, 999999, 'legacy archive is not double-counted when current costs exist');
+  assert.equal(row.legacyArchivedCostCount, 1, 'legacy archive is disclosed separately');
   assert.equal(row.costSource, 'current_actual_costs');
   const oldProject = result.projectProfitability.projects.find(x => x.projectId === 'P-OLD');
   assert.equal(oldProject.recordedCost, 125000, 'legacy fallback is applied per project when no current rows exist');
