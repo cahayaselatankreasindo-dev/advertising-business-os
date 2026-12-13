@@ -78,6 +78,10 @@ var FIELD_MAP = {
     headers: ["ID", "Nama", "Satuan", "HargaSatuan", "UpdatedAt"],
     fields: ["id", "name", "unit", "unitPrice", "updatedAt"]
   },
+  Suppliers: {
+    headers: ["ID","NamaBadanUsaha","NamaTampilan","Kategori","ProdukJasa","SpesifikasiTeknis","PIC","Telepon","Email","SumberKontak","Lokasi","CakupanPengiriman","MOQ","LeadTimeHari","SyaratPembayaran","SyaratPengiriman","CatatanKualitas","RiwayatCacat","TanggalOrderTerakhir","ReferensiProyek","PICInternal","StatusVerifikasi","SumberVerifikasi","DiverifikasiOleh","TanggalVerifikasi","TinjauanBerikutnya","ReferensiBukti","Catatan","UpdatedAt"],
+    fields: ["id","legalName","displayName","category","productService","technicalSpec","contactPerson","phone","email","contactSource","location","deliveryCoverage","moq","leadTimeDays","paymentTerms","freightTerms","qualityNotes","defectHistory","lastOrderDate","projectReference","internalOwner","verificationStatus","verificationSource","verifiedBy","lastVerifiedAt","nextReviewDate","evidenceReference","notes","updatedAt"]
+  },
   Cost_Sheets: {
     headers: ["ID", "ProjectID", "NamaProyek", "ItemsJSON", "MaterialTotal", "TenagaKerja", "BiayaLain", "Margin", "TotalHPP", "HargaPenawaran", "EstimasiLaba", "UpdatedAt"],
     fields: ["id", "projectId", "projectName", "itemsJson", "materialTotal", "labor", "other", "margin", "total", "price", "profit", "updatedAt"]
@@ -244,6 +248,7 @@ function setupSheet() {
   const marketingHeaders = ["ID", "Tanggal", "Platform", "Kampanye", "Budget", "Terpakai", "LeadsDihasilkan", "Catatan"];
   ensureSheet(ss, "Marketing_Spend", marketingHeaders);
   ensureSheet(ss, "Materials", FIELD_MAP.Materials.headers);
+  ensureSheet(ss, "Suppliers", FIELD_MAP.Suppliers.headers);
   ensureSheet(ss, "Cost_Sheets", FIELD_MAP.Cost_Sheets.headers);
   ensureSheet(ss, "Services", FIELD_MAP.Services.headers);
   ensureSheet(ss, "Purchase_Orders", FIELD_MAP.Purchase_Orders.headers);
@@ -705,6 +710,7 @@ function doPost(e) {
         if (payload.memory)         mergeSummary.Memory          = mergeSheet(ss, "Memory", payload.memory);
         if (payload.marketingSpend) mergeSummary.Marketing_Spend = mergeSheet(ss, "Marketing_Spend", payload.marketingSpend);
         if (payload.materials)      mergeSummary.Materials       = mergeSheet(ss, "Materials", payload.materials);
+        if (payload.suppliers)      mergeSummary.Suppliers       = mergeSheet(ss, "Suppliers", payload.suppliers);
         if (payload.costSheets) mergeSummary.Cost_Sheets = mergeSheet(ss, "Cost_Sheets", payload.costSheets.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
         if (payload.services) mergeSummary.Services = mergeSheet(ss, "Services", payload.services);
         if (payload.purchaseOrders) mergeSummary.Purchase_Orders = mergeSheet(ss, "Purchase_Orders", payload.purchaseOrders.map(function(x){ var y = Object.assign({}, x); y.itemsJson = JSON.stringify(x.items || []); return y; }));
@@ -1063,14 +1069,23 @@ function cskAssertPayloadAllowed_(identity, payload) {
         Object.prototype.hasOwnProperty.call(payload, "projectCosts")) {
       throw new Error("LEGACY_COST_DATA_READ_ONLY");
     }
-    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
+    var ownerCollections = ["leads","clients","projects","finance","memory","marketingSpend","materials","suppliers","costSheets","services","purchaseOrders","quotationSnapshots","quotations","invoices"];
     var teamCollections = ["leads","clients","projects"];
     var allowed = role === "owner" ? ownerCollections : teamCollections;
+    var controlKeys = ["action", "sessionId"];
     Object.keys(payload).forEach(function(key) {
-      if (ownerCollections.indexOf(key) >= 0 && allowed.indexOf(key) < 0) throw new Error("FORBIDDEN_COLLECTION:" + key);
+      if (controlKeys.indexOf(key) >= 0) return;
+      if (ownerCollections.indexOf(key) < 0) throw new Error("UNKNOWN_COLLECTION:" + key);
+      if (allowed.indexOf(key) < 0) throw new Error("FORBIDDEN_COLLECTION:" + key);
     });
     allowed.forEach(function(key) {
-      if (Object.prototype.hasOwnProperty.call(payload, key) && !Array.isArray(payload[key])) throw new Error("INVALID_COLLECTION:" + key);
+      if (!Object.prototype.hasOwnProperty.call(payload, key)) return;
+      if (!Array.isArray(payload[key])) throw new Error("INVALID_COLLECTION:" + key);
+      payload[key].forEach(function(item, index) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          throw new Error("INVALID_RECORD:" + key + ":" + index);
+        }
+      });
     });
     return true;
   }
