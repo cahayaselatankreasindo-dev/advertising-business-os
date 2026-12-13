@@ -1769,37 +1769,21 @@
             if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Sinkronisasi biaya aktual gagal.');
             const response = await auth.getData();
             const cloudRows = response.data && response.data.projectActualCosts;
-            if (!response.revisions || typeof response.revisions.projectActualCosts !== 'string' || !Array.isArray(cloudRows)) {
-              throw new Error('Backend belum menyediakan revision CAS dan read-back Project Actual Costs.');
-            }
+            if (!Array.isArray(cloudRows)) throw new Error('Backend tidak mengembalikan Project Actual Costs untuk verifikasi.');
             const stored = cloudRows.find(row => String(row.id) === String(record.id));
             const fields = ['projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes'];
-            if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) {
-              throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
-            }
-            if (typeof auth.mergeSnapshot !== 'function' || !auth.mergeSnapshot(response)) {
-              throw new Error('Snapshot Project Actual Costs gagal digabungkan ke database aplikasi.');
-            }
-            const mergedRecord = (db.projectActualCosts || []).find(row => String(row.id) === String(record.id));
+            if (!stored || fields.some(field => String(stored[field] == null ? '' : stored[field]) !== String(record[field] == null ? '' : record[field]))) throw new Error('Biaya belum cocok dengan data server. Periksa koneksi sebelum mengulang.');
+            db.projectActualCosts = cloudRows;
             renderAll();
-            return { verified: true, record: mergedRecord || stored };
+            return { verified: true, record: stored };
           },
           remove: async (id) => {
-            const rows = Array.isArray(db.projectActualCosts) ? db.projectActualCosts : [];
-            db.projectActualCosts = rows.filter(row => String(row.id) !== String(id));
-            const synced = await auth.sync(true);
-            if (!synced) throw new Error(db.settings && db.settings.lastSyncError || 'Penghapusan biaya aktual gagal disinkronkan.');
+            const deleted = await auth.deleteRecord('Project_Actual_Costs', id);
+            if (!deleted) throw new Error('Penghapusan belum terverifikasi dari server.');
             const response = await auth.getData();
             const cloudRows = response.data && response.data.projectActualCosts;
-            if (!response.revisions || typeof response.revisions.projectActualCosts !== 'string' || !Array.isArray(cloudRows)) {
-              throw new Error('Backend belum menyediakan revision CAS dan read-back Project Actual Costs.');
-            }
-            if (cloudRows.some(row => String(row.id) === String(id))) {
-              throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
-            }
-            if (typeof auth.mergeSnapshot !== 'function' || !auth.mergeSnapshot(response)) {
-              throw new Error('Snapshot Project Actual Costs gagal digabungkan ke database aplikasi.');
-            }
+            if (!Array.isArray(cloudRows) || cloudRows.some(row => String(row.id) === String(id))) throw new Error('Penghapusan belum terverifikasi pada Project Actual Costs.');
+            db.projectActualCosts = cloudRows;
             renderAll();
             return { verified: true };
           },
