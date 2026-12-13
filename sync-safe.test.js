@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const SafeSync = require('./sync-safe.js');
+const businessMap = require('./business-map.js');
 
 function makeStorage() {
   const values = new Map();
@@ -109,6 +110,50 @@ async function run() {
     const ownerARestart = makeEngine(storage, api);
     ownerARestart.init(ownerDb, 'owner', 'owner-a@example.test');
     assert.equal(ownerARestart.countPending(), 1, 'the original account queue survives reload');
+  }
+
+  // Project Actual Costs replicate to another device and feed HPP/Business Map from the same current collection.
+  {
+    const remoteData = {
+      leads: [], clients: [],
+      projects: [{ id: 'P-1', title: 'Booth Alpha', status: 'ongoing', value: 200000, deadline: '2026-12-31' }],
+      finance: [], memory: [], marketingSpend: [], materials: [], suppliers: [],
+      projectActualCosts: [],
+      costSheets: [{ id: 'HPP-1', projectId: 'P-1', materialTotal: 50000, labor: 20000, other: 5000, total: 75000, updatedAt: '2026-12-01T00:00:00.000Z' }],
+      services: [], purchaseOrders: [], quotationSnapshots: [], quotations: [], invoices: [],
+      invoicePayments: [], legacyCostings: [],
+      projectCosts: [{ id: 'OLD-COST', projectId: 'P-1', amount: 90000 }]
+    };
+    const api = makeApi(remoteData, 'owner');
+    const deviceA = makeDb();
+    const engineA = makeEngine(makeStorage(), api);
+    engineA.init(deviceA, 'owner', 'owner@example.test');
+    engineA.merge(await api.getSnapshot(), deviceA, 'owner');
+    const actualCost = {
+      id: 'PCOST-1', projectId: 'P-1', date: '2026-12-13', category: 'Material',
+      source: 'internal', description: 'Acrylic 5 mm', vendor: '', qty: 2,
+      unitPrice: 15000, amount: 30000, paymentStatus: 'unpaid',
+      reference: '', notes: '', createdAt: '2026-12-13T00:00:00.000Z',
+      updatedAt: '2026-12-13T00:00:00.000Z'
+    };
+    deviceA.projectActualCosts.push(actualCost);
+    engineA.track(deviceA, 'owner');
+    assert.equal((await engineA.flush()).status, 'verified', 'Device A commits actual cost with CAS and read-back');
+
+    const deviceB = makeDb();
+    const engineB = makeEngine(makeStorage(), api);
+    engineB.init(deviceB, 'owner', 'owner@example.test');
+    engineB.merge(await api.getSnapshot(), deviceB, 'owner');
+    assert.equal(deviceB.projectActualCosts.length, 1, 'Device B receives the committed actual-cost row');
+    assert.equal(deviceB.projectActualCosts[0].id, 'PCOST-1');
+    const metrics = businessMap.calculateMetrics(deviceB, {
+      startDate: '2026-12-01', endDate: '2026-12-13', today: '2026-12-13'
+    });
+    const project = metrics.projectProfitability.find(row => row.projectId === 'P-1');
+    assert.equal(project.recordedCost, 30000, 'Business Map reads the synced Project Actual Costs collection');
+    assert.equal(project.hpp.total, 75000, 'HPP remains the saved cost-sheet estimate');
+    assert.equal(project.recordedCostBalance, 170000, 'actual-cost balance updates from the same synced row');
+    assert.equal(project.legacyArchivedCostCount, 1, 'legacy Project_Costs is shown only as an archive, not double-counted');
   }
 
   // Cloud conflicts are surfaced and can be resolved in either direction.
