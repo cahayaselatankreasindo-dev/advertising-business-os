@@ -67,3 +67,22 @@ test('existing supplier relationship cannot be silently removed',()=>{
  const h=harness({Suppliers:[verified],Materials:[Object.assign({},material)]});
  assert.throws(()=>h.validate({materials:[{id:'MAT-1',name:'Akrilik 3 mm',unit:'lembar',unitPrice:150000}]}),/SUPPLIER_LINK_IMMUTABLE:materials/);
 });
+
+test('new vendor actual costs require an existing verified supplier before any merge',()=>{
+ const h=harness({Suppliers:[verified]});
+ const cost={id:'ACT-NEW',projectId:'P-1',source:'vendor',vendor:'Vendor A',supplierId:'SUP-1'};
+ assert.doesNotThrow(()=>h.validate({projectActualCosts:[cost]}));
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},cost,{supplierId:''})]}),/ACTUAL_COST_SUPPLIER_REQUIRED/);
+ assert.throws(()=>h.validate({suppliers:[pending],projectActualCosts:[Object.assign({},cost,{supplierId:'SUP-2'})]}),/ACTUAL_COST_SUPPLIER_NOT_VERIFIED/);
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},cost,{supplierId:'SUP-X'})]}),/ACTUAL_COST_SUPPLIER_NOT_FOUND/);
+});
+
+test('actual cost supplier link and project identity cannot be reassigned or removed',()=>{
+ const old={id:'ACT-OLD',projectId:'P-1',source:'vendor',vendor:'Vendor A',supplierId:'SUP-1'};
+ const h=harness({Suppliers:[verified,pending],Project_Actual_Costs:[old]});
+ assert.doesNotThrow(()=>h.validate({projectActualCosts:[Object.assign({},old,{notes:'Edit notes'})]}));
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{supplierId:''})]}),/ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE/);
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{supplierId:'SUP-2'})]}),/ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE/);
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{source:'internal',supplierId:''})]}),/ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE/);
+ assert.throws(()=>h.validate({projectActualCosts:[Object.assign({},old,{projectId:'P-2'})]}),/ACTUAL_COST_PROJECT_IMMUTABLE/);
+});
