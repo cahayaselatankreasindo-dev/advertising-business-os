@@ -1104,6 +1104,7 @@ function cskFilterDataForRole_(data, role) {
     leads: data.leads || [],
     clients: data.clients || [],
     projects: data.projects || [],
+    projectActualCosts: data.projectActualCosts || [],
     lastSynced: data.lastSynced || new Date().toISOString()
   };
 }
