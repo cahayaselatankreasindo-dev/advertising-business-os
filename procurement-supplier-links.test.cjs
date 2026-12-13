@@ -1,0 +1,69 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+
+const source=fs.readFileSync('./google_apps_script.js','utf8');
+function extract(name){
+ const match=source.match(new RegExp('function '+name+'\\([\\s\\S]*?\\n\\}'));
+ assert.ok(match,'backend helper exists: '+name);
+ return match[0];
+}
+function harness(seed){
+ const sheets=seed||{};
+ const sandbox={readSheetData(_ss,name){return sheets[name]||[];}};
+ vm.runInNewContext([
+  extract('buildSupplierIndexes_'),
+  extract('assertSupplierReference_'),
+  extract('validateSupplierReferencesForSync_'),
+  'this.validateSupplierReferencesForSync_=validateSupplierReferencesForSync_;'
+ ].join('\n'),sandbox);
+ return {validate:payload=>sandbox.validateSupplierReferencesForSync_({},payload)};
+}
+const verified={id:'SUP-1',legalName:'PT Vendor A',displayName:'Vendor A',verificationStatus:'verified'};
+const pending={id:'SUP-2',legalName:'PT Vendor B',displayName:'Vendor B',verificationStatus:'pending'};
+const material={id:'MAT-1',name:'Akrilik 3 mm',unit:'lembar',unitPrice:150000,supplierId:'SUP-1'};
+function order(overrides={}) {
+ return Object.assign({id:'PO-1',projectId:'P-1',projectName:'Booth Alpha',supplier:'Vendor A',supplierId:'SUP-1',date:'2026-12-13',items:[
+  {materialId:'MAT-1',supplierId:'SUP-1',name:'Akrilik 3 mm',unit:'lembar',qty:2,unitPrice:150000,subtotal:300000}
+ ],total:300000,status:'draft'},overrides);
+}
+
+test('new materials and purchase orders accept verified Supplier Master IDs',()=>{
+ const h=harness({Suppliers:[verified]});
+ assert.doesNotThrow(()=>h.validate({materials:[Object.assign({},material,{id:'MAT-NEW'})],purchaseOrders:[order({id:'PO-NEW',items:[{materialId:'MAT-NEW',supplierId:'SUP-1'}]})]}));
+});
+
+test('new material cannot be created without a supplier reference',()=>{
+ const h=harness({Suppliers:[verified]});
+ assert.throws(()=>h.validate({materials:[{id:'MAT-NO-SUP',name:'PVC board',unit:'sheet',unitPrice:50000}]}),/SUPPLIER_ID_REQUIRED:materials/);
+});
+
+test('supplier reference must exist and be verified before new procurement',()=>{
+ const h=harness({Suppliers:[verified,pending]});
+ assert.throws(()=>h.validate({materials:[{id:'MAT-PENDING',name:'PVC board',unit:'sheet',unitPrice:50000,supplierId:'SUP-2'}]}),/SUPPLIER_NOT_VERIFIED:materials/);
+ assert.throws(()=>h.validate({materials:[{id:'MAT-UNKNOWN',name:'PVC board',unit:'sheet',unitPrice:50000,supplierId:'SUP-X'}]}),/SUPPLIER_NOT_FOUND:materials/);
+});
+
+test('purchase order header and every item must reference the material supplier consistently',()=>{
+ const h=harness({Suppliers:[verified],Materials:[material]});
+ assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-MISMATCH',items:[{materialId:'MAT-1',supplierId:'SUP-2'}]})]}),/PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED/);
+ assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-NO-MATERIAL',items:[{materialId:'MAT-MISSING',supplierId:'SUP-1'}]})]}),/PURCHASE_ORDER_MATERIAL_NOT_FOUND/);
+ assert.throws(()=>h.validate({purchaseOrders:[order({id:'PO-OTHER',supplierId:'SUP-2',items:[{materialId:'MAT-1',supplierId:'SUP-2'}]})]}),/SUPPLIER_NOT_FOUND|SUPPLIER_NOT_VERIFIED|PURCHASE_ORDER_SUPPLIER_MISMATCH/);
+});
+
+test('legacy unlinked materials and purchase orders remain syncable',()=>{
+ const oldMaterial={id:'MAT-OLD',name:'Plywood',unit:'lembar',unitPrice:100000};
+ const oldOrder={id:'PO-OLD',projectId:'P-1',projectName:'Booth Alpha',supplier:'Vendor lama',date:'2026-10-01',itemsJson:'[]',total:100000,status:'received'};
+ const h=harness({Suppliers:[verified],Materials:[oldMaterial],Purchase_Orders:[oldOrder]});
+ assert.doesNotThrow(()=>h.validate({
+  materials:[Object.assign({},oldMaterial,{unitPrice:105000})],
+  purchaseOrders:[Object.assign({},oldOrder,{status:'received'})]
+ }));
+});
+
+test('existing supplier relationship cannot be silently removed',()=>{
+ const h=harness({Suppliers:[verified],Materials:[Object.assign({},material)]});
+ assert.throws(()=>h.validate({materials:[{id:'MAT-1',name:'Akrilik 3 mm',unit:'lembar',unitPrice:150000}]}),/SUPPLIER_LINK_IMMUTABLE:materials/);
+});
