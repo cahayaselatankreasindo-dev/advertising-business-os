@@ -116,7 +116,8 @@ assert.ok(source.includes('Quotation harus berstatus Disetujui sebelum dikonvers
 assert.ok(source.includes("['draft','sent','cancelled']"));
 assert.ok(source.includes("x.status==='approved'||x.convertedInvoiceId"));
 assert.ok(source.includes(".join('\\n')"), 'WhatsApp copy uses actual newline escapes');
-assert.match(guard, /Commercial_Quotations:'quotations',Invoices:'invoices'/, 'commercial document deletes can be verified from cloud read-back');
+assert.match(safeSync, /quotations: \{ sheet: 'Commercial_Quotations' \}/, 'commercial quotation writes use the Safe Sync collection map');
+assert.match(safeSync, /invoices: \{ sheet: 'Invoices' \}/, 'invoice writes use the Safe Sync collection map');
 assert.ok(backend.includes('function assertUniqueCommercialDocumentNumbers_(ss, sheetName, incomingRows)'));
 assert.ok(backend.includes('mergeCommercialQuotationsSafely_(ss, payload.quotations)'));
 assert.ok(backend.includes('assertUniqueCommercialDocumentNumbers_(ss, "Invoices", incomingInvoices)'));
