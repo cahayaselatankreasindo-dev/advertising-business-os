@@ -10,3 +10,9 @@ test('HPP serialization preserves material metadata while legacy rows remain unc
 test('invalid supplier price provenance is rejected before creating a HPP row',()=>{assert.throws(()=>bridge.toHppRow({...base,priceSource:'',priceDate:null},1,{materials,hpp}),/sumber dan tanggal/);});
 test('archived supplier cannot be newly linked but historical supplier snapshots remain readable',()=>{assert.throws(()=>bridge.toHppRow(base,1,{materials,hpp,suppliers:[{id:'SUP-01',legalName:'PT Vendor Baja',displayName:'Vendor Baja',verificationStatus:'rejected'}]}),/ditolak/);const row=bridge.toHppRow(base,1,{materials,hpp,allowArchivedLink:true,suppliers:[{id:'SUP-01',legalName:'PT Vendor Baja',displayName:'Vendor Baja',verificationStatus:'rejected'}]});assert.equal(row.materialSnapshot.supplierId,'SUP-01');});
 test('HPP sale pricing retains ready-vendor and installation markup rules',()=>{const row=bridge.toHppRow(base,2,{materials,hpp});const install=hpp.create();install.rows=[row];const ready=hpp.create('acrylic');ready.rows=[row];assert.equal(hpp.calc(install).price,110000);assert.equal(hpp.calc(ready).price,55000);});
+
+test('canonical Supplier Master verification status and display name flow into HPP snapshot',()=>{
+ const row=bridge.toHppRow(base,1,{materials,hpp,suppliers:[{id:'SUP-01',legalName:'PT Vendor Baja',displayName:'Vendor Baja Verified',verificationStatus:'verified'}]});
+ assert.equal(row.materialSnapshot.supplierName,'Vendor Baja Verified');
+ assert.throws(()=>bridge.toHppRow(base,1,{materials,hpp,suppliers:[{id:'SUP-01',legalName:'PT Vendor Baja',verificationStatus:'rejected'}]}),/ditolak/);
+});
