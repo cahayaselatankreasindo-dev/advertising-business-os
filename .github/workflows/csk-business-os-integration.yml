@@ -1,0 +1,73 @@
+name: CSK Business OS integration checks
+on:
+  push:
+    branches:
+      - 'fix/agent1-supplier-readback-actual-cost-20261213'
+    paths:
+      - 'apps-script/Code.gs'
+      - 'google_apps_script.js'
+      - 'backend-auth.test.cjs'
+      - 'business-map.js'
+      - 'business-map.test.cjs'
+      - 'index.html'
+      - 'project-cost-ledger-ui.js'
+      - 'project-cost-ledger-ui.test.cjs'
+      - 'security/guard.js'
+      - 'sw.js'
+      - '.github/workflows/csk-business-os-integration.yml'
+  pull_request:
+    paths:
+      - 'apps-script/Code.gs'
+      - 'google_apps_script.js'
+      - 'backend-auth.test.cjs'
+      - 'business-map.js'
+      - 'business-map.test.cjs'
+      - 'index.html'
+      - 'project-cost-ledger-ui.js'
+      - 'project-cost-ledger-ui.test.cjs'
+      - 'security/guard.js'
+      - 'sw.js'
+      - '.github/workflows/csk-business-os-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check project-cost-ledger-ui.js
+          node --check business-map.js
+          node --check security/guard.js
+      - name: Project Cost Ledger and Business Map tests
+        run: node --test project-cost-ledger-ui.test.cjs business-map.test.cjs
+      - name: Backend authentication and RBAC tests
+        run: node backend-auth.test.cjs
+      - name: Full mapping and persistence regression
+        run: node mapping.test.js
+      - name: Verify integrated app shell and role-based access
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const guard = fs.readFileSync('security/guard.js', 'utf8');
+          const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
+          const map = fs.readFileSync('business-map.js', 'utf8');
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          for (const item of ['page-project-cost-ledger','project-cost-ledger-ui.js','renderProjectCostLedger()','projectActualCosts']) {
+            if (!html.includes(item)) throw new Error('Missing app integration: ' + item);
+          }
+          if (!guard.includes("'projectActualCosts'") || !guard.includes("Project_Actual_Costs:'projectActualCosts'")) throw new Error('Owner sync/delete mapping missing');
+          if (!backend.includes('var teamCollections = ["leads","clients","projects"]')) throw new Error('Team sync must remain limited to operational collections');
+          if (!backend.includes('identity.role !== "owner"')) throw new Error('Actual-cost writes must be Owner-only');
+          if (!backend.includes('projectActualCosts: identity.role === "owner" ? readSheetData(ss, "Project_Actual_Costs") : []')) throw new Error('Owner-only Project Actual Costs read-back is missing');
+          if (!backend.includes('identity.role !== "owner"') || !backend.includes('FORBIDDEN_PROJECT_ACTUAL_COSTS')) throw new Error('Project Actual Costs must be Owner-only on the server');
+          if (!map.includes('source.projectActualCosts')) throw new Error('Business Map is not connected to actual-cost collection');
+          if (!sw.includes("'./project-cost-ledger-ui.js'")) throw new Error('PWA cache is missing ledger UI');
+          console.log('CSK Business OS app-shell, RBAC, Business Map and PWA integration passed');
+          NODE
