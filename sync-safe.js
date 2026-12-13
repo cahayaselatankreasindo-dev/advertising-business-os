@@ -351,7 +351,7 @@
             const localFingerprint = stableFingerprint(item);
             const cloudFingerprint = stableFingerprint(cloudById[id]);
             const priorFingerprint = baseline[area] && baseline[area][id];
-            if (localFingerprint !== cloudFingerprint) {
+            if (!matchesWrittenRecord(area, item, cloudById[id])) {
               if (priorFingerprint && localFingerprint === priorFingerprint) {
                 // Local copy is unchanged; accept the newer cloud row.
               } else if (priorFingerprint && cloudFingerprint === priorFingerprint) {
