@@ -548,6 +548,36 @@ function validateSupplierReferencesForSync_(ss, payload) {
     });
     if (id) ordersById[id] = Object.assign({}, previous || {}, order, { supplierId: supplierId });
   });
+
+  var existingCosts = readSheetData(ss, "Project_Actual_Costs") || [];
+  var costsById = Object.create(null);
+  existingCosts.forEach(function(row) { var id = String(row && row.id || "").trim(); if (id) costsById[id] = row; });
+  var incomingCosts = Array.isArray(payload.projectActualCosts) ? payload.projectActualCosts : [];
+  incomingCosts.forEach(function(cost) {
+    var id = String(cost && cost.id || "").trim();
+    var previous = id ? costsById[id] : null;
+    if (previous && String(previous.projectId || "").trim() !== String(cost.projectId || "").trim()) {
+      throw new Error("ACTUAL_COST_PROJECT_IMMUTABLE");
+    }
+    var source = String(cost && cost.source || "").trim();
+    var vendor = String(cost && cost.vendor || "").trim();
+    var supplierId = String(cost && cost.supplierId || "").trim();
+    var previousSupplierId = previous ? String(previous.supplierId || "").trim() : "";
+    if (source === "vendor") {
+      if (!vendor) throw new Error("ACTUAL_COST_VENDOR_REQUIRED");
+      if (previousSupplierId && supplierId !== previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
+      if (!supplierId && !previous) throw new Error("ACTUAL_COST_SUPPLIER_REQUIRED");
+      if (!supplierId && previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
+      if (supplierId) {
+        if (!indexes.byId[supplierId]) throw new Error("ACTUAL_COST_SUPPLIER_NOT_FOUND");
+        if (!indexes.verifiedById[supplierId] && supplierId !== previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_NOT_VERIFIED");
+      }
+    } else {
+      if (supplierId) throw new Error("ACTUAL_COST_INTERNAL_SUPPLIER_FORBIDDEN");
+      if (previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
+    }
+    if (id) costsById[id] = Object.assign({}, previous || {}, cost);
+  });
 }
 /**
  * Validasi dan simpan biaya aktual proyek pada koleksi baru.
@@ -605,6 +635,7 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
       if (!description || description.length > 240 || vendor.length > 160 || reference.length > 120 || notes.length > 1000) throw new Error("INVALID_ACTUAL_COST_TEXT");
       if (source === "vendor" && !vendor) throw new Error("ACTUAL_COST_VENDOR_REQUIRED");
       if (source === "vendor") {
+        if (previousSupplierId && supplierId !== previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
         if (!supplierId && !previous) throw new Error("ACTUAL_COST_SUPPLIER_REQUIRED");
         if (!supplierId && previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
         if (supplierId) {
@@ -614,8 +645,9 @@ function mergeProjectActualCostsSafely_(ss, records, identity) {
           if (!supplierIndexes.verifiedById[supplierId] && !linkedBefore) throw new Error("ACTUAL_COST_SUPPLIER_NOT_VERIFIED");
           if (!linkedBefore) vendor = String(supplier.displayName || supplier.legalName || vendor).trim();
         }
-      } else if (supplierId) {
-        throw new Error("ACTUAL_COST_INTERNAL_SUPPLIER_FORBIDDEN");
+      } else {
+        if (supplierId) throw new Error("ACTUAL_COST_INTERNAL_SUPPLIER_FORBIDDEN");
+        if (previousSupplierId) throw new Error("ACTUAL_COST_SUPPLIER_LINK_IMMUTABLE");
       }
       if (input.qty === null || input.qty === undefined || input.qty === "" ||
           input.unitPrice === null || input.unitPrice === undefined || input.unitPrice === "" ||
