@@ -47,6 +47,7 @@ function makeApi(initialData, role, options) {
     async compareAndSet(request) {
       state.calls.push(clone(request));
       if (state.beforeCompare) state.beforeCompare(state, request, state.calls.length);
+      if (opts.throwBeforeWriteOnce && state.calls.length === 1) throw new Error('simulated network interruption');
       const current = revision(state.data[request.collection] || []);
       if (current !== request.expectedRevision) {
         return { status: 'conflict', currentRevision: current, code: 'SYNC_CONFLICT' };
@@ -264,6 +265,24 @@ async function run() {
     const tracked = engine.track(db, 'team');
     assert.equal(tracked.restoredTeamRows, true);
     assert.equal(db.leads.some(row => row.id === 'L-1'), true, 'Team deletion is restored locally');
+    assert.equal(engine.countPending(), 0);
+  }
+
+  // Exact network retries reuse the same operation ID; changed revisions get a new ID.
+  {
+    const storage = makeStorage();
+    const api = makeApi({ leads: [], clients: [], projects: [] }, 'owner', { throwBeforeWriteOnce: true });
+    const db = makeDb();
+    const engine = makeEngine(storage, api);
+    engine.init(db, 'owner', 'owner-idempotent@example.test');
+    engine.merge(await api.getSnapshot(), db, 'owner');
+    db.leads.push({ id: 'L-retry', name: 'Retry lead', status: 'new' });
+    engine.track(db, 'owner');
+    assert.equal((await engine.flush()).status, 'error', 'first transport attempt is interrupted');
+    assert.equal(engine.countPending(), 1, 'interrupted request remains queued');
+    assert.equal((await engine.flush()).status, 'verified', 'second attempt completes');
+    assert.equal(api.state.calls.length, 2);
+    assert.equal(api.state.calls[0].operationId, api.state.calls[1].operationId, 'same exact request reuses its idempotency key');
     assert.equal(engine.countPending(), 0);
   }
 
