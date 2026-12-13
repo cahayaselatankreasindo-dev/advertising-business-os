@@ -83,7 +83,7 @@
   }
   function resetDb() {
     if (typeof db === 'undefined') return;
-    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments'].forEach(function (key) { db[key] = []; });
+    ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','legacyCostings','projectCosts','projectActualCosts','services','purchaseOrders','quotationSnapshots','quotations','invoices','invoicePayments'].forEach(function (key) { db[key] = []; });
     db.settings = { googleSheetUrl: apiUrl(), lastSync: '', lastSyncError: '' };
     db.role = 'team';
   }
@@ -145,7 +145,7 @@
   }
   function collectionsForRole() {
     if (identity.role === 'team') return ['leads','clients','projects'];
-    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices'];
+    return ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','projectActualCosts'];
   }
   function makeSyncPayload() {
     var payload = { action: 'sync_all' };
@@ -377,7 +377,7 @@
     if (url) safeLocalSet(URL_KEY, url);
     if (hasLegacy || hasOwner) {
       var merged = Object.assign({}, legacy, owner);
-      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices'].forEach(function (key) {
+      ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices','projectActualCosts'].forEach(function (key) {
         merged[key] = mergeById(legacy[key], owner[key]);
       });
       merged.settings = Object.assign({}, legacy.settings || {}, owner.settings || {});
@@ -407,7 +407,7 @@
       status('Login diperlukan.');
       return false;
     }
-    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map'].indexOf(page) >= 0) {
+    if (identity.role === 'team' && ['finance','marketing','analysis','memory','settings','services','purchasing','hpp','documents','business-map','project-costs'].indexOf(page) >= 0) {
       if (typeof showToast === 'function') showToast('Modul ini hanya tersedia untuk Owner.', true);
       return false;
     }
@@ -457,7 +457,7 @@
     try {
       await post({ action: 'delete', sheet: sheet, id: id });
       var response = await get('get_data');
-      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices'})[sheet]];
+      var rows = response.data && response.data[({Leads:'leads',Clients:'clients',Projects:'projects',Finance:'finance',Memory:'memory',Marketing_Spend:'marketingSpend',Materials:'materials',Cost_Sheets:'costSheets',Services:'services',Purchase_Orders:'purchaseOrders',Quotations:'quotationSnapshots',Commercial_Quotations:'quotations',Invoices:'invoices',Project_Actual_Costs:'projectActualCosts'})[sheet]];
       if (!Array.isArray(rows)) throw new Error('Data penghapusan tidak dapat diverifikasi.');
       if (rows.some(function (row) { return String(row.id) === String(id); })) throw new Error('Penghapusan belum terverifikasi.');
       return true;
