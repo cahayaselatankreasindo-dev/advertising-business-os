@@ -78,7 +78,7 @@ function mount(panel,core,options={}){
   if(price)price.addEventListener('submit',e=>{e.preventDefault();try{
    const entry=Object.fromEntries(new FormData(price).entries());entry.supplierId=(materials().find(x=>x.id===selected)||{}).supplierId;
    const current=materials().find(x=>x.id===selected);if(!current)throw Error('Material tidak ditemukan.');
-   const next=core.recordMaterialPrice(current,entry);if(typeof options.onSave!=='function')throw Error('Callback penyimpanan belum dipasang.');
+   const next=core.recordMaterialPrice(current,entry,{suppliers:suppliers()});if(typeof options.onSave!=='function')throw Error('Callback penyimpanan belum dipasang.');
    options.onSave(next,{isNew:false,priceHistoryAppend:true});draw();notify('Riwayat harga baru dikirim tanpa menghapus histori lama.');
   }catch(err){notify(err.message,true);}
   });
