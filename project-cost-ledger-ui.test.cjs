@@ -56,8 +56,9 @@ test('render does not expose or read legacy projectCosts data',()=>{
  assert.match(html,/Project Cost Ledger/);assert.doesNotMatch(html,/Project_Costs/);
 });
 
-test('Project Cost Ledger is Owner-only under current financial-data RBAC',()=>{
- const html=ui.render({canManage:false,canWrite:true,projects,costSheets:[],costs:[]});
- assert.match(html,/tidak tersedia untuk akun ini/i);
- assert.doesNotMatch(html,/data-cost-form/);
+test('Team can create actual-cost entries but cannot edit or delete existing rows',()=>{
+ const html=ui.render({canManage:false,canWrite:true,canEdit:false,canDelete:false,projects,costSheets:[],costs:[{id:'C-TEAM',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Team entry',qty:1,unitPrice:10,amount:10,paymentStatus:'unpaid'}]});
+ assert.match(html,/data-cost-form/);
+ assert.doesNotMatch(html,/data-edit-id/);
+ assert.doesNotMatch(html,/data-delete-id/);
 });
