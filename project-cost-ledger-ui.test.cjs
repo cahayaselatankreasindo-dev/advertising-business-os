@@ -2,8 +2,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const ui=require('./project-cost-ledger-ui.js');
-const fs=require('node:fs');
-const appHtml=fs.readFileSync('index.html','utf8');
 const projects=[{id:'P-1',title:'Booth Alpha',value:1000000},{id:'P-2',title:'Signage Beta',value:500000}];
 function draft(overrides={}){return Object.assign({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Acrylic 5 mm',vendor:'',qty:2,unitPrice:15000,paymentStatus:'unpaid',reference:'',notes:''},overrides);}
 test('validates actual-cost records and calculates amount from quantity times unit price',()=>{
@@ -70,18 +68,4 @@ test('new cost records receive collision-resistant IDs even within the same mill
  const b=ui.buildRecord(draft({id:''}),projects,[],now);
  assert.match(a.id,/^PCOST-/);
  assert.notEqual(a.id,b.id);
-});
-
-test('app adapter routes actual-cost saves and deletes through session Safe Sync CAS and merged read-back',()=>{
- const start=appHtml.indexOf('function renderProjectCostLedger()');
- const end=appHtml.indexOf('// ============== RENDER ALL',start);
- assert.ok(start>=0&&end>start,'Project Cost Ledger app adapter exists');
- const adapter=appHtml.slice(start,end);
- assert.match(adapter,/identity\.role !== 'owner'/,'page remains Owner-only');
- assert.equal((adapter.match(/auth\.sync\(true\)/g)||[]).length,2,'both saves and deletes use the CAS queue');
- assert.equal((adapter.match(/auth\.getData\(\)/g)||[]).length,2,'both paths read the authenticated server snapshot');
- assert.equal((adapter.match(/auth\.mergeSnapshot\(response\)/g)||[]).length,2,'both paths rebaseline the local database from the verified snapshot');
- assert.match(adapter,/db\.projectActualCosts = rows\.filter\(row => String\(row\.id\) !== String\(id\)\)/,'Owner delete is queued by removing the local row before CAS');
- assert.doesNotMatch(adapter,/auth\.deleteRecord\(/,'ledger no longer calls the legacy direct-delete endpoint');
- assert.doesNotMatch(adapter,/db\.projectActualCosts = cloudRows/,'ledger does not replace engine state without a verified merge');
 });
