@@ -8,7 +8,13 @@ const STATUSES=['active','archived'];
 const SUPPLIER_STATUSES=['pending','verified','rejected'];
 const str=(v,max=160)=>String(v==null?'':v).trim().slice(0,max);
 function finite(v,label,min=0,max=MAX){if(v===null||v===undefined||typeof v==='boolean'||typeof v==='object'||(typeof v==='string'&&v.trim()===''))throw Error(label+' wajib berupa angka.');const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(label+' tidak valid.');return n;}
-function isoDate(v,label){const s=str(v,30);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error(label+' harus berformat YYYY-MM-DD.');return s;}
+function isoDate(v,label){
+ const s=str(v,30);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error(label+' harus berformat YYYY-MM-DD.');
+ const d=new Date(s+'T00:00:00Z');
+ if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==s)throw Error(label+' harus berformat YYYY-MM-DD.');
+ return s;
+}
 function normalizeMaterialCode(value){
  const raw=str(value,60).toUpperCase().replace(/[×X]/g,'X').replace(/\s+/g,' ').trim();
  if(!raw)throw Error('Kode material wajib diisi.');
