@@ -121,7 +121,7 @@ function extractBackendFunction(name) {
 }
 const roleSandbox = {
   FIELD_MAP: {
-    Leads: {}, Clients: {}, Projects: {}, Invoices: {}, Suppliers: {},
+    Leads: {}, Clients: {}, Projects: {}, Invoices: {}, Suppliers: {}, Project_Actual_Costs: {},
     Commercial_Quotations: {}, Finance: {}, Invoice_Payments: {}
   }
 };
@@ -160,6 +160,15 @@ assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
 assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', leads: [], clients: [], projects: []
 }), true, 'Team retains operational CRM sync access');
+assert.equal(roleSandbox.authorizePayload({ role: 'owner' }, {
+  action: 'sync_all', projectActualCosts: []
+}), true, 'Owner may write Project Actual Costs');
+assert.equal(roleSandbox.authorizePayload({ role: 'team' }, {
+  action: 'sync_all', projectActualCosts: []
+}), true, 'Team may write Project Actual Costs');
+assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
+  action: 'sync_all', suppliers: []
+}), /FORBIDDEN_COLLECTION:suppliers/, 'Team cannot write supplier master records');
 assert.throws(() => roleSandbox.authorizePayload({ role: 'team' }, {
   action: 'sync_all', invoices: []
 }), /FORBIDDEN_COLLECTION:invoices/, 'Team cannot write invoices through generic sync');
@@ -191,11 +200,13 @@ assert.throws(() => roleSandbox.authorizePayload({ role: 'owner' }, {
   action: 'sync_all', invoicePayments: []
 }), /PAYMENT_LEDGER_SERVER_ONLY/, 'payment ledger cannot be overwritten by generic sync');
 const roleData = {
-  leads: [1], clients: [2], projects: [3],
-  quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
+  leads: [1], clients: [2], projects: [3], projectActualCosts: [8],
+  suppliers: [9], quotations: [4], invoices: [5], invoicePayments: [6], finance: [7]
 };
 const teamData = roleSandbox.filterData(roleData, 'team');
-assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projects']);
+assert.deepEqual(Object.keys(teamData).sort(), ['clients', 'lastSynced', 'leads', 'projectActualCosts', 'projects']);
+assert.deepEqual(teamData.projectActualCosts, [8], 'Team receives authorized project actual costs');
+assert.equal(teamData.suppliers, undefined, 'Team does not receive Supplier Master data');
 assert.equal(teamData.invoices, undefined, 'Team does not receive commercial invoices');
 assert.equal(teamData.quotations, undefined, 'Team does not receive commercial quotations');
 assert.equal(teamData.invoicePayments, undefined, 'Team does not receive payment ledger');
