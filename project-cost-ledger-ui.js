@@ -80,7 +80,7 @@ function render(options){
  const canWrite=o.canWrite===true||canManage;
  const canEdit=o.canEdit===true||canManage;
  const canDelete=o.canDelete===true||canManage;
- if(!canWrite)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner atau Tim dengan akses.</section>';
+ if(!canManage)return '<section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Project Cost Ledger hanya tersedia untuk Owner.</section>';
  const projects=Array.isArray(o.projects)?o.projects:[];
  const costs=Array.isArray(o.costs)?o.costs:[];
  const selected=text(o.selectedProjectId)||text(projects[0]&&projects[0].id);
