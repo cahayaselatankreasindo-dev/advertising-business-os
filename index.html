@@ -651,7 +651,7 @@
             <h2 class="font-bold">Database Material</h2>
             <input id="hpp-mat-name" class="w-full p-2 border rounded-lg text-sm" placeholder="Nama material">
             <div class="grid grid-cols-2 gap-2"><input id="hpp-mat-unit" class="w-full p-2 border rounded-lg text-sm" placeholder="Satuan (m2, pcs)"><input id="hpp-mat-price" type="number" min="0" class="w-full p-2 border rounded-lg text-sm" placeholder="Harga satuan"></div>
-            <select id="hpp-mat-supplier" class="w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select>
+            <label class="block text-xs text-slate-600">Supplier utama / rekomendasi<select id="hpp-mat-supplier" class="mt-1 w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
             <button onclick="addHppMaterial()" class="w-full bg-cyan-700 text-white rounded-lg py-2 text-sm font-semibold">Tambah Material</button>
             <div id="hpp-material-list" class="space-y-2 max-h-72 overflow-auto"></div>
           </div>
@@ -2079,11 +2079,10 @@
       const supplierId=supplierSelect.value;
       const verifiedSupplier=getVerifiedSuppliers().find(x=>x.id===supplierId);
       if(!m||!Number.isFinite(qty)||qty<=0)return showToast('Pilih material dan kuantitas yang valid.',true);
-      if(!m.supplierId)return showToast('Material belum terhubung ke Supplier Master. Edit material dan pilih supplier terverifikasi.',true);
-      if(!supplierId){supplierSelect.value=m.supplierId;}
+      if(!supplierId&&m.supplierId){supplierSelect.value=m.supplierId;}
       const selectedSupplierId=supplierSelect.value;
       const supplier=getVerifiedSuppliers().find(x=>x.id===selectedSupplierId);
-      if(!supplier||m.supplierId!==selectedSupplierId)return showToast('Supplier PO harus sama dengan supplier yang terhubung ke material.',true);
+      if(!supplier)return showToast('Pilih supplier terverifikasi untuk Purchase Order.',true);
       if(poLines.length&&poLines.some(x=>x.supplierId!==selectedSupplierId))return showToast('Satu Purchase Order hanya boleh berisi material dari satu supplier.',true);
       poLines.push({materialId:m.id,supplierId:selectedSupplierId,supplierName:supplierDisplayName(supplier),name:m.name,unit:m.unit,qty,unitPrice:Number(m.unitPrice),subtotal:qty*Number(m.unitPrice)}); renderPoLines();
     }
@@ -2125,7 +2124,7 @@
     function renderHpp() {
       db.materials = db.materials || []; db.costSheets = db.costSheets || [];
       const suppliers=getVerifiedSuppliers();
-      const supplierOptions='<option value="">Pilih supplier terverifikasi</option>'+suppliers.map(x=>'<option value="'+escapeInvoiceHtml(x.id)+'">'+escapeInvoiceHtml(supplierDisplayName(x))+'</option>').join('');
+      const supplierOptions='<option value="">Pilih supplier utama terverifikasi</option>'+suppliers.map(x=>'<option value="'+escapeInvoiceHtml(x.id)+'">'+escapeInvoiceHtml(supplierDisplayName(x))+'</option>').join('');
       const supplierSelect=document.getElementById('hpp-mat-supplier'); if(supplierSelect)supplierSelect.innerHTML=supplierOptions;
       const project = document.getElementById('hpp-project');
       if (project) project.innerHTML = '<option value="">Pilih proyek</option>' + db.projects.map(p => '<option value="' + escapeInvoiceHtml(p.id) + '">' + escapeInvoiceHtml(p.title || p.id) + '</option>').join('');
