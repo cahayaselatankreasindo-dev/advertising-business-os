@@ -4,7 +4,7 @@
 var KEY='csk_hpp_local_quotes_v1',DRAFT='csk_hpp_local_draft_v1',MAX=50;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function rp(n){return 'Rp '+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:2})}
-function init(panel,engine){
+function init(panel,engine,options={}){
   if(!panel||!engine||panel.dataset.init==='1')return;
   panel.dataset.init='1';
   var draft=engine.create(),history=[],valid=false,warning='';
@@ -17,6 +17,9 @@ function init(panel,engine){
   function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){message('Penyimpanan tidak tersedia. Gunakan Unduh JSON.',true);return false}}
   function message(s,bad){var t=$('#hpp-message');t.textContent=s;t.style.color=bad?'#B91C1C':'#047857'}
   function opts(values,v){return values.map(function(x){return '<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
+  function catalogMaterials(){var rows=typeof options.getMaterials==='function'?options.getMaterials():[];return Array.isArray(rows)?rows.filter(function(x){return x&&x.status!=='archived'&&x.code&&Number.isFinite(Number(x.vendorCost));}):[]}
+  function catalogSuppliers(){var rows=typeof options.getSuppliers==='function'?options.getSuppliers():[];return Array.isArray(rows)?rows:[]}
+  function catalogReady(){return typeof options.getMaterials==='function'&&root.CSKMaterials&&root.CSKMaterialsHPP;}
   panel.innerHTML=[
     '<div class="hpp-head"><div><span class="hpp-kicker">CSK COST ESTIMATION · BUSINESS OS</span><h2>Hitung HPP & Harga Penawaran</h2><p>Material, fabrikasi, finishing, waste, biaya instalasi, dan biaya tambahan per proyek.</p></div><span class="hpp-badge">LOKAL · TIDAK SYNC</span></div>',
     '<p class="hpp-note">Estimasi disimpan hanya di browser perangkat ini dan <strong>tidak masuk Leads, Finance, Projects, maupun Google Sheets</strong>. Unduh JSON sebagai cadangan. Harga acuan bukan harga vendor terkini.</p>',
@@ -25,7 +28,8 @@ function init(panel,engine){
       '<label>Nama barang / proyek <input id="hpp-name" maxlength="120" placeholder="Contoh: Rak Display Brand X"></label>',
       '<label>Jenis penawaran <select id="hpp-mode"><option value="custom_install">Produksi + instalasi (markup HPP 100%)</option><option value="ready_vendor">Maklon siap pakai (harga vendor, 0% markup)</option></select></label>',
       '<label>Jumlah produk jadi <input id="hpp-qty" type="number" min="1" max="1000000" step="1" inputmode="numeric"></label></div>',
-      '<div class="hpp-section-head"><div><h3>Rincian HPP produksi</h3><p>Masukkan material, jasa fabrikasi, finishing, dan ongkos instalasi yang termasuk biaya pokok.</p></div><button id="hpp-add-row" type="button" class="hpp-secondary">+ Tambah Komponen</button></div>',
+      '<div class="hpp-section-head"><div><h3>Rincian HPP produksi</h3><p>Masukkan material, jasa fabrikasi, finishing, dan ongkos instalasi yang termasuk biaya pokok.</p></div><div class="hpp-actions"><button id="hpp-add-material" type="button" class="hpp-secondary"'+(catalogReady()?'':' style="display:none"')+'>+ Dari Katalog Material</button><button id="hpp-add-row" type="button" class="hpp-secondary">+ Tambah Komponen</button></div></div>',
+      '<div id="hpp-material-picker" class="hpp-card" hidden><div class="hpp-form-grid"><label>Material katalog <select id="hpp-material-select"></select></label><label>Jumlah material <input id="hpp-material-qty" type="number" min="0.000001" step="any" value="1"></label></div><div class="hpp-actions"><button id="hpp-material-add" type="button" class="hpp-primary">Tambahkan ke HPP</button><button id="hpp-material-cancel" type="button" class="hpp-secondary">Batal</button></div></div>',
       '<div id="hpp-items" aria-live="polite"></div>',
       '<div class="hpp-section-head"><div><h3>Biaya tambahan di luar HPP</h3><p>Contoh ongkir terpisah, parkir, dan biaya titipan. Tidak terkena markup.</p></div><button id="hpp-add-extra" type="button" class="hpp-secondary">+ Tambah Biaya</button></div>',
       '<div id="hpp-extras"></div>',
@@ -42,9 +46,10 @@ function init(panel,engine){
   ].join('');
   function drawItems(){
     $('#hpp-items').innerHTML=draft.rows.length?draft.rows.map(function(x){
+      var snap=x.materialSnapshot;var snapshotHtml=snap?'<small class="hpp-note">Snapshot katalog: '+esc(snap.materialCode)+' · '+esc(snap.supplierName||'Tanpa supplier')+' · '+esc(snap.priceDate||'Tanggal tidak tersedia')+(x.manualUnitCostOverride?' · Harga diubah manual':'')+'</small>':'';
       return '<div class="hpp-item" data-row="'+esc(x.id)+'">'+
       '<label>Kategori<select data-f="category">'+opts(engine.CATEGORIES,x.category)+'</select></label>'+
-      '<label class="hpp-wide">Material / jasa<input data-f="description" maxlength="140" value="'+esc(x.description)+'" placeholder="Material / jasa produksi"></label>'+
+      '<label class="hpp-wide">Material / jasa<input data-f="description" maxlength="140" value="'+esc(x.description)+'" placeholder="Material / jasa produksi"></label>'+snapshotHtml+
       '<label>Qty<input data-f="quantity" type="number" min="0" step="any" value="'+esc(x.quantity)+'"></label>'+
       '<label>Satuan<input data-f="unit" maxlength="24" value="'+esc(x.unit)+'"></label>'+
       '<label>Harga satuan (Rp)<input data-f="unitCost" type="number" min="0" step="any" value="'+esc(x.unitCost)+'"></label>'+
@@ -91,13 +96,14 @@ function init(panel,engine){
   function changed(){draft.updatedAt=new Date().toISOString();save(DRAFT,draft);totals()}
   function getText(r){
     return ['CSK — ESTIMASI HPP & PENAWARAN','Produk: '+r.quote.name,'Mode: '+engine.MODES[r.quote.mode].label,'Jumlah hasil: '+r.quote.outputQty,'',
-      ...r.rows.map(function(x,i){return (i+1)+'. '+x.description+' | '+x.quantity+' '+x.unit+' x '+rp(x.unitCost)+' | waste '+x.wastePercent+'% | '+rp(x.total)}),
+      ...r.rows.map(function(x,i){return (i+1)+'. '+x.description+' | '+x.quantity+' '+x.unit+' x '+rp(x.unitCost)+' | waste '+x.wastePercent+'% | '+rp(x.total)+(x.materialSnapshot?' | snapshot '+x.materialSnapshot.materialCode+' / '+(x.materialSnapshot.supplierName||'tanpa supplier')+(x.manualUnitCostOverride?' / harga manual':''):'')}),
       '','HPP dasar: '+rp(r.baseHpp),'Markup '+r.markupPercent+'%: '+rp(r.markupAmount),
       ...r.extras.map(function(x){return 'Biaya tambahan — '+x.description+': '+rp(x.total)}),
       'Total HPP: '+rp(r.totalHpp),'HARGA PENAWARAN (belum PPN): '+rp(r.price),
       'Harga per hasil jadi: '+rp(r.pricePerUnit),'Laba kotor estimasi: '+rp(r.profit)+' ('+r.marginPercent+'%)',
       'Catatan: '+r.quote.notes,'PPN/pajak belum termasuk. Bukan faktur atau bukti pembayaran.'
-    ].join('\n');
+    ].join('
+');
   }
   panel.addEventListener('input',function(e){
     var t=e.target,field=t.dataset.f,box=t.closest('[data-row], [data-extra]');
@@ -108,7 +114,7 @@ function init(panel,engine){
     if(box&&field){
       var isRow=box.hasAttribute('data-row'),arr=isRow?draft.rows:draft.extras;
       var key=isRow?'row':'extra',r=arr.find(function(x){return x.id===box.dataset[key]});
-      if(r&&Object.prototype.hasOwnProperty.call(r,field))r[field]=t.value;
+      if(r&&Object.prototype.hasOwnProperty.call(r,field)){r[field]=t.value;if(isRow&&field==='unitCost'&&r.materialSnapshot){var entered=Number(t.value);r.manualUnitCostOverride=Number.isFinite(entered)&&entered!==r.materialSnapshot.catalogUnitCost;}}
     }
     changed();
   });
@@ -121,6 +127,9 @@ function init(panel,engine){
   });
   panel.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b||!panel.contains(b))return;
+    if(b.id==='hpp-add-material'){var list=catalogMaterials();if(!list.length)return message('Katalog material belum tersedia atau belum memakai skema terbaru.',true);$('#hpp-material-select').innerHTML=list.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.code)+' · '+esc(m.name)+' · '+rp(m.vendorCost)+'/'+esc(m.unit)+'</option>'}).join('');$('#hpp-material-picker').hidden=false;}
+    if(b.id==='hpp-material-cancel')$('#hpp-material-picker').hidden=true;
+    if(b.id==='hpp-material-add'){try{if(draft.rows.length>=120)throw Error('Maksimal 120 komponen.');var selected=catalogMaterials().find(function(m){return String(m.id)===$('#hpp-material-select').value;});if(!selected)throw Error('Material katalog tidak ditemukan.');var quantity=Number($('#hpp-material-qty').value);var imported=root.CSKMaterialsHPP.toHppRow(selected,quantity,{materials:root.CSKMaterials,hpp:engine,suppliers:catalogSuppliers()});draft.rows.push(imported);changed();drawItems();$('#hpp-material-picker').hidden=true;message('Material ditambahkan sebagai snapshot. Perubahan harga katalog berikutnya tidak mengubah estimasi ini.');}catch(err){message(err.message,true);}}
     if(b.id==='hpp-add-row'){if(draft.rows.length>=120)return message('Maksimal 120 komponen.',true);draft.rows.push(engine.row());changed();drawItems();}
     if(b.id==='hpp-add-extra'){if(draft.extras.length>=40)return message('Maksimal 40 biaya tambahan.',true);draft.extras.push(engine.fee());changed();drawExtras();}
     if(b.dataset.deleteRow){draft.rows=draft.rows.filter(function(x){return x.id!==b.dataset.deleteRow});changed();drawItems()}
