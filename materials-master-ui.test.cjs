@@ -24,3 +24,14 @@ test('mount refuses to run without core or panel and exports browser entry point
  assert.throws(()=>ui.mount(null,core),/panel dan CSKMaterials/);
  assert.equal(typeof ui.mount,'function');
 });
+
+test('supplier adapter uses legal/display names and excludes rejected suppliers',()=>{
+ const suppliers=[
+  {id:'S1',legalName:'PT Vendor Satu',displayName:'Vendor Satu',verificationStatus:'verified'},
+  {id:'S2',legalName:'CV Vendor Dua',displayName:'',verificationStatus:'pending'},
+  {id:'S3',legalName:'PT Ditolak',displayName:'Ditolak',verificationStatus:'rejected'}
+ ];
+ assert.equal(ui.supplierLabel(suppliers[0]),'Vendor Satu');
+ assert.equal(ui.supplierLabel(suppliers[1]),'CV Vendor Dua');
+ assert.deepEqual(ui.eligibleSuppliers(suppliers).map(s=>s.id),['S1','S2']);
+});
