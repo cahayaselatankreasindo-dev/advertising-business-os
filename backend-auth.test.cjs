@@ -103,6 +103,8 @@ assert.match(appScript, /isOwnerSession\(\)\?'<button onclick="deleteClient/, 'f
 assert.match(appScript, /isOwnerSession\(\) \? '<button onclick="deleteProject/, 'frontend: Team does not see the Projects delete button');
 
 assert.match(guard, /legacyOwnerCache/, 'frontend: legacy Owner migration uses a temporary recovery cache');
+assert.match(guard, /function resetDb\(\)[\s\S]*?\['leads',[^\]]*'suppliers'[^\]]*'projectActualCosts'\]/,
+  'frontend: session reset clears Owner-only Supplier Master and actual-cost collections');
 assert.doesNotMatch(guard, /safeLocalSet\(OWNER_KEY/, 'frontend: Owner database is not written to a persistent Owner cache');
 const ownerSave = guard.match(/function saveScoped\(\)[\s\S]*?\n  }/);
 assert.ok(ownerSave, 'frontend: scoped save handler exists');
