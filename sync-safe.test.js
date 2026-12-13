@@ -139,7 +139,8 @@ async function run() {
     };
     deviceA.projectActualCosts.push(actualCost);
     engineA.track(deviceA, 'owner');
-    assert.equal((await engineA.flush()).status, 'verified', 'Device A commits actual cost with CAS and read-back');
+    const actualCostFlush = await engineA.flush();
+    assert.equal(actualCostFlush.status, 'verified', 'Device A commits actual cost with CAS and read-back: ' + JSON.stringify(actualCostFlush));
 
     const deviceB = makeDb();
     const engineB = makeEngine(makeStorage(), api);
