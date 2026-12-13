@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const ui=require('./project-cost-ledger-ui.js');
 const projects=[{id:'P-1',title:'Booth Alpha',value:1000000},{id:'P-2',title:'Signage Beta',value:500000}];
-function draft(overrides={}){return Object.assign({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Acrylic 5 mm',vendor:'',qty:2,unitPrice:15000,paymentStatus:'unpaid',reference:'',notes:''},overrides);}
+function draft(overrides={}){return Object.assign({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'Acrylic 5 mm',vendor:'',supplierId:'',qty:2,unitPrice:15000,paymentStatus:'unpaid',reference:'',notes:''},overrides);}
 test('validates actual-cost records and calculates amount from quantity times unit price',()=>{
  const row=ui.validateDraft(draft(),projects);assert.equal(row.amount,30000);assert.equal(row.source,'internal');
 });
@@ -13,10 +13,16 @@ test('requires a known project, valid calendar date, category and source',()=>{
  assert.throws(()=>ui.validateDraft(draft({category:'Invalid'}),projects),/Kategori/);
  assert.throws(()=>ui.validateDraft(draft({source:'third-party'}),projects),/Sumber/);
 });
-test('vendor source requires vendor name while internal source does not',()=>{
- assert.equal(ui.validateDraft(draft({source:'internal',vendor:''}),projects).vendor,'');
- assert.throws(()=>ui.validateDraft(draft({source:'vendor',vendor:''}),projects),/vendor/);
- assert.equal(ui.validateDraft(draft({source:'vendor',vendor:'PT Vendor'}),projects).vendor,'PT Vendor');
+test('vendor source requires a verified Supplier Master ID and keeps its display name as snapshot',()=>{
+ const suppliers=[{id:'SUP-1',legalName:'PT Vendor Jaya',displayName:'Vendor Jaya',verificationStatus:'verified'}];
+ assert.equal(ui.validateDraft(draft({source:'internal',vendor:'',supplierId:''}),projects).vendor,'');
+ assert.throws(()=>ui.validateDraft(draft({source:'vendor',vendor:'Vendor manual'}),projects,suppliers),/Pilih supplier terverifikasi/);
+ assert.throws(()=>ui.validateDraft(draft({source:'vendor',supplierId:'SUP-X'}),projects,suppliers),/Pilih supplier terverifikasi/);
+ assert.throws(()=>ui.validateDraft(draft({source:'vendor',supplierId:'SUP-PENDING'}),projects,[{id:'SUP-PENDING',verificationStatus:'pending'}]),/Pilih supplier terverifikasi/);
+ const row=ui.validateDraft(draft({source:'vendor',supplierId:'SUP-1'}),projects,suppliers);
+ assert.equal(row.supplierId,'SUP-1');
+ assert.equal(row.vendor,'Vendor Jaya');
+ assert.throws(()=>ui.validateDraft(draft({source:'internal',supplierId:'SUP-1'}),projects,suppliers),/Biaya internal/);
 });
 test('rejects booleans, non-finite and negative quantity or price',()=>{
  assert.throws(()=>ui.validateDraft(draft({qty:true}),projects),/Kuantitas/);
@@ -68,4 +74,14 @@ test('new cost records receive collision-resistant IDs even within the same mill
  const b=ui.buildRecord(draft({id:''}),projects,[],now);
  assert.match(a.id,/^PCOST-/);
  assert.notEqual(a.id,b.id);
+});
+
+test('render exposes verified Supplier Master options for vendor costs',()=>{
+ const html=ui.render({canManage:true,projects,costSheets:[],costs:[],suppliers:[
+  {id:'SUP-1',legalName:'PT Vendor Jaya',displayName:'Vendor Jaya',verificationStatus:'verified'},
+  {id:'SUP-2',legalName:'Pending Vendor',verificationStatus:'pending'}
+ ]});
+ assert.match(html,/<select name="supplierId"/);
+ assert.match(html,/Vendor Jaya/);
+ assert.doesNotMatch(html,/Pending Vendor/);
 });

@@ -402,6 +402,8 @@ test('Business Map exposes project profitability with source and estimate limita
   assert.ok(businessMapSource.includes('Profitabilitas Proyek'));
   assert.ok(businessMapSource.includes('Laba estimasi HPP'));
   assert.ok(businessMapSource.includes('Purchase Order tidak dianggap sebagai biaya aktual'));
+  assert.ok(businessMapSource.includes('Biaya aktual tercatat berasal dari Project_Actual_Costs'));
+  assert.ok(!businessMapSource.includes('Biaya tercatat berasal dari arsip Project_Costs yang read-only'));
 });
 
 

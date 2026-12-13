@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync('sw.js', 'utf8');
-assert.ok(source.includes('csk-business-os-v3.2.16'), 'cache version must change with this release');
+assert.ok(source.includes('csk-business-os-v3.2.17'), 'cache version must change with this release');
 assert.ok(source.includes('if (url.origin !== self.location.origin) return;'),
   'cross-origin requests must bypass the service worker cache handler');
 assert.ok(source.includes('if (resp.ok) caches.open(CACHE_NAME)'),

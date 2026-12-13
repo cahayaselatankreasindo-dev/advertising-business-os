@@ -7,6 +7,7 @@ on:
       - security/csk-pin-rbac-hardening
       - feature/commercial-documents-standalone-20261109
       - fix/agent1-supplier-readback-actual-cost-20261213
+      - feature/procurement-supplier-links-20261213
   pull_request:
     branches:
       - main
@@ -37,6 +38,7 @@ jobs:
           node --check business-map.test.cjs
           node --check project-cost-ledger-ui.js
           node --check project-cost-ledger-ui.test.cjs
+          node --check procurement-supplier-links.test.cjs
           node --check service-worker.test.cjs
           node --check supplier-master.js
           node --check supplier-master.test.cjs
@@ -45,6 +47,8 @@ jobs:
         run: node business-map.test.cjs
       - name: Project Cost Ledger UI regression tests
         run: node --test project-cost-ledger-ui.test.cjs
+      - name: Procurement Supplier Link regression tests
+        run: node --test procurement-supplier-links.test.cjs
       - name: Supplier Master regression tests
         run: node --test supplier-master.test.cjs
       - name: Service Worker security regression tests

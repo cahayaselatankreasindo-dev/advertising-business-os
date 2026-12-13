@@ -264,9 +264,15 @@ if (FIELD_MAP) {
   eq(FIELD_MAP.Invoice_Payments.fields,
     ['id','invoiceId','invoiceNo','paymentDate','paymentType','amount','method','reference','notes','financeId','createdAt','createdBy'],
     'FIELD_MAP.Invoice_Payments.fields lengkap');
+  eq(FIELD_MAP.Materials.fields,
+    ['id','name','unit','unitPrice','updatedAt','supplierId'],
+    'FIELD_MAP.Materials memuat relasi Supplier Master');
+  eq(FIELD_MAP.Purchase_Orders.fields,
+    ['id','projectId','projectName','supplier','date','itemsJson','total','status','createdAt','updatedAt','supplierId'],
+    'FIELD_MAP.Purchase_Orders memuat supplierId');
   eq(FIELD_MAP.Project_Actual_Costs.fields,
-    ['id','projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes','createdAt','updatedAt'],
-    'FIELD_MAP.Project_Actual_Costs.fields lengkap');
+    ['id','projectId','date','category','source','description','vendor','qty','unitPrice','amount','paymentStatus','reference','notes','createdAt','updatedAt','supplierId'],
+    'FIELD_MAP.Project_Actual_Costs.fields lengkap dengan supplierId');
 }
 
 // ---------- 6. Tes BACA (doGet): Sheet -> field HTML ----------
@@ -313,8 +319,10 @@ const postRes = callDoPost({
   finance: [{ id: 'F9', date: '2026-09-10', type: 'expense', category: 'Operasional', amount: 100000, description: 'd' }],
   memory: [{ id: 'M9', date: '2026-09-10', category: 'SOP', title: 't', content: 'c' }],
   marketingSpend: [{ id: 'K9', date: '2026-09-10', platform: 'TikTok Ads', campaign: 'k', budget: 200000, spent: 100000, leadsGenerated: 5, notes: '' }],
-  suppliers: [{ id: 'SUP-1', legalName: 'PT Vendor Uji', displayName: 'Vendor Uji', category: 'material', productService: 'Akrilik', technicalSpec: '3 mm', contactPerson: 'Rina', phone: '0812', email: 'vendor@example.test', location: 'Jakarta', verificationStatus: 'pending', updatedAt: '2026-12-12T00:00:00.000Z' }],
-  projectActualCosts: [{ id: 'ACT-1', projectId: 'P9', date: '2026-12-13', category: 'Material', source: 'vendor', description: 'Acrylic 3 mm', vendor: 'PT Vendor Uji', qty: 2, unitPrice: 150000, amount: 300000, paymentStatus: 'paid', reference: 'INV-V-1', notes: 'sample' }],
+  suppliers: [{ id: 'SUP-1', legalName: 'PT Vendor Uji', displayName: 'Vendor Uji', category: 'material', productService: 'Akrilik', technicalSpec: '3 mm', contactPerson: 'Rina', phone: '0812', email: 'vendor@example.test', location: 'Jakarta', verificationStatus: 'verified', verificationSource: 'Invoice Vendor', updatedAt: '2026-12-12T00:00:00.000Z' }],
+  materials: [{ id: 'MAT-SUP-1', name: 'Akrilik 3 mm', unit: 'lembar', unitPrice: 150000, supplierId: 'SUP-1', updatedAt: '2026-12-12T00:00:00.000Z' }],
+  purchaseOrders: [{ id: 'PO-SUP-1', projectId: 'P9', projectName: 'Logo', supplier: 'Vendor Uji', supplierId: 'SUP-1', date: '2026-12-13', items: [{ materialId: 'MAT-SUP-1', supplierId: 'SUP-1', supplierName: 'Vendor Uji', name: 'Akrilik 3 mm', unit: 'lembar', qty: 2, unitPrice: 150000, subtotal: 300000 }], total: 300000, status: 'draft', createdAt: '2026-12-13T00:00:00.000Z', updatedAt: '2026-12-13T00:00:00.000Z' }],
+  projectActualCosts: [{ id: 'ACT-1', projectId: 'P9', date: '2026-12-13', category: 'Material', source: 'vendor', description: 'Acrylic 3 mm', vendor: 'Vendor Uji', supplierId: 'SUP-1', qty: 2, unitPrice: 150000, amount: 300000, paymentStatus: 'paid', reference: 'INV-V-1', notes: 'sample' }],
 });
 eq(postRes.status, 'success', 'sync_all status success');
 
@@ -344,12 +352,17 @@ eq(newMkRow[6], 5, 'sync new Marketing: LeadsDihasilkan di kolom G');
 const newSupplierRow = findRow('Suppliers', 'SUP-1');
 eq(newSupplierRow[1], 'PT Vendor Uji', 'sync new Supplier: legalName masuk ke kolom NamaBadanUsaha');
 eq(newSupplierRow[6], 'Rina', 'sync new Supplier: contactPerson masuk ke kolom PIC');
+const newMaterialRow = findRow('Materials', 'MAT-SUP-1');
+eq(newMaterialRow[5], 'SUP-1', 'material: supplierId tersimpan di kolom SupplierID');
+const newPurchaseOrderRow = findRow('Purchase_Orders', 'PO-SUP-1');
+eq(newPurchaseOrderRow[10], 'SUP-1', 'purchase order: supplierId tersimpan di kolom SupplierID');
 const newActualCostRow = findRow('Project_Actual_Costs', 'ACT-1');
 eq(newActualCostRow[1], 'P9', 'actual cost: projectId tersimpan di kolom ProjectID');
 eq(newActualCostRow[9], 300000, 'actual cost: amount dihitung qty × unitPrice');
 eq(newActualCostRow[10], 'paid', 'actual cost: status pembayaran tersimpan tanpa Finance mirror');
+eq(newActualCostRow[15], 'SUP-1', 'actual cost: supplierId tersimpan sebagai relasi supplier');
 const firstActualCostUpdatedAt = newActualCostRow[14];
-callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
+callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample' }] });
 eq(findRow('Project_Actual_Costs', 'ACT-1')[14], firstActualCostUpdatedAt, 'actual cost retry is idempotent and preserves updatedAt when unchanged');
 
 // (c) sync_all ID yang SUDAH ADA -> diupdate, bukan diduplikasi
@@ -601,7 +614,7 @@ const ownerActualCostReadback = callDoGet(OWNER_SESSION).data.projectActualCosts
 eq(!!ownerActualCostReadback, true, 'Owner actual cost dapat diverifikasi melalui GET');
 eq(ownerActualCostReadback.createdAt !== '1999-01-01T00:00:00.000Z', true, 'new actual cost creation timestamp is server-managed');
 const originalActualCreatedAt = callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt;
-const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'PT Vendor Uji', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
+const stableActualUpdate = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-1', projectId:'P9', date:'2026-12-13', category:'Material', source:'vendor', description:'Acrylic 3 mm', vendor:'Vendor Uji', supplierId:'SUP-1', qty:2, unitPrice:150000, amount:300000, paymentStatus:'paid', reference:'INV-V-1', notes:'sample', createdAt:'1999-01-01T00:00:00.000Z' }] }, OWNER_SESSION);
 eq(stableActualUpdate.status, 'success', 'existing actual cost can be updated');
 eq(callDoGet(OWNER_SESSION).data.projectActualCosts.find(x => x.id === 'ACT-1').createdAt, originalActualCreatedAt, 'existing actual cost createdAt is immutable');
 const financeAfterActualCost = sheets['Finance'].rows.length;
@@ -610,6 +623,12 @@ const crossProjectOverwrite = callDoPost({ action:'sync_all', projectActualCosts
 eq(crossProjectOverwrite.code, 'ACTUAL_COST_PROJECT_IMMUTABLE', 'actual cost ID tidak dapat dipindah ke project lain');
 const invalidVendorCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-BAD', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'Vendor missing', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(invalidVendorCost.code, 'ACTUAL_COST_VENDOR_REQUIRED', 'actual cost vendor wajib diisi untuk source vendor');
+const missingSupplierCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-NO-SUPPLIER', projectId:'P1', date:'2026-12-13', category:'Material', source:'vendor', description:'No supplier ID', vendor:'Vendor Uji', qty:1, unitPrice:1 }] }, OWNER_SESSION);
+eq(missingSupplierCost.code, 'ACTUAL_COST_SUPPLIER_REQUIRED', 'biaya vendor baru wajib memakai supplierId terverifikasi');
+const missingMaterialSupplier = callDoPost({ action:'sync_all', materials:[{ id:'MAT-NO-SUPPLIER', name:'Material tanpa supplier', unit:'pcs', unitPrice:1000 }] }, OWNER_SESSION);
+eq(missingMaterialSupplier.code, 'SUPPLIER_ID_REQUIRED:materials', 'material baru wajib memakai supplierId');
+const mismatchedPoSupplier = callDoPost({ action:'sync_all', purchaseOrders:[{ id:'PO-BAD-SUPPLIER', projectId:'P9', projectName:'Logo', supplier:'Vendor Uji', supplierId:'SUP-1', date:'2026-12-13', items:[{ materialId:'MAT-SUP-1', supplierId:'SUP-OTHER', name:'Akrilik 3 mm', unit:'lembar', qty:1, unitPrice:150000, subtotal:150000 }], total:150000, status:'draft' }] }, OWNER_SESSION);
+eq(mismatchedPoSupplier.code, 'PURCHASE_ORDER_ITEM_SUPPLIER_REQUIRED', 'item PO harus memakai supplierId yang sama dengan header PO');
 const invalidDateCost = callDoPost({ action:'sync_all', projectActualCosts:[{ id:'ACT-DATE', projectId:'P1', date:'2026-02-30', category:'Material', source:'internal', description:'Bad date', qty:1, unitPrice:1 }] }, OWNER_SESSION);
 eq(invalidDateCost.code, 'INVALID_ACTUAL_COST_DATE', 'actual cost menolak tanggal kalender yang tidak valid');
 ['constructor','toString','__proto__'].forEach(function(projectId,index){
