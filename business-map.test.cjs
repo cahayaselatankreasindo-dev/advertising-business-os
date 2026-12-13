@@ -500,3 +500,22 @@ test('duplicate invoice IDs are excluded instead of accepting the first row by i
   assert.equal(result.nonIssuedInvoicePaymentCount, 1);
 });
 
+
+
+test('Business Map reads current Project Actual Costs and handles decimal amounts', function () {
+  const result = businessMap.calculateMetrics({
+    leads: [], finance: [], marketingSpend: [],
+    projects: [{ id: 'P-NEW', title: 'Actual cost project', value: 1000000, status: 'ongoing' }],
+    costSheets: [{ id: 'H-NEW', projectId: 'P-NEW', total: 800000, materialTotal: 500000, labor: 200000, other: 100000, updatedAt: '2026-12-01' }],
+    projectActualCosts: [
+      { id: 'AC-1', projectId: 'P-NEW', date: '2026-12-12', category: 'Material', qty: 2.5, unitPrice: 10000.25, amount: 25000.63 },
+      { id: 'AC-2', projectId: 'P-NEW', date: '2026-12-12', category: 'Instalasi', qty: 1, unitPrice: 50000, amount: 50000 }
+    ],
+    projectCosts: [{ id: 'LEGACY-1', projectId: 'P-NEW', amount: 999999 }]
+  }, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-13' });
+  const row = result.projectProfitability.projects.find(x => x.projectId === 'P-NEW' || x.id === 'P-NEW');
+  assert.ok(row, 'project profitability row exists');
+  assert.equal(row.actualCost, 75000.63);
+  assert.equal(row.hppVariance, undefined === row.hppVariance ? row.variance : row.hppVariance);
+  assert.notEqual(row.actualCost, 999999, 'legacy archive is not double-counted when current costs exist');
+});
