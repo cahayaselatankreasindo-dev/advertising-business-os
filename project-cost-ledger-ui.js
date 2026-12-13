@@ -60,9 +60,10 @@ function summarize(projectId,projects,costSheets,costs){
  let actualCost=0,entryCount=0,invalidCount=0;
  rows.forEach(x=>{
   const key=text(x.id);if(!key||duplicates.has(key)){invalidCount++;return;}
+  if(x.amount===null||x.amount===undefined||x.amount===''){invalidCount++;return;}
   const amount=Number(x.amount);
-  if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actualCost+amount)){invalidCount++;return;}
-  actualCost+=amount;entryCount++;
+  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(actualCost+amount)||actualCost+amount>Number.MAX_SAFE_INTEGER){invalidCount++;return;}
+  actualCost=round(actualCost+amount);entryCount++;
  });
  actualCost=round(actualCost);
  return Object.freeze({
