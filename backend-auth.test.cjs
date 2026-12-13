@@ -252,6 +252,7 @@ const actualCostSandbox = {
   mergeSheet: (_ss, _sheet, rows) => { actualCostState.written = rows; rows.forEach(row => { const index = actualCostState.rows.findIndex(existing => String(existing.id) === String(row.id)); if (index >= 0) actualCostState.rows[index] = row; else actualCostState.rows.push(row); }); return rows; }
 };
 vm.runInNewContext(
+  extractBackendFunction('buildSupplierIndexes_') + '\n' +
   extractBackendFunction('mergeProjectActualCostsSafely_') +
   '\nthis.mergeActualCosts = mergeProjectActualCostsSafely_;',
   actualCostSandbox
