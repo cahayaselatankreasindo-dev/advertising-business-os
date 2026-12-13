@@ -6,6 +6,7 @@ on:
       - main
       - security/csk-pin-rbac-hardening
       - feature/commercial-documents-standalone-20261109
+      - fix/agent1-supplier-readback-actual-cost-20261213
   pull_request:
     branches:
       - main
@@ -34,9 +35,20 @@ jobs:
           node --check crm-upgrade.test.cjs
           node --check business-map.js
           node --check business-map.test.cjs
+          node --check project-cost-ledger-ui.js
+          node --check project-cost-ledger-ui.test.cjs
+          node --check service-worker.test.cjs
+          node --check supplier-master.js
+          node --check supplier-master.test.cjs
           node --check deal-conversion.test.cjs
       - name: Business Map metric invariants
         run: node business-map.test.cjs
+      - name: Project Cost Ledger UI regression tests
+        run: node --test project-cost-ledger-ui.test.cjs
+      - name: Supplier Master regression tests
+        run: node --test supplier-master.test.cjs
+      - name: Service Worker security regression tests
+        run: node service-worker.test.cjs
       - name: Mapping and RBAC integration tests
         run: node mapping.test.js
       - name: Commercial Document Center tests
