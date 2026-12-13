@@ -360,7 +360,7 @@
       list.appendChild(empty);
       return;
     }
-    var remote = remoteSnapshot || safeSyncRemoteSnapshot;
+    var remote = remoteSnapshot || null;
     if (!remote && safeSyncEngine) {
       try { remote = await safeSyncEngine.readCloud(); safeSyncRemoteSnapshot = remote; }
       catch (error) {
