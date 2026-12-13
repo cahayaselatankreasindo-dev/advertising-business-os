@@ -8,7 +8,7 @@ const safeSync = fs.readFileSync('sync-safe.js', 'utf8');
 const backend = fs.readFileSync('apps-script/Code.gs', 'utf8');
 const noCorsPosts = [...guard.matchAll(/mode: 'no-cors',[\s\S]{0,180}?headers: \{ 'Content-Type': '([^']+)' \}/g)];
 
-assert.equal(noCorsPosts.length, 1, 'one authenticated no-CORS POST adapter serves CAS and approved server actions; direct delete POST is disabled');
+assert.equal(noCorsPosts.length, 2, 'login plus one authenticated no-CORS POST adapter serve CAS and approved server actions; direct delete POST is disabled');
 for (const match of noCorsPosts) {
   assert.equal(match[1], 'text/plain;charset=utf-8', 'no-cors POST uses a CORS-safelisted content type');
 }
