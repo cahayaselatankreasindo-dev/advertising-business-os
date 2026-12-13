@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');const assert=require('node:assert/strict');
 const cost=require('./project-cost-core.js');
-const row=(patch={})=>({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'Material',description:'PVC Board 5mm',vendor:'Vendor A',qty:2,unitPrice:175000,amount:350000,paymentStatus:'unpaid',reference:'PO-1',notes:'',...patch});
+const row=(patch={})=>({id:'C-1',projectId:'P-1',date:'2026-12-13',category:'Material',source:'internal',description:'PVC Board 5mm',vendor:'Vendor A',qty:2,unitPrice:175000,amount:350000,paymentStatus:'unpaid',reference:'PO-1',notes:'',...patch});
 test('validates canonical actual cost record and derives amount from qty × unit price',()=>{
  const x=cost.validateCost(row({amount:350000.004}));
  assert.equal(x.amount,350000);assert.equal(x.projectId,'P-1');assert.equal(x.paymentStatus,'unpaid');
@@ -42,4 +42,20 @@ test('portfolio summary reports aggregate actual costs and HPP status counts',()
 test('amount rejects invalid numbers and overflow',()=>{
  assert.throws(()=>cost.amount(true,10));assert.throws(()=>cost.amount(1,1e13));
  assert.equal(cost.amount(1.5,100),150);
+});
+
+test('source is internal or vendor and remains separate from cost category',()=>{
+ assert.deepEqual(cost.SOURCES,['internal','vendor']);
+ assert.equal(cost.validateCost(row({category:'Material',source:'internal',vendor:''})).category,'Material');
+ assert.throws(()=>cost.validateCost(row({source:'vendor',vendor:''})),/Nama vendor wajib/);
+ assert.equal(cost.validateCost(row({source:'vendor',vendor:'PT Vendor'})).vendor,'PT Vendor');
+ assert.throws(()=>cost.validateCost(row({source:'Material'})),/Sumber biaya tidak dikenal/);
+});
+test('validation anomalies preserve normalized project identity for report scoping',()=>{
+ const result=cost.validateMany([
+  row({projectId:'P-1',qty:0}),
+  row({projectId:'P-2',date:'2026-02-30'}),
+  row({projectId:'',qty:0})
+ ]);
+ assert.deepEqual(result.anomalies.map(x=>x.projectId),['P-1','P-2','']);
 });
