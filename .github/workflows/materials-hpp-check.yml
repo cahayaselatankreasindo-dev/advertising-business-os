@@ -3,8 +3,6 @@ on:
   pull_request:
     paths:
       - 'hpp-calculator.js'
-      - 'materials-hpp-adapter.js'
-      - 'materials-hpp-adapter.test.cjs'
       - 'materials-master-ui.js'
       - 'materials-master-ui.test.cjs'
       - 'materials-master-ui.css'
@@ -21,7 +19,6 @@ jobs:
         run: |
           node --check materials-core.js
           node --check hpp-calculator.js
-          node --check materials-hpp-adapter.js
           node --check materials-master-ui.js
       - name: Run Materials and HPP integration regression tests
         run: node --test materials-core.test.cjs materials-master-ui.test.cjs mainline-modules.test.cjs
