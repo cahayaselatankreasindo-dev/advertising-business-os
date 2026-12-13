@@ -23,7 +23,8 @@ for (const path of ['google_apps_script.js', 'apps-script/Code.gs']) {
   assert.match(source, /if \(action === "delete" && role !== "owner"\) throw new Error\("FORBIDDEN_DELETE"\)/, path + ': Team cannot delete shared records through the API');
   assert.match(source, /function cskFilterDataForRole_\(/, path + ': GET data is filtered by role');
   assert.match(source, /projectActualCosts: readSheetData\(ss, \"Project_Actual_Costs\"\)/, path + ': actual project costs are available to authorized Team users');
-  assert.match(source, /if \(!identity \|\| identity\.role !== \"owner\"\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes are Owner-only');
+  assert.match(source, /if \(!identity \|\| \[\"owner\",\"team\"\]\.indexOf\(identity\.role\) < 0\) throw new Error\(\"FORBIDDEN_PROJECT_ACTUAL_COSTS\"\)/, path + ': actual project cost writes require an authenticated role');
+  assert.ok(source.includes('FORBIDDEN_ACTUAL_COST_EDIT'), path + ': Team cannot change existing actual-cost records');
   assert.match(source, /var teamCollections = \[\"leads\",\"clients\",\"projects\",\"projectActualCosts\"\]/, path + ': Team may add actual costs through the guarded collection');
   assert.match(source.match(/function cskFilterDataForRole_\([\s\S]*?\n\}/)[0], /projectActualCosts: data\.projectActualCosts \|\| \[\]/, path + ': Team can read the project-cost ledger');
   assert.match(source, /CacheService\.getScriptCache\(\)/, path + ': sessions and login throttling use server cache');
