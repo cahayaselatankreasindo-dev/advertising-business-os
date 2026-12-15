@@ -1,0 +1,23 @@
+name: CSK Materials to HPP adapter checks
+on:
+  pull_request:
+    paths:
+      - 'hpp-calculator.js'
+      - 'materials-hpp-adapter.js'
+      - 'materials-hpp-adapter.test.cjs'
+jobs:
+  materials-hpp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate module syntax
+        run: |
+          node --check materials-core.js
+          node --check hpp-calculator.js
+          node --check materials-hpp-adapter.js
+      - name: Run Materials and HPP integration regression tests
+        run: node --test materials-core.test.cjs materials-hpp-adapter.test.cjs mainline-modules.test.cjs
