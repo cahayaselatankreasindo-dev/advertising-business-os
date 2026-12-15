@@ -1,0 +1,20 @@
+name: CSK Project Cost Core checks
+on:
+  pull_request:
+    paths:
+      - 'project-cost-core.js'
+      - 'project-cost-core.test.cjs'
+      - '.github/workflows/project-cost-core-check.yml'
+jobs:
+  project-cost-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate syntax
+        run: node --check project-cost-core.js
+      - name: Run Project Cost Core tests
+        run: node --test project-cost-core.test.cjs
