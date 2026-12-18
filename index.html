@@ -388,6 +388,225 @@
       #invoice-printable { position:absolute !important; left:0 !important; top:0 !important; width:100% !important; padding:0 !important; margin:0 !important; box-shadow:none !important; }
       .no-print { display:none !important; }
     }
+
+    /* Dashboard — clear decision hierarchy, compact operational workspace. */
+    .csk-dashboard { gap:24px !important; }
+    .csk-dashboard-heading {
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:22px; flex-wrap:wrap; padding:2px 0 5px;
+    }
+    .csk-dashboard-eyebrow,.csk-dashboard-panel-kicker {
+      color:#9A6A49; font-size:9px; font-weight:700;
+      letter-spacing:.14em; line-height:1.4; text-transform:uppercase;
+    }
+    .csk-dashboard-heading h1 {
+      margin:8px 0 5px; font-size:29px !important;
+      font-weight:700; letter-spacing:-.055em !important; line-height:1.13 !important;
+    }
+    .csk-dashboard-heading p {
+      margin:0; color:#77716A !important; font-size:12px !important; line-height:1.6;
+    }
+    .csk-dashboard-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .csk-dashboard-actions button {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      min-height:40px; padding:9px 13px; border-radius:9px;
+      font-size:10px; font-weight:700;
+    }
+    .csk-dashboard-primary {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border:1px solid #0B0B0B !important;
+    }
+    .csk-dashboard-primary:hover { background:#303030 !important; }
+    .csk-dashboard-secondary {
+      color:#34312E !important; background:#FFFFFF !important;
+      border:1px solid #E5E1DA !important;
+    }
+    .csk-dashboard-secondary:hover { background:#F1EFEA !important; }
+    .csk-dashboard-section-label {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px; margin-bottom:10px;
+      color:#292724; font-size:11px; font-weight:700;
+    }
+    .csk-dashboard-section-note { color:#8B8780; font-size:10px; font-weight:500; }
+    .csk-dashboard-metrics {
+      display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:11px;
+    }
+    .csk-metric {
+      min-width:0; min-height:126px; padding:15px 16px 13px;
+      background:#FFFFFF; border:1px solid #E8E5DF; border-radius:12px;
+      box-shadow:0 2px 8px rgba(11,11,11,.025);
+      display:flex; flex-direction:column; justify-content:space-between;
+    }
+    .csk-metric-top {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      color:#77716A; font-size:9px; font-weight:700; letter-spacing:.07em;
+      text-transform:uppercase;
+    }
+    .csk-metric-top i {
+      display:grid; place-items:center; width:25px; height:25px;
+      border-radius:8px; background:#F6F3EE; color:#A36D49; font-size:11px;
+    }
+    .csk-metric-value {
+      margin:10px 0 8px; color:#0B0B0B; font-size:26px;
+      font-weight:700; letter-spacing:-.055em; line-height:1.12;
+      overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+    }
+    .csk-metric-value.csk-metric-currency { font-size:19px; letter-spacing:-.045em; }
+    .csk-metric-foot {
+      color:#8B8780; font-size:9px; line-height:1.45;
+    }
+    .csk-metric-foot strong { color:#4B4B4B; font-weight:700; }
+    .csk-dashboard-main-grid {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;
+    }
+    .csk-dashboard-panel {
+      min-width:0; padding:18px 19px;
+      background:#FFFFFF; border:1px solid #E8E5DF;
+      border-radius:13px; box-shadow:0 2px 8px rgba(11,11,11,.025);
+    }
+    .csk-dashboard-panel-head {
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:16px; margin-bottom:15px;
+    }
+    .csk-dashboard-panel-head h2 {
+      margin:5px 0 4px; color:#171512; font-size:14px !important;
+      font-weight:700; letter-spacing:-.035em !important;
+    }
+    .csk-dashboard-panel-head p {
+      margin:0; color:#858078 !important; font-size:10px !important; line-height:1.5;
+    }
+    .csk-dashboard-link {
+      display:inline-flex; align-items:center; gap:7px;
+      min-height:30px; padding:5px 0;
+      color:#8D572F !important; background:transparent !important;
+      border:0 !important; font-size:9px !important; font-weight:700;
+      white-space:nowrap;
+    }
+    .csk-dashboard-link i { font-size:9px; }
+    .csk-dashboard-list { display:grid; gap:7px; min-width:0; }
+    .csk-dashboard-list > div {
+      min-width:0; padding:11px 12px !important;
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; background:#FAF9F6 !important;
+      border:1px solid #EEEAE4 !important; border-radius:9px !important;
+    }
+    .csk-dashboard-list > div > div:first-child { min-width:0; flex:1 1 auto; }
+    .csk-dashboard-list > div > div:first-child > div:first-child {
+      color:#25221F !important; font-size:10px !important; font-weight:700;
+      line-height:1.45; overflow-wrap:anywhere;
+    }
+    .csk-dashboard-list > div > div:first-child > div:last-child {
+      margin-top:3px; color:#888279 !important; font-size:9px !important;
+      line-height:1.45; overflow-wrap:anywhere;
+    }
+    .csk-dashboard-list .badge { flex-shrink:0; font-size:8px; }
+    .csk-dashboard-list a,.csk-dashboard-list button {
+      min-height:29px; padding:6px 8px !important; border-radius:7px !important;
+      font-size:9px !important; white-space:nowrap;
+    }
+    .csk-dashboard-empty {
+      display:flex; align-items:center; justify-content:center;
+      min-height:78px; padding:16px; text-align:center;
+      color:#928C82; background:#FAF9F6; border:1px dashed #E5E0D7;
+      border-radius:9px; font-size:10px; line-height:1.5;
+    }
+    .csk-dashboard-marketing {
+      padding:17px 19px 18px; background:#F1EEE8;
+      border:1px solid #E7E0D6; border-radius:13px;
+    }
+    .csk-dashboard-marketing .csk-dashboard-panel-head { margin-bottom:13px; }
+    .csk-marketing-metrics {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      border-top:1px solid #DFD8CC;
+    }
+    .csk-marketing-metrics > div {
+      min-width:0; padding:13px 16px 2px 0;
+    }
+    .csk-marketing-metrics > div + div {
+      padding-left:18px; border-left:1px solid #DFD8CC;
+    }
+    .csk-marketing-metrics span {
+      display:block; color:#777067; font-size:9px;
+      font-weight:700; text-transform:uppercase; letter-spacing:.07em;
+    }
+    .csk-marketing-metrics strong {
+      display:block; margin-top:6px; color:#171512;
+      font-size:19px; font-weight:700; letter-spacing:-.045em;
+      overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+    }
+    .csk-dashboard-analysis {
+      display:grid; grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);
+      align-items:stretch; gap:14px;
+    }
+    .csk-chart-panel { display:flex; flex-direction:column; }
+    .csk-dashboard-chart-wrap {
+      position:relative; width:100%; min-width:0; min-height:175px;
+    }
+    .csk-dashboard-chart-wrap canvas {
+      display:block; width:100% !important; max-width:100%;
+    }
+    .csk-dashboard-footnote {
+      margin:10px 0 0; color:#938D84; font-size:9px; line-height:1.55;
+    }
+    .csk-roas-panel {
+      display:flex; flex-direction:column; align-items:flex-start;
+      justify-content:center; background:#FBF7F1;
+      border-color:#E9DFD0;
+    }
+    .csk-roas-state {
+      display:flex; align-items:center; gap:8px; margin:12px 0 8px;
+      color:#5B432D; font-size:14px; font-weight:700; letter-spacing:-.025em;
+    }
+    .csk-roas-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#C08A43; }
+    .csk-roas-panel p {
+      max-width:440px; margin:0 0 13px; color:#7D7162;
+      font-size:10px; line-height:1.7;
+    }
+    .csk-workload-panel { padding-bottom:15px; }
+    .csk-workload-chart-wrap { min-height:150px; max-height:280px; }
+    .csk-workload-chart-wrap canvas { max-height:260px; }
+    @media (max-width:1200px) {
+      .csk-dashboard-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media (max-width:900px) {
+      .csk-dashboard-main-grid { grid-template-columns:1fr; }
+      .csk-dashboard-analysis { grid-template-columns:minmax(0,1fr); }
+    }
+    @media (max-width:767px) {
+      .csk-dashboard { gap:17px !important; }
+      .csk-dashboard-heading { align-items:flex-start; gap:14px; }
+      .csk-dashboard-heading h1 { font-size:23px !important; }
+      .csk-dashboard-heading p { max-width:470px; font-size:11px !important; }
+      .csk-dashboard-actions { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+      .csk-dashboard-actions button { width:100%; min-height:40px; padding:8px 9px; }
+      .csk-dashboard-actions button:last-child { grid-column:1/-1; }
+      .csk-dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      .csk-metric { min-height:112px; padding:12px 12px 11px; }
+      .csk-metric-top { font-size:8px; }
+      .csk-metric-top i { width:23px; height:23px; }
+      .csk-metric-value { font-size:23px; }
+      .csk-metric-value.csk-metric-currency { font-size:16px; }
+      .csk-metric-foot { font-size:8px; }
+      .csk-dashboard-panel { padding:15px 14px; }
+      .csk-dashboard-panel-head { gap:10px; }
+      .csk-dashboard-panel-head h2 { font-size:13px !important; }
+      .csk-dashboard-panel-head p { font-size:9px !important; }
+      .csk-dashboard-link { font-size:8px !important; }
+      .csk-dashboard-list > div { padding:10px !important; }
+      .csk-marketing-metrics > div { padding:11px 10px 0 0; }
+      .csk-marketing-metrics > div + div { padding-left:10px; }
+      .csk-marketing-metrics span { font-size:8px; }
+      .csk-marketing-metrics strong { font-size:15px; }
+      .csk-dashboard-chart-wrap { min-height:160px; }
+      .csk-roas-state { font-size:13px; }
+    }
+    @media (max-width:380px) {
+      .csk-dashboard-actions { grid-template-columns:1fr 1fr; }
+      .csk-dashboard-metrics { grid-template-columns:1fr 1fr; }
+      .csk-metric { min-height:105px; }
+      .csk-dashboard-list > div { flex-wrap:wrap; }
+      .csk-dashboard-list > div > div:last-child { width:100%; justify-content:flex-start; }
+    }
   </style>
   <script src="./security/guard.js" defer></script>
 </head>
@@ -484,127 +703,142 @@
     <main class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8">
 
       <!-- 1. DASHBOARD -->
-      <section id="page-dashboard" class="page-content space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-dashboard" class="page-content csk-dashboard space-y-6">
+        <header class="csk-dashboard-heading">
           <div>
-            <h1 class="text-2xl md:text-3xl font-bold font-heading text-slate-900">Dashboard Bisnis</h1>
-            <p class="text-sm text-slate-500">Ringkasan operasional Cahaya Selatan Kreasindo.</p>
+            <div class="csk-dashboard-eyebrow">CSK / BUSINESS OVERVIEW</div>
+            <h1>Kontrol Bisnis</h1>
+            <p>Pantau penjualan, proyek, arus kas, dan aktivitas pemasaran dari satu tempat.</p>
           </div>
-          <div class="flex gap-2 flex-wrap">
-            <button onclick="openModal('modal-lead')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa fa-plus"></i> Lead Baru
+          <div class="csk-dashboard-actions">
+            <button onclick="openModal('modal-lead')" class="csk-dashboard-primary">
+              <i class="fa fa-plus"></i><span>Lead Baru</span>
             </button>
-            <button onclick="openModal('modal-marketing')" class="bg-pink-600 hover:bg-pink-700 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa fa-bullhorn"></i> Catat Iklan
+            <button onclick="openModal('modal-marketing')" class="csk-dashboard-secondary pillar-marketing">
+              <i class="fa fa-bullhorn"></i><span>Catat Iklan</span>
             </button>
-            <button onclick="pullData()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm pillar-finance">
-              <i class="fa fa-download"></i> Tarik Data
+            <button onclick="pullData()" class="csk-dashboard-secondary pillar-finance">
+              <i class="fa fa-refresh"></i><span>Tarik Data</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Total Leads</div>
-            <div id="stat-total-leads" class="text-2xl md:text-3xl font-bold font-heading text-blue-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1"><span id="stat-active-leads">0</span> aktif berproses</div>
+        <section class="csk-dashboard-overview" aria-label="Ringkasan indikator bisnis">
+          <div class="csk-dashboard-section-label">
+            <span>Business snapshot</span>
+            <span class="csk-dashboard-section-note">Data dari database CSK</span>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Deals Menang</div>
-            <div id="stat-won-leads" class="text-2xl md:text-3xl font-bold font-heading text-emerald-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Win rate (won / resolved): <span id="stat-win-rate">0%</span></div>
+          <div class="csk-dashboard-metrics">
+            <article class="csk-metric">
+              <div class="csk-metric-top"><span>Total Leads</span><i class="fa fa-bullseye"></i></div>
+              <div id="stat-total-leads" class="csk-metric-value">0</div>
+              <div class="csk-metric-foot"><strong id="stat-active-leads">0</strong> aktif berproses</div>
+            </article>
+            <article class="csk-metric">
+              <div class="csk-metric-top"><span>Deals Menang</span><i class="fa fa-trophy"></i></div>
+              <div id="stat-won-leads" class="csk-metric-value">0</div>
+              <div class="csk-metric-foot">Win rate <strong id="stat-win-rate">0%</strong></div>
+            </article>
+            <article class="csk-metric pillar-finance">
+              <div class="csk-metric-top"><span>Kas Diterima</span><i class="fa fa-arrow-down"></i></div>
+              <div id="stat-total-income" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Pergerakan kas <strong id="stat-net-profit">Rp 0</strong></div>
+            </article>
+            <article class="csk-metric pillar-finance">
+              <div class="csk-metric-top"><span>Pengeluaran</span><i class="fa fa-arrow-up"></i></div>
+              <div id="stat-margin-pct" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Total pengeluaran Finance</div>
+            </article>
+            <article class="csk-metric pillar-marketing">
+              <div class="csk-metric-top"><span>Biaya Iklan</span><i class="fa fa-bullhorn"></i></div>
+              <div id="stat-mkt-spend" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Spend yang tercatat</div>
+            </article>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Kas Diterima</div>
-            <div id="stat-total-income" class="text-xl md:text-2xl font-bold font-heading text-teal-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Pergerakan Kas: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Pengeluaran Finance</div>
-            <div id="stat-margin-pct" class="text-xl md:text-2xl font-bold font-heading text-amber-600 mt-1">0%</div>
-            <div class="text-[11px] text-slate-400 mt-1">Total pengeluaran pada Finance</div>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-marketing">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Biaya Iklan</div>
-            <div id="stat-mkt-spend" class="text-xl md:text-2xl font-bold font-heading text-pink-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Total campaign</div>
-          </div>
-        </div>
+        </section>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-                <i class="fa fa-briefcase text-emerald-500"></i> Proyek Berjalan
-              </h2>
-              <button onclick="nav('projects')" class="text-xs text-amber-600 hover:underline font-semibold">Lihat Semua</button>
+        <section class="csk-dashboard-main-grid" aria-label="Prioritas operasional">
+          <article class="csk-dashboard-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">DELIVERY</div>
+                <h2>Proyek Berjalan</h2>
+                <p>Proyek yang masih membutuhkan penyelesaian.</p>
+              </div>
+              <button onclick="nav('projects')" class="csk-dashboard-link">Semua proyek <i class="fa fa-arrow-right"></i></button>
             </div>
-            <div id="dash-projects-list" class="space-y-3"></div>
-          </div>
+            <div id="dash-projects-list" class="csk-dashboard-list">
+              <div class="csk-dashboard-empty">Memuat proyek...</div>
+            </div>
+          </article>
 
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-                <i class="fa fa-bullseye text-blue-500"></i> Leads Perlu Follow Up
-              </h2>
-              <button onclick="nav('leads')" class="text-xs text-amber-600 hover:underline font-semibold">Lihat Semua</button>
+          <article class="csk-dashboard-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">SALES PIPELINE</div>
+                <h2>Leads Perlu Follow Up</h2>
+                <p>Peluang yang masih terbuka.</p>
+              </div>
+              <button onclick="nav('leads')" class="csk-dashboard-link">Semua leads <i class="fa fa-arrow-right"></i></button>
             </div>
-            <div id="dash-leads-list" class="space-y-3"></div>
-          </div>
-        </div>
+            <div id="dash-leads-list" class="csk-dashboard-list">
+              <div class="csk-dashboard-empty">Memuat leads...</div>
+            </div>
+          </article>
+        </section>
 
-        <!-- Quick Marketing Summary (pillar 5) -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm pillar-marketing">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-              <i class="fa fa-ad text-pink-500"></i> Ringkasan Performa Iklan
-            </h2>
-            <button onclick="nav('marketing')" class="text-xs text-pink-600 hover:underline font-semibold">Kelola →</button>
+        <section class="csk-dashboard-marketing pillar-marketing" aria-label="Ringkasan pemasaran">
+          <div class="csk-dashboard-panel-head">
+            <div>
+              <div class="csk-dashboard-panel-kicker">ACQUISITION</div>
+              <h2>Performa Pemasaran</h2>
+              <p>Metrik berdasarkan spend dan leads yang dilaporkan platform.</p>
+            </div>
+            <button onclick="nav('marketing')" class="csk-dashboard-link">Buka marketing <i class="fa fa-arrow-right"></i></button>
           </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">Total Budget</div>
-              <div id="mkt-total-budget" class="text-lg font-bold text-pink-700 mt-1">Rp 0</div>
-            </div>
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">Total Leads from Ads</div>
-              <div id="mkt-total-leads" class="text-lg font-bold text-pink-700 mt-1">0</div>
-            </div>
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">CPL Rata-rata</div>
-              <div id="mkt-cpl" class="text-lg font-bold text-pink-700 mt-1">Rp 0</div>
-            </div>
+          <div class="csk-marketing-metrics">
+            <div><span>Total budget</span><strong id="mkt-total-budget">Rp 0</strong></div>
+            <div><span>Leads dari iklan</span><strong id="mkt-total-leads">0</strong></div>
+            <div><span>CPL tercatat</span><strong id="mkt-cpl">Belum tersedia</strong></div>
           </div>
-        </div>
+        </section>
 
-        <!-- Chart CPL berbasis leadsGenerated yang dilaporkan platform -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pillar-marketing">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-              <i class="fa fa-bar-chart text-blue-500"></i> Tren CPL Tercatat — Rp
-            </h3>
-            <div style="height: 220px; position: relative;">
+        <section class="csk-dashboard-analysis pillar-marketing" aria-label="Analisis pemasaran">
+          <article class="csk-dashboard-panel csk-chart-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">EFFICIENCY</div>
+                <h2>Tren Cost per Lead</h2>
+                <p>Biaya per lead berdasarkan laporan platform.</p>
+              </div>
+            </div>
+            <div class="csk-dashboard-chart-wrap">
               <canvas id="chartCpl"></canvas>
               <div id="chartCplEmpty" class="chart-empty-state">Belum ada data kampanye untuk menampilkan CPL.</div>
             </div>
-            <p class="text-[11px] text-slate-400 mt-2">CPL dihitung dari spend dibagi leadsGenerated. Lead qualified CRM dan ROAS belum teratribusi.</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-amber-200 shadow-sm flex flex-col justify-center">
-            <div class="text-xs font-semibold uppercase text-amber-700">ROAS belum tersedia</div>
-            <p class="text-sm text-slate-600 mt-2 leading-relaxed">Business OS belum memiliki relasi campaign → lead CRM → quotation → pembayaran invoice yang tervalidasi. Nilai kontrak tidak digunakan sebagai revenue iklan.</p>
-          </div>
-        </div>
+            <p class="csk-dashboard-footnote">CPL = spend dibagi leadsGenerated. Ini bukan jumlah lead qualified CRM.</p>
+          </article>
+          <article class="csk-dashboard-panel csk-roas-panel">
+            <div class="csk-dashboard-panel-kicker">ATTRIBUTION</div>
+            <div class="csk-roas-state"><span class="csk-roas-dot"></span>ROAS belum tersedia</div>
+            <p>Business OS belum memiliki relasi campaign → lead CRM → quotation → pembayaran invoice yang tervalidasi. Nilai kontrak tidak digunakan sebagai revenue iklan.</p>
+            <button onclick="nav('marketing')" class="csk-dashboard-link">Lihat data akuisisi <i class="fa fa-arrow-right"></i></button>
+          </article>
+        </section>
 
-        <!-- Owner only: Workload Balancing Chart -->
-        <div id="owner-workload-card" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mt-4">
-          <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <i class="fa fa-tasks text-red-500"></i> Beban Kerja Tim (Jumlah Proyek Aktif per PIC)
-          </h3>
-          <div class="relative w-full" style="min-height: 150px; max-height: 300px;">
+        <article id="owner-workload-card" class="csk-dashboard-panel csk-workload-panel">
+          <div class="csk-dashboard-panel-head">
+            <div>
+              <div class="csk-dashboard-panel-kicker">CAPACITY</div>
+              <h2>Beban Kerja Tim</h2>
+              <p>Jumlah proyek aktif berdasarkan PIC.</p>
+            </div>
+          </div>
+          <div class="csk-dashboard-chart-wrap csk-workload-chart-wrap">
             <canvas id="chartWorkload"></canvas>
             <div id="chartWorkloadEmpty" class="chart-empty-state">Belum ada proyek aktif untuk ditampilkan.</div>
           </div>
-        </div>
+        </article>
       </section>
 
       <!-- 2. LEADS (Pilar 1 — CRM) -->
