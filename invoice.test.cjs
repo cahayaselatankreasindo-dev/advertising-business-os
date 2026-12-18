@@ -123,7 +123,7 @@ const hppPanelPosition=html.indexOf('id="inv-internal-hpp"');
 const printableCanvasPosition=html.indexOf('<!-- Printable Document Canvas -->');
 assert.ok(hppPanelPosition>=0&&printableCanvasPosition>hppPanelPosition, 'internal HPP panel appears before the printable canvas');
 const printableRowsStart=html.indexOf('tbody.innerHTML = quotationLines.map(function(line){');
-const printableRowsEnd=html.indexOf('}).join()',printableRowsStart);
+const printableRowsEnd=html.indexOf("}).join('')",printableRowsStart);
 assert.ok(printableRowsStart>=0&&printableRowsEnd>printableRowsStart, 'quotation output rows are rendered');
 assert.doesNotMatch(html.slice(printableRowsStart,printableRowsEnd),/hppLineTotal|hppUnitCost|hppCategory|HPP Material/, 'internal HPP fields are not rendered in the customer quotation table');
 
