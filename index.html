@@ -380,7 +380,6 @@
       body > aside { display:flex !important; }
       header.csk-brand-header, nav.pillar-mobile-nav { display:none !important; }
       main.flex-1.overflow-y-auto { padding:28px 30px 36px !important; }
-      main .page-content { margin-left:0; margin-right:0; }
       #page-dashboard > .grid.grid-cols-2 { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)) !important; }
     }
     @media print {
@@ -415,7 +414,7 @@
 
     <nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navigasi utama">
       <div class="nav-group-label">Overview</div>
-      <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium active" aria-current="page"><i class="fa fa-home w-5"></i> Dashboard</button>
+      <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" aria-current="page"><i class="fa fa-home w-5"></i> Dashboard</button>
       <button onclick="nav('business-map')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-map w-5"></i> Business Map</button>
 
       <div class="nav-group-label">Customer & Sales</div>
@@ -966,7 +965,7 @@
 
     <!-- BOTTOM NAVIGATION (MOBILE) -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 pillar-mobile-nav flex justify-around items-center">
-      <button onclick="nav('dashboard')" class="mob-btn flex flex-col items-center text-[10px] text-amber-500"><i class="fa fa-home"></i>Home</button>
+      <button onclick="nav('dashboard')" class="mob-btn flex flex-col items-center text-[10px] text-amber-500" aria-current="page"><i class="fa fa-home"></i>Home</button>
       <button onclick="nav('leads')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-bullseye"></i>Leads</button>
       <button onclick="nav('projects')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-briefcase"></i>Proyek</button>
       <button onclick="nav('hpp')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-calculator"></i>HPP</button>
