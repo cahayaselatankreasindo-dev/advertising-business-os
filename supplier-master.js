@@ -79,7 +79,7 @@
             <label class="text-xs font-semibold text-slate-600">Tanggal order terakhir<input name="lastOrderDate" type="date" class="mt-1 w-full p-2 border rounded-lg text-sm"></label><label class="text-xs font-semibold text-slate-600">Referensi proyek<input name="projectReference" class="mt-1 w-full p-2 border rounded-lg text-sm"></label>
             <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Catatan tambahan<textarea name="notes" rows="2" class="mt-1 w-full p-2 border rounded-lg text-sm"></textarea></label>
           </div><div class="csk-supplier-save-note">Supplier baru masuk ke cloud setelah sinkronisasi Owner berhasil dibaca kembali. Status Terverifikasi harus didukung sumber bukti yang dapat diperiksa.</div><div class="csk-supplier-form-actions"><button type="submit" id="supplier-save" class="csk-module-primary">Simpan & Sinkronkan</button><button type="button" id="supplier-reset" class="csk-module-secondary">Kosongkan</button></div></form>
-        </div>
+        </section>
       </section>`;
     main.insertAdjacentHTML('beforeend', markup);
     return root.document.getElementById('page-suppliers');
