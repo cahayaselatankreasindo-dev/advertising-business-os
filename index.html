@@ -607,6 +607,122 @@
       .csk-dashboard-list > div { flex-wrap:wrap; }
       .csk-dashboard-list > div > div:last-child { width:100%; justify-content:flex-start; }
     }
+
+    /* CRM and project delivery — reusable module layout and record cards. */
+    .csk-module-heading {
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:18px; flex-wrap:wrap; padding:2px 0 5px;
+    }
+    .csk-module-eyebrow {
+      color:#9A6A49; font-size:9px; font-weight:700;
+      letter-spacing:.14em; line-height:1.4; text-transform:uppercase;
+    }
+    .csk-module-heading h1 {
+      margin:8px 0 5px; color:#0B0B0B !important;
+      font-size:26px !important; font-weight:700;
+      letter-spacing:-.05em !important; line-height:1.16 !important;
+    }
+    .csk-module-heading p {
+      max-width:650px; margin:0; color:#77716A !important;
+      font-size:11px !important; line-height:1.6;
+    }
+    .csk-module-primary {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      min-height:40px; padding:9px 14px; border-radius:9px;
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border:1px solid #0B0B0B !important; font-size:10px; font-weight:700;
+    }
+    .csk-module-primary:hover { background:#303030 !important; }
+    .csk-filter-bar {
+      display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+      padding:12px 14px; background:#FFFFFF;
+      border:1px solid #E8E5DF; border-radius:11px;
+    }
+    .csk-filter-label {
+      color:#77716A; font-size:9px; font-weight:700;
+      letter-spacing:.08em; text-transform:uppercase;
+    }
+    .csk-filter-options {
+      display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+      min-width:0;
+    }
+    .csk-filter-options .lead-filter-btn {
+      min-height:31px; padding:6px 10px !important;
+      color:#65615B !important; background:#FFFFFF !important;
+      border:1px solid #E8E5DF !important; border-radius:7px !important;
+      font-size:9px !important; font-weight:600;
+      white-space:nowrap;
+    }
+    .csk-filter-options .lead-filter-btn.bg-slate-900 {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border-color:#0B0B0B !important;
+    }
+    .csk-record-list { display:grid; gap:11px; min-width:0; }
+    #leads-container > article, #projects-container > article {
+      padding:17px 18px !important; border:1px solid #E8E5DF !important;
+      border-radius:12px !important; background:#FFFFFF !important;
+      box-shadow:0 2px 8px rgba(11,11,11,.025) !important;
+    }
+    #leads-container > article h3, #projects-container > article h3 {
+      color:#171512 !important; font-size:12px !important; font-weight:700;
+      letter-spacing:-.015em;
+    }
+    #leads-container > article .text-xs,
+    #projects-container > article .text-xs {
+      line-height:1.55;
+    }
+    #leads-container > article p,
+    #projects-container > article p {
+      font-size:10px !important; line-height:1.65;
+    }
+    #leads-container > article [class*="rounded-full"],
+    #projects-container > article [class*="rounded-full"] {
+      font-size:9px !important;
+    }
+    #leads-container > article > div:last-child,
+    #projects-container > article > div:last-child {
+      gap:7px;
+    }
+    #leads-container > article > div:last-child button,
+    #leads-container > article > div:last-child a,
+    #projects-container > article > div:last-child button {
+      min-height:36px !important; border-radius:8px !important;
+      font-size:9px !important; font-weight:700;
+    }
+    #leads-container > article > div:last-child button.bg-stone-900,
+    #projects-container > article > div:last-child button.bg-stone-900 {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+    }
+    #projects-container > article .sop-item {
+      display:flex; align-items:center; gap:8px;
+      min-height:29px; padding:4px 7px;
+      border-radius:6px; background:#FAF9F6;
+    }
+    #projects-container > article .sop-item label {
+      font-size:10px; color:#5E5A54;
+    }
+    #projects-container > article .sop-item input[type="checkbox"] {
+      width:15px; height:15px; accent-color:#16856B;
+    }
+    #leads-container > .bg-white,
+    #projects-container > .bg-white {
+      padding:28px 18px !important; border:1px dashed #DED9D0 !important;
+      border-radius:12px !important; background:#FBFAF8 !important;
+      color:#827C72 !important; font-size:10px !important;
+    }
+    @media(max-width:767px) {
+      .csk-module-heading { align-items:flex-start; gap:13px; }
+      .csk-module-heading h1 { font-size:23px !important; }
+      .csk-module-heading p { font-size:10px !important; }
+      .csk-module-primary { width:100%; min-height:42px; }
+      .csk-filter-bar { align-items:flex-start; gap:8px; flex-direction:column; padding:11px; }
+      .csk-filter-options { width:100%; flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+      .csk-record-list { gap:9px; }
+      #leads-container > article, #projects-container > article { padding:14px !important; }
+      #leads-container > article > div:first-child { gap:8px; }
+      #leads-container > article > div:last-child,
+      #projects-container > article > div:last-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
   </style>
   <script src="./security/guard.js" defer></script>
 </head>
@@ -842,28 +958,31 @@
       </section>
 
       <!-- 2. LEADS (Pilar 1 — CRM) -->
-      <section id="page-leads" class="page-content hidden space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-leads" class="page-content hidden space-y-6 csk-crm-page">
+        <header class="csk-module-heading">
           <div>
-            <span class="pillar-badge p1">Pilar 1</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Leads & Prospek CRM</h1>
-            <p class="text-sm text-slate-500">Catat calon klien baru dari WA, Instagram Ads, TikTok, atau Referensi.</p>
+            <div class="csk-module-eyebrow">CUSTOMER & SALES</div>
+            <h1>Leads & Prospek</h1>
+            <p>Kelola calon klien, pantau status peluang, dan pastikan setiap prospek mendapat tindak lanjut.</p>
           </div>
-          <button onclick="openModal('modal-lead')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
-            <i class="fa fa-plus"></i> Tambah Lead Baru
+          <button onclick="openModal('modal-lead')" class="csk-module-primary">
+            <i class="fa fa-plus"></i> Tambah Lead
           </button>
+        </header>
+
+        <div class="csk-filter-bar" role="group" aria-label="Filter status leads">
+          <span class="csk-filter-label">Status</span>
+          <div class="csk-filter-options">
+            <button onclick="filterLeads('all')" class="lead-filter-btn bg-slate-900 text-white" data-filter="all">Semua</button>
+            <button onclick="filterLeads('new')" class="lead-filter-btn" data-filter="new">Baru</button>
+            <button onclick="filterLeads('contacted')" class="lead-filter-btn" data-filter="contacted">Dihubungi</button>
+            <button onclick="filterLeads('nego')" class="lead-filter-btn" data-filter="nego">Negosiasi</button>
+            <button onclick="filterLeads('won')" class="lead-filter-btn" data-filter="won">Deal</button>
+            <button onclick="filterLeads('lost')" class="lead-filter-btn" data-filter="lost">Batal</button>
+          </div>
         </div>
 
-        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar text-xs font-semibold">
-          <button onclick="filterLeads('all')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-slate-900 text-white" data-filter="all">Semua</button>
-          <button onclick="filterLeads('new')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="new">Baru</button>
-          <button onclick="filterLeads('contacted')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="contacted">Dihubungi</button>
-          <button onclick="filterLeads('nego')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="nego">Negosiasi</button>
-          <button onclick="filterLeads('won')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="won">Deal (Won)</button>
-          <button onclick="filterLeads('lost')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="lost">Batal</button>
-        </div>
-
-        <div id="leads-container" class="space-y-3"></div>
+        <div id="leads-container" class="csk-record-list"></div>
       </section>
 
       <!-- 3. CLIENTS (Pilar 4 — PMF) -->
@@ -882,18 +1001,19 @@
       </section>
 
       <!-- 4. PROJECTS (Pilar 3 — Produksi) -->
-      <section id="page-projects" class="page-content hidden space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-projects" class="page-content hidden space-y-6 csk-projects-page">
+        <header class="csk-module-heading">
           <div>
-            <span class="pillar-badge p3">Pilar 3</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Proyek Produksi & Kampanye</h1>
-            <p class="text-sm text-slate-500">Pantau progres SOP, revisi, dan tenggat waktu (deadline).</p>
+            <div class="csk-module-eyebrow">PROJECT DELIVERY</div>
+            <h1>Proyek Produksi</h1>
+            <p>Pantau progres pekerjaan, checklist produksi, PIC, dan tenggat setiap proyek.</p>
           </div>
-          <button onclick="openModal('modal-project')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
+          <button onclick="openModal('modal-project')" class="csk-module-primary">
             <i class="fa fa-plus"></i> Proyek Baru
           </button>
-        </div>
-        <div id="projects-container" class="space-y-3"></div>
+        </header>
+
+        <div id="projects-container" class="csk-record-list csk-project-records"></div>
       </section>
 
       <!-- PROJECT ACTUAL COST LEDGER -->
