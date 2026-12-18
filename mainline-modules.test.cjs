@@ -19,18 +19,24 @@ test('HPP calculator validates and computes production plus pass-through costs',
  assert.throws(()=>hpp.from({...q,mode:'unexpected'}),/Jenis pekerjaan/);
 });
 
-test('Operations Suite validates local records and keeps invoice linked to accepted quotation',()=>{
+test('Operations Suite preserves material categories in quotation snapshots and keeps invoice linked',()=>{
  let s=ops.empty();
  const lead={id:'L-1',name:'PT Contoh'};
  const q={id:'H-1',name:'Rak display',outputQty:1};
- const engine={calc(){return {ready:true,quote:q,price:500000,baseHpp:250000,extraTotal:0,markupPercent:100,rows:[],extras:[]}}};
+ const engine={calc(){return {ready:true,quote:q,price:500000,baseHpp:250000,extraTotal:0,markupPercent:100,rows:[
+  {category:'Material',description:'PVC Board 5 mm',quantity:2,unit:'lembar',unitCost:75000,wastePercent:0,total:150000},
+  {category:'Jasa produksi',description:'Fabrikasi',quantity:1,unit:'paket',unitCost:100000,wastePercent:0,total:100000}
+ ],extras:[]}}};
  s=ops.quoteFromHpp(s,q,engine,lead,{number:'Q-001',name:'Rak',validUntil:'2027-01-31'});
+ assert.deepEqual(s.quotes[0].rows.map(row=>row.category),['Material','Jasa produksi']);
+ assert.equal(s.quotes[0].rows[0].total,150000);
  const id=s.quotes[0].id;
  assert.throws(()=>ops.newInvoice(s,id,'INV-001','2026-12-13','2026-12-20'),/diterima/);
  s=ops.update(s,'quotes',id,{status:'accepted'});
  s=ops.newInvoice(s,id,'INV-001','2026-12-13','2026-12-20');
  assert.equal(s.invoices[0].amount,500000);
  assert.equal(ops.balance(s,s.invoices[0].id).remaining,500000);
+ assert.deepEqual(s.quotes[0].rows.map(row=>row.category),['Material','Jasa produksi']);
  assert.equal(ops.KINDS.length,7);
 });
 
@@ -72,4 +78,25 @@ test('owner-only modules are guarded and all added assets are cached by the PWA'
  assert.ok(shell.indexOf('email-marketing.js') < shell.indexOf('email-marketing-ui.js'),'Email engine must load before UI');
  assert.match(shell,/CSKHPPUI\.init\(document\.getElementById\('csk-hpp-local-root'\), window\.CSKHPP\)/);
  for(const asset of ['csk-modules.css','hpp-calculator.js','hpp-ui.js','operations-core.js','operations-ui.js','email-marketing.js','email-marketing-ui.js','persona-leads.js','supplier-master.js','project-cost-ledger-ui.js']) assert.ok(sw.includes('./'+asset),'PWA cache missing '+asset);
+});
+
+test('HPP summary and quotation workflow expose material costs without leaking internal HPP into customer output',()=>{
+ const fs=require('node:fs');
+ const hppUi=fs.readFileSync('./hpp-ui.js','utf8');
+ const operationsUi=fs.readFileSync('./operations-ui.js','utf8');
+ const operationsCore=fs.readFileSync('./operations-core.js','utf8');
+ const styles=fs.readFileSync('./csk-modules.css','utf8');
+ assert.match(hppUi,/id="hpp-breakdown"/);
+ assert.match(hppUi,/HPP Material/);
+ assert.match(hppUi,/HPP Jasa|Jasa produksi/);
+ assert.match(operationsUi,/ops-quote-hpp-preview/);
+ assert.match(operationsUi,/HPP Material/);
+ assert.match(operationsCore,/category:r\.category/);
+ assert.match(operationsCore,/category:clean\(x\.category,80\)/);
+ const start=operationsUi.indexOf('function printable(');
+ const end=operationsUi.indexOf("el.addEventListener('change'",start);
+ assert.ok(start>=0&&end>start,'customer document renderer exists');
+ assert.doesNotMatch(operationsUi.slice(start,end),/HPP Material|unitCost|baseHpp|markupPercent/);
+ assert.match(styles,/\.csk-hpp-material-list\{display:grid;gap:7px;margin-top:12px;max-height:none;overflow:visible\}/);
+ assert.match(styles,/ops-quote-summary-grid/);
 });

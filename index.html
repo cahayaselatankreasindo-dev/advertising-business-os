@@ -1137,11 +1137,13 @@
                 <label class="csk-po-field">Biaya lain (Rp)<input id="hpp-other" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
                 <label class="csk-po-field">Margin laba (%)<input id="hpp-margin" type="number" min="0" max="90" value="30" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
               </div>
-              <div class="csk-hpp-output-grid">
-                <div><span>Material</span><strong id="hpp-material-total">Rp 0</strong></div>
+              <div class="csk-hpp-output-grid csk-hpp-output-breakdown">
+                <div class="is-material"><span>HPP Material</span><strong id="hpp-material-total">Rp 0</strong></div>
+                <div><span>HPP Jasa / Tenaga Kerja</span><strong id="hpp-labor-total">Rp 0</strong></div>
+                <div><span>Biaya Lain</span><strong id="hpp-other-total">Rp 0</strong></div>
                 <div><span>Total HPP</span><strong id="hpp-total">Rp 0</strong></div>
-                <div><span>Harga penawaran</span><strong id="hpp-price">Rp 0</strong></div>
-                <div><span>Estimasi laba</span><strong id="hpp-profit">Rp 0</strong></div>
+                <div class="is-price"><span>Harga Penawaran</span><strong id="hpp-price">Rp 0</strong></div>
+                <div><span>Estimasi Laba</span><strong id="hpp-profit">Rp 0</strong></div>
               </div>
               <button onclick="saveHppEstimate()" class="csk-module-primary csk-hpp-save"><i class="fa fa-save"></i> Simpan HPP Proyek</button>
               <div id="hpp-saved-list" class="csk-hpp-saved-list"></div>
@@ -1322,8 +1324,8 @@
         </div>
       </section>
 
-      <section id="page-operations" class="page-content hidden space-y-5 pillar-riset">
-        <div><span class="pillar-badge p4">Operations</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Business Operations Suite</h1><p class="text-sm text-slate-500">Follow-up, quotation berbasis snapshot HPP, supplier, invoice, QC produksi, dan atribusi campaign. Data modul ini disimpan lokal dan tidak mengubah Google Sheets.</p></div>
+      <section id="page-operations" class="page-content hidden space-y-5 pillar-riset csk-operations-page">
+        <header class="csk-module-heading"><div><div class="csk-module-eyebrow">WORKSPACE / SALES TO PRODUCTION</div><h1>Business Operations Suite</h1><p>Ruang kerja lanjutan untuk follow-up, penawaran berbasis snapshot HPP, supplier, invoice lokal, QC produksi, dan atribusi campaign.</p></div><span class="csk-hpp-storage-label">LOCAL WORKSPACE</span></header>
         <div id="csk-operations-root"></div>
       </section>
       <section id="page-email-center" class="page-content hidden space-y-5 pillar-riset">
@@ -1777,6 +1779,7 @@
         </div>
         <span class="text-[11px] text-slate-500">Bisa diubah 1-99%. Nilai pelunasan otomatis mengikuti sisa pembayaran.</span>
       </div>
+      <div id="inv-internal-hpp" class="no-print hidden"></div>
 
       <!-- Printable Document Canvas -->
       <div class="overflow-y-auto p-4 sm:p-8 bg-slate-50 flex-1">
@@ -2676,7 +2679,12 @@
       let totals;
       try { totals=calculateHppTotals(hppLines,document.getElementById('hpp-labor').value,document.getElementById('hpp-other').value,document.getElementById('hpp-margin').value); }
       catch(err) { showToast(err.message,true); return null; }
-      document.getElementById('hpp-material-total').innerText=formatRp(totals.materialTotal); document.getElementById('hpp-total').innerText=formatRp(totals.total); document.getElementById('hpp-price').innerText=formatRp(totals.price); document.getElementById('hpp-profit').innerText=formatRp(totals.profit);
+      document.getElementById('hpp-material-total').innerText=formatRp(totals.materialTotal);
+      document.getElementById('hpp-labor-total').innerText=formatRp(totals.labor);
+      document.getElementById('hpp-other-total').innerText=formatRp(totals.other);
+      document.getElementById('hpp-total').innerText=formatRp(totals.total);
+      document.getElementById('hpp-price').innerText=formatRp(totals.price);
+      document.getElementById('hpp-profit').innerText=formatRp(totals.profit);
       return totals;
     }
     function setHppLineField(index, field, value) {
@@ -2723,7 +2731,7 @@
       const el=document.getElementById('hpp-saved-list'); if(!el)return;
       const current=(db.costSheets||[]).map(function(x){
         const pid=escapeInvoiceHtml(x.projectId);
-        return '<div class="flex items-center justify-between gap-2 border-b py-2"><button type="button" data-hpp-load="'+pid+'" class="flex-1 text-left text-xs"><span class="font-semibold">'+escapeInvoiceHtml(x.projectName||x.projectId)+'</span><span class="block text-slate-500">HPP '+formatRp(x.total)+' · Penawaran '+formatRp(x.price)+'</span></button><button type="button" data-hpp-delete="'+pid+'" class="text-xs text-red-600">Hapus HPP</button></div>';
+        return '<div class="csk-hpp-saved-row"><button type="button" data-hpp-load="'+pid+'" class="csk-hpp-saved-main"><span class="csk-hpp-saved-project">'+escapeInvoiceHtml(x.projectName||x.projectId)+'</span><span class="csk-hpp-saved-values"><span>HPP Material <b>'+formatRp(x.materialTotal)+'</b></span><span>Jasa <b>'+formatRp(x.labor)+'</b></span><span>Biaya lain <b>'+formatRp(x.other)+'</b></span><span>Total HPP <b>'+formatRp(x.total)+'</b></span><span>Harga penawaran <b>'+formatRp(x.price)+'</b></span></span></button><button type="button" data-hpp-delete="'+pid+'" class="csk-hpp-saved-delete">Hapus HPP</button></div>';
       }).join('') || '<p class="text-xs text-slate-400 py-2">Belum ada HPP versi baru.</p>';
       const legacy=(db.legacyCostings||[]).map(function(x){
         const items=(Array.isArray(x.items)?x.items:[]).map(function(item){
@@ -3138,16 +3146,16 @@
       const costItems=(sheet.items||[]).filter(x=>Number(x.qty)>0 && Number(x.unitPrice)>=0);
       const costBase=Number(sheet.total)||0, sellingTotal=Number(sheet.price)||0;
       if(!costItems.length || costBase<=0 || sellingTotal<=0) throw new Error('HPP belum memiliki item material dan nilai penawaran yang valid.');
-      const weighted=costItems.map(x=>({name:x.name,description:'',qty:Number(x.qty),unit:x.unit, cost:Number(x.qty)*Number(x.unitPrice)}));
+      const weighted=costItems.map(x=>({name:x.name,description:'',qty:Number(x.qty),unit:x.unit, cost:Number(x.qty)*Number(x.unitPrice),hppCategory:'Material'}));
       const extras=[];
-      if(Number(sheet.labor)>0) extras.push({name:'Jasa tenaga kerja dan fabrikasi',qty:1,unit:'Lot',cost:Number(sheet.labor)});
-      if(Number(sheet.other)>0) extras.push({name:'Biaya operasional dan pendukung',qty:1,unit:'Lot',cost:Number(sheet.other)});
+      if(Number(sheet.labor)>0) extras.push({name:'Jasa tenaga kerja dan fabrikasi',qty:1,unit:'Lot',cost:Number(sheet.labor),hppCategory:'Jasa produksi'});
+      if(Number(sheet.other)>0) extras.push({name:'Biaya operasional dan pendukung',qty:1,unit:'Lot',cost:Number(sheet.other),hppCategory:'Biaya lain'});
       const baseLines=weighted.concat(extras);
       let allocated=0;
       const lines=baseLines.map((x,i)=>{
         const lineTotal=i===baseLines.length-1 ? sellingTotal-allocated : Math.round(sellingTotal*x.cost/costBase);
         allocated+=lineTotal;
-        return {id:'QL-'+(i+1),name:x.name,description:x.description||'',qty:x.qty,unit:x.unit,unitPrice:Math.round(lineTotal/x.qty),lineTotal};
+        return {id:'QL-'+(i+1),name:x.name,description:x.description||'',qty:x.qty,unit:x.unit,unitPrice:Math.round(lineTotal/x.qty),lineTotal,hppCategory:x.hppCategory||'Material',hppUnitCost:x.cost/x.qty,hppLineTotal:x.cost};
       });
       if(lines.length) lines[lines.length-1].lineTotal += sellingTotal-lines.reduce((s,x)=>s+x.lineTotal,0);
       const now=new Date().toISOString();
@@ -3234,11 +3242,42 @@
       return /^[A-Za-z0-9._:-]{1,120}$/.test(id) ? id : '';
     }
 
+    function renderQuotationInternalHpp() {
+      const panel=document.getElementById('inv-internal-hpp');
+      if(!panel)return;
+      panel.classList.toggle('hidden',currentInvoiceType!=='penawaran');
+      if(currentInvoiceType!=='penawaran'){panel.innerHTML='';return;}
+      const saved=getActiveQuotationSnapshot();
+      let snapshot=saved;
+      if(!snapshot) {
+        try { snapshot=buildQuotationSnapshot(currentActiveProject); }
+        catch(error) { panel.innerHTML='<div class="csk-internal-hpp-empty">Simpan HPP proyek terlebih dahulu untuk melihat rincian biaya internal.</div>'; return; }
+      }
+      const lines=Array.isArray(snapshot.lines)?snapshot.lines.filter(line=>line&&Number.isFinite(Number(line.hppLineTotal))):[];
+      if(!lines.length) {
+        panel.innerHTML='<div class="csk-internal-hpp-empty">Snapshot quotation ini dibuat sebelum rincian HPP Material tersedia. Klik <b>Perbarui Snapshot</b> untuk menyimpan rincian HPP terbaru.</div>';
+        return;
+      }
+      const totals=lines.reduce((out,line)=>{
+        const key=String(line.hppCategory||'Biaya lain');
+        out[key]=(out[key]||0)+(Number(line.hppLineTotal)||0);
+        return out;
+      },{});
+      const material=totals.Material||0,labor=totals['Jasa produksi']||0,other=totals['Biaya lain']||0;
+      const totalHpp=material+labor+other,saleTotal=Number(snapshot.total)||0,profit=saleTotal-totalHpp;
+      const margin=saleTotal>0?profit/saleTotal*100:0;
+      const currentSheet=getProjectCostSheet(currentActiveProject.id);
+      const stale=!!(saved&&currentSheet&&saved.sourceCostSheetUpdatedAt&&currentSheet.updatedAt&&saved.sourceCostSheetUpdatedAt!==currentSheet.updatedAt);
+      const details=lines.map(line=>'<tr><td>'+escapeInvoiceHtml(line.hppCategory||'Biaya lain')+'</td><td>'+escapeInvoiceHtml(line.name||'-')+'</td><td class="text-right">'+Number(line.qty||0).toLocaleString('id-ID')+' '+escapeInvoiceHtml(line.unit||'')+'</td><td class="text-right">'+formatRp(line.hppUnitCost)+'</td><td class="text-right font-bold">'+formatRp(line.hppLineTotal)+'</td></tr>').join('');
+      panel.innerHTML='<section class="csk-internal-hpp-card"><div class="csk-internal-hpp-heading"><div><span>INTERNAL COST CONTROL · OWNER</span><h3>Ringkasan HPP untuk Penawaran</h3><p>Biaya internal ini hanya tampil di workspace dan tidak masuk PDF quotation.</p></div><b>'+(saved?'SNAPSHOT TERSIMPAN':'PRATINJAU HPP')+'</b></div><div class="csk-internal-hpp-kpis"><div class="is-material"><small>HPP Material</small><strong>'+formatRp(material)+'</strong></div><div><small>Jasa produksi</small><strong>'+formatRp(labor)+'</strong></div><div><small>Biaya lain</small><strong>'+formatRp(other)+'</strong></div><div><small>Total HPP</small><strong>'+formatRp(totalHpp)+'</strong></div><div class="is-price"><small>Harga penawaran</small><strong>'+formatRp(saleTotal)+'</strong></div><div><small>Laba kotor · '+margin.toFixed(1)+'%</small><strong>'+formatRp(profit)+'</strong></div></div><details class="csk-internal-hpp-details"><summary>Lihat rincian biaya material & komponen ('+lines.length+' baris)</summary><div class="csk-internal-hpp-table-wrap"><table><thead><tr><th>Kategori</th><th>Komponen</th><th class="text-right">Qty</th><th class="text-right">HPP / Unit</th><th class="text-right">Total HPP</th></tr></thead><tbody>'+details+'</tbody></table></div></details>'+(stale?'<p class="csk-internal-hpp-warning">HPP proyek berubah setelah snapshot quotation disimpan. Angka di atas memakai HPP yang tersimpan pada snapshot quotation, bukan revisi terbaru.</p>':'')+'</section>';
+    }
+
     function renderInvoiceDocument() {
       if (!currentActiveProject) return;
       const p = currentActiveProject;
       const quotationSnapshot=currentInvoiceType==='penawaran'?getActiveQuotationSnapshot():null;
       const costSheet=getProjectCostSheet(p.id);
+      renderQuotationInternalHpp();
       const totalVal = Number(quotationSnapshot ? quotationSnapshot.total : (costSheet ? costSheet.price : (p.value || 0)));
       const amounts = calculateInvoiceAmounts(totalVal, currentInvoiceType, currentInvoiceDpPercent);
       const todayStr = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });

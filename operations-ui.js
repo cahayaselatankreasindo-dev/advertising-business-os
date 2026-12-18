@@ -61,6 +61,33 @@ function mount(el,engine,read,hppEngine){
   try{const data=JSON.parse(localStorage.getItem('csk_hpp_local_quotes_v1')||'[]');return Array.isArray(data)?data.slice(0,50):[]}
   catch(error){return []}
  }
+ function hppCategoryTotals(rows){
+  const totals=Object.create(null);
+  (rows||[]).forEach(row=>{const key=String(row.category||'Kategori lama belum tersedia');totals[key]=(totals[key]||0)+(Number(row.total)||0);});
+  return totals;
+ }
+ function hppRowsMarkup(rows){
+  return (rows||[]).map(row=>'<div class="ops-quote-line"><span>'+esc(row.category||'Kategori lama belum tersedia')+'</span><strong>'+esc(row.description||'-')+'</strong><small>'+Number(row.quantity||0).toLocaleString('id-ID')+' '+esc(row.unit||'')+' · '+rp(row.unitCost)+' / unit · waste '+Number(row.wastePercent||0).toLocaleString('id-ID')+'%</small><b>'+rp(row.total)+'</b></div>').join('')||'<p class="ops-hint">Tidak ada rincian komponen pada snapshot ini.</p>';
+ }
+ function hppSnapshotMarkup(result){
+  const t=hppCategoryTotals(result.rows),material=t.Material||0;
+  const nonMaterial=Object.keys(t).filter(key=>key!=='Material').reduce((sum,key)=>sum+t[key],0);
+  const cards=[['HPP Material',material],['HPP Jasa / Fabrikasi',nonMaterial],['Biaya tambahan tanpa markup',result.extraTotal],['Total HPP',result.totalHpp],['Markup '+result.markupPercent+'%',result.markupAmount],['Harga penawaran',result.price]];
+  return '<div class="ops-quote-breakdown"><div class="ops-quote-breakdown-kpis">'+cards.map((x,i)=>'<div class="'+(i===5?'is-price':'')+'"><small>'+esc(x[0])+'</small><strong>'+rp(x[1])+'</strong></div>').join('')+'</div><div class="ops-quote-lines-head"><b>Rincian material & komponen</b><span>'+result.rows.length+' baris HPP</span></div><div class="ops-quote-lines">'+hppRowsMarkup(result.rows)+'</div>'+(result.extras.length?'<div class="ops-quote-extras"><b>Biaya tambahan di luar HPP</b>'+result.extras.map(x=>'<div><span>'+esc(x.description)+'</span><strong>'+rp(x.total)+'</strong></div>').join('')+'</div>':'')+'<p class="ops-quote-internal-note">Rincian ini hanya untuk kontrol biaya internal CSK. PDF penawaran pelanggan tetap menampilkan uraian pekerjaan dan harga jual, bukan HPP.</p></div>';
+ }
+ function updateHppPreview(id){
+  const target=$('#ops-quote-hpp-preview');if(!target)return;
+  const saved=id?hppHistory().find(x=>String(x.id)===String(id)):null;
+  if(!saved){target.innerHTML='<div class="ops-quote-preview-empty">Pilih estimasi HPP tersimpan untuk melihat HPP Material, biaya produksi, biaya tambahan, dan harga penawaran.</div>';return;}
+  try{target.innerHTML=hppSnapshotMarkup(hppEngine.calc(saved));}
+  catch(error){target.innerHTML='<div class="ops-quote-preview-empty">Snapshot HPP tidak dapat dibaca. Buka ulang estimasi pada menu HPP.</div>';}
+ }
+ function quoteStoredBreakdown(quote){
+  const totals=hppCategoryTotals(quote.rows),material=totals.Material||0;
+  const legacy=totals['Kategori lama belum tersedia']||0;
+  const other=Object.keys(totals).filter(key=>key!=='Material'&&key!=='Kategori lama belum tersedia').reduce((sum,key)=>sum+totals[key],0);
+  return '<div class="ops-quote-summary-grid"><div><small>HPP Material</small><strong>'+rp(material)+'</strong></div><div><small>HPP jasa / komponen lain</small><strong>'+rp(other+legacy)+'</strong></div><div><small>HPP dasar</small><strong>'+rp(quote.baseHpp)+'</strong></div><div><small>Biaya tambahan</small><strong>'+rp(quote.extraTotal)+'</strong></div><div class="is-price"><small>Harga penawaran</small><strong>'+rp(quote.price)+'</strong></div></div><details class="ops-quote-details"><summary>Lihat rincian HPP material & komponen</summary><div class="ops-quote-lines">'+hppRowsMarkup(quote.rows)+'</div>'+(quote.extras&&quote.extras.length?'<div class="ops-quote-extras"><b>Biaya tambahan di luar HPP</b>'+quote.extras.map(x=>'<div><span>'+esc(x.description)+'</span><strong>'+rp(x.total)+'</strong></div>').join('')+'</div>':'')+'</details>';
+ }
  function renderStats(){const s=engine.summary(state);$('#ops-stats').innerHTML=[
   ['Follow-up jatuh tempo',s.followupDue],['Draft penawaran',s.quotesDraft],['Invoice belum lunas',s.unpaid],['Isu QC tercatat',s.qcIssues]
  ].map(x=>'<div><small>'+esc(x[0])+'</small><strong>'+x[1]+'</strong></div>').join('')}
@@ -77,18 +104,24 @@ function mount(el,engine,read,hppEngine){
   return box('Jadwalkan follow-up lead',form)+box('Daftar tindak lanjut',list||empty('Belum ada follow-up. Mulai dari lead CRM yang sudah ada.'));
  }
  function renderQuotes(){
-  const hpps=hppHistory(),hopts=opt('','Pilih estimasi HPP tersimpan')+hpps.map(x=>opt(x.id,x.name||x.id)).join('');
-  const form='<p class="ops-hint">Simpan dan lengkapi estimasi pada menu HPP terlebih dahulu. Sistem mengunci snapshot harga saat penawaran dibuat; revisi dibuat dengan penawaran baru.</p>'+
-   '<form data-form="quotes" class="ops-form">'+sel('Lead penerima','leadId',leadSelect(read))+sel('Estimasi HPP','hppId',hopts)+
+  const hpps=hppHistory();
+  const hopts=opt('','Pilih estimasi HPP tersimpan')+hpps.map(x=>{
+   try{const result=hppEngine.calc(x);return opt(x.id,(x.name||x.id)+' · HPP '+rp(result.totalHpp)+' · Penawaran '+rp(result.price));}
+   catch(error){return opt(x.id,(x.name||x.id)+' · Perlu diperiksa');}
+  }).join('');
+  const form='<p class="ops-hint">Pilih estimasi yang sudah disimpan. Nilai HPP Material, komponen produksi, biaya tambahan, dan harga penawaran akan terlihat sebelum penawaran dibuat. Snapshot tidak berubah meski estimasi asal direvisi.</p>'+
+   '<form data-form="quotes" class="ops-form">'+sel('Lead penerima','leadId',leadSelect(read))+
+   sel('Estimasi HPP tersimpan','hppId',hopts)+
+   '<div id="ops-quote-hpp-preview" class="ops-quote-hpp-preview"><div class="ops-quote-preview-empty">Pilih estimasi HPP tersimpan untuk melihat ringkasan biaya.</div></div>'+
    field('Nomor penawaran','number','text','required maxlength="70" placeholder="CSK-Q-2026-001"')+
    field('Judul penawaran','name','text','required maxlength="150" placeholder="Rak Display Custom"')+
    field('Berlaku sampai','validUntil','date','required value="'+datePlus(14)+'"')+
    area('Ketentuan / catatan','note')+submit('Buat Penawaran dari HPP')+'</form>';
-  const list=state.quotes.map(x=>'<div class="ops-record"><div><strong>'+esc(x.number)+' · '+esc(x.name)+'</strong><small>'+esc(x.leadName)+' · '+rp(x.price)+' · '+esc(x.status)+' · sampai '+esc(x.validUntil)+'</small><p>HPP dasar '+rp(x.baseHpp)+' · markup '+x.markupPercent+'% · belum PPN</p></div><div class="ops-record-actions">'+
+  const list=state.quotes.map(x=>'<article class="ops-quote-record"><div class="ops-quote-record-head"><div><strong>'+esc(x.number)+' · '+esc(x.name)+'</strong><small>'+esc(x.leadName)+' · '+esc(x.status)+' · berlaku sampai '+esc(x.validUntil)+'</small></div><strong class="ops-quote-price">'+rp(x.price)+'</strong></div>'+quoteStoredBreakdown(x)+'<div class="ops-record-actions">'+
    (x.status==='draft'?'<button type="button" data-action="quote-status" data-status="sent" data-id="'+esc(x.id)+'">Terkirim</button>':'')+
    (x.status==='sent'?'<button type="button" data-action="quote-status" data-status="accepted" data-id="'+esc(x.id)+'">Diterima</button>':'')+
    (x.status==='sent'?'<button type="button" data-action="quote-status" data-status="rejected" data-id="'+esc(x.id)+'">Ditolak</button>':'')+
-   '<button type="button" data-action="print-quote" data-id="'+esc(x.id)+'">Unduh Penawaran</button><button type="button" data-action="export-rab" data-id="'+esc(x.id)+'">RAB Internal JSON</button><button type="button" data-action="delete" data-kind="quotes" data-id="'+esc(x.id)+'">Hapus</button></div></div>').join('');
+   '<button type="button" data-action="print-quote" data-id="'+esc(x.id)+'">Unduh Penawaran</button><button type="button" data-action="export-rab" data-id="'+esc(x.id)+'">RAB Internal JSON</button><button type="button" data-action="delete" data-kind="quotes" data-id="'+esc(x.id)+'">Hapus</button></div></article>').join('');
   return box('Buat penawaran / RAB',form)+box('Riwayat penawaran',list||empty('Belum ada penawaran. Simpan HPP yang sudah lengkap dahulu.'));
  }
  function renderSuppliers(){
@@ -172,6 +205,9 @@ function mount(el,engine,read,hppEngine){
   saveFile('CSK-'+item.number.replace(/[^a-z0-9-]/gi,'-')+'.html',html,'text/html;charset=utf-8');
   message('Dokumen HTML diunduh. Buka lalu pilih Cetak → Simpan sebagai PDF. Periksa isinya sebelum dikirim.');
  }
+ el.addEventListener('change',e=>{
+  if(e.target&&e.target.name==='hppId')updateHppPreview(e.target.value);
+ });
  el.addEventListener('click',e=>{
   const btn=e.target.closest('button');if(!btn||!el.contains(btn))return;
   if(btn.dataset.tab){tab=btn.dataset.tab;editingSupplier=null;draw();return}

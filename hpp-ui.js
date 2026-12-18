@@ -17,6 +17,29 @@ function init(panel,engine){
   function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){message('Penyimpanan tidak tersedia. Gunakan Unduh JSON.',true);return false}}
   function message(s,bad){var t=$('#hpp-message');t.textContent=s;t.style.color=bad?'#B91C1C':'#047857'}
   function opts(values,v){return values.map(function(x){return '<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
+  function categoryTotals(result){
+    var totals={};engine.CATEGORIES.forEach(function(category){totals[category]=0;});
+    (result.rows||[]).forEach(function(row){var category=engine.CATEGORIES.indexOf(row.category)>=0?row.category:'Lainnya';totals[category]+=Number(row.total)||0;});
+    return totals;
+  }
+  function breakdownMarkup(result){
+    var totals=categoryTotals(result);
+    var cards=[
+      ['HPP Material',totals['Material']],
+      ['Jasa produksi',totals['Jasa produksi']],
+      ['Finishing',totals['Finishing']],
+      ['Subkon / Vendor',totals['Subkon / Vendor']],
+      ['Instalasi & lainnya',totals['Instalasi HPP']+totals['Lainnya']],
+      ['Biaya tambahan',result.extraTotal]
+    ];
+    var rows=(result.rows||[]).map(function(row){
+      return '<div class="hpp-breakdown-row"><span data-label="Kategori">'+esc(row.category)+'</span><span data-label="Komponen">'+esc(row.description||'-')+'</span><span data-label="Qty">'+Number(row.quantity||0).toLocaleString('id-ID')+' '+esc(row.unit)+'</span><span data-label="Harga satuan">'+rp(row.unitCost)+'</span><span data-label="Waste">'+Number(row.wastePercent||0).toLocaleString('id-ID')+'%</span><strong data-label="HPP">'+rp(row.total)+'</strong></div>';
+    }).join('');
+    var extras=(result.extras||[]).map(function(row){
+      return '<div class="hpp-breakdown-row hpp-breakdown-extra"><span data-label="Kategori">Biaya tambahan</span><span data-label="Komponen">'+esc(row.description||'-')+'</span><span data-label="Qty">—</span><span data-label="Harga satuan">—</span><span data-label="Waste">—</span><strong data-label="HPP">'+rp(row.total)+'</strong></div>';
+    }).join('');
+    return '<section class="hpp-breakdown"><div class="hpp-breakdown-heading"><div><b>Rincian HPP Material & Komponen</b><small>Breakdown biaya internal sebelum disusun menjadi penawaran.</small></div><b class="hpp-breakdown-total">'+rp(result.totalHpp)+'</b></div><div class="hpp-breakdown-cards">'+cards.map(function(card){return '<div><small>'+card[0]+'</small><strong>'+rp(card[1])+'</strong></div>';}).join('')+'<div class="hpp-breakdown-grand"><small>Total HPP termasuk biaya tambahan</small><strong>'+rp(result.totalHpp)+'</strong></div></div><div class="hpp-breakdown-table"><div class="hpp-breakdown-row hpp-breakdown-header"><span>Kategori</span><span>Komponen</span><span>Qty</span><span>Harga satuan</span><span>Waste</span><span>Total HPP</span></div>'+(rows+extras||'<div class="hpp-empty">Belum ada rincian biaya.</div>')+'</div></section>';
+  }
   panel.innerHTML=[
     '<div class="hpp-head"><div><span class="hpp-kicker">CSK COST ESTIMATION · BUSINESS OS</span><h2>Hitung HPP & Harga Penawaran</h2><p>Material, fabrikasi, finishing, waste, biaya instalasi, dan biaya tambahan per proyek.</p></div><span class="hpp-badge">LOKAL · TIDAK SYNC</span></div>',
     '<p class="hpp-note">Estimasi disimpan hanya di browser perangkat ini dan <strong>tidak masuk Leads, Finance, Projects, maupun Google Sheets</strong>. Unduh JSON sebagai cadangan. Harga acuan bukan harga vendor terkini.</p>',
@@ -34,6 +57,7 @@ function init(panel,engine){
     '<div class="hpp-summary"><div class="hpp-kicker">RINGKASAN BIAYA & PENAWARAN</div><p id="hpp-alert" role="status"></p>',
       '<div class="hpp-kpis"><div><small>HPP dasar</small><strong id="hpp-base">Rp 0</strong></div><div><small>Markup <span id="hpp-rate">100%</span></small><strong id="hpp-markup">Rp 0</strong></div><div><small>Tambahan tanpa markup</small><strong id="hpp-extra-total">Rp 0</strong></div><div class="hpp-price"><small>Penawaran (belum pajak)</small><strong id="hpp-price">Rp 0</strong></div></div>',
       '<p class="hpp-facts">Total HPP semua biaya <b id="hpp-total">Rp 0</b> · HPP/pcs <b id="hpp-unit-cost">Rp 0</b> · Harga/pcs <b id="hpp-unit-price">Rp 0</b> · Laba kotor estimasi <b id="hpp-profit">Rp 0</b> (<span id="hpp-margin">0%</span> dari penawaran).</p>',
+      '<div id="hpp-breakdown"></div>',
       '<p class="hpp-footnote">PPN/pajak belum termasuk. Tidak otomatis mencatat kas masuk. Laba kotor hanya berdasarkan biaya yang diisi.</p>',
     '</div>',
     '<div class="hpp-actions"><button id="hpp-save" class="hpp-primary" type="button">Simpan HPP Lokal</button><button id="hpp-copy" class="hpp-secondary" type="button">Salin RAB</button><button id="hpp-export" class="hpp-secondary" type="button">Unduh JSON</button><button id="hpp-new" class="hpp-secondary" type="button">Estimasi Baru</button></div>',
@@ -70,6 +94,7 @@ function init(panel,engine){
       var alert=r.missingPrices?r.missingPrices+' harga komponen masih Rp 0, lengkapi sebelum penawaran.':(!r.ready?'Tambahkan biaya produksi agar estimasi valid.':'Estimasi siap diperiksa; pastikan harga aktual vendor.');
       $('#hpp-alert').textContent=alert;
       $('#hpp-alert').style.color=r.ready?'#047857':'#B45309';
+      $('#hpp-breakdown').innerHTML=breakdownMarkup(r);
       r.rows.forEach(function(x){var t=panel.querySelector('[data-total="'+x.id+'"]');if(t)t.textContent=rp(x.total)});
       return r;
     }catch(err){
@@ -79,8 +104,9 @@ function init(panel,engine){
   }
   function historyUI(){
     $('#hpp-history').innerHTML=history.length?history.map(function(x){
-      var price='—';try{price=rp(engine.calc(x).price)}catch(e){}
-      return '<div class="hpp-history-row"><div><strong>'+esc(x.name)+'</strong><small>'+esc(x.updatedAt.slice(0,10))+' · '+price+'</small></div><div><button type="button" data-open="'+esc(x.id)+'">Buka</button><button type="button" data-remove-saved="'+esc(x.id)+'">Hapus</button></div></div>'
+      var summary=null,material=0,price='—',total='—';
+      try{summary=engine.calc(x);price=rp(summary.price);total=rp(summary.totalHpp);material=categoryTotals(summary)['Material'];}catch(e){}
+      return '<div class="hpp-history-row"><div><strong>'+esc(x.name)+'</strong><small>'+esc(x.updatedAt.slice(0,10))+' · HPP Material '+rp(material)+' · Total HPP '+total+' · Penawaran '+price+'</small></div><div><button type="button" data-open="'+esc(x.id)+'">Buka</button><button type="button" data-remove-saved="'+esc(x.id)+'">Hapus</button></div></div>'
     }).join(''):'<p class="hpp-empty">Belum ada estimasi yang disimpan.</p>';
   }
   function fill(){
