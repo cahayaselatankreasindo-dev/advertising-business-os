@@ -9,6 +9,7 @@
   var OWNER_KEY = 'csk_business_os_db_owner';
   var TEAM_KEY = 'csk_business_os_db_team';
   var URL_KEY = 'csk_gas_url';
+  var DEFAULT_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxDW7mfI4QjTXLtaYBFycTZD8dtKmjC0ML831hngmz1y2idtC_uab7BcguifJhK2AMzvA/exec';
   var SESSION_TTL_LABEL = 'Sesi aktif · berakhir setelah 30 menit tidak ada aktivitas';
   var sessionId = '';
   var identity = null;
@@ -27,9 +28,31 @@
   function safeLocalSet(key, value) {
     try { localStorage.setItem(key, value); } catch (e) { console.warn('CSK local storage unavailable:', e); }
   }
+  function enforceBackendUrl() {
+    var fixedUrl = DEFAULT_BACKEND_URL;
+    safeLocalSet(URL_KEY, fixedUrl);
+    if (typeof db !== 'undefined') {
+      db.settings = db.settings || {};
+      db.settings.googleSheetUrl = fixedUrl;
+    }
+    var loginField = document.getElementById('csk-backend-url');
+    if (loginField) {
+      loginField.value = fixedUrl;
+      loginField.readOnly = true;
+      loginField.setAttribute('readonly', 'readonly');
+      loginField.setAttribute('aria-readonly', 'true');
+    }
+    var settingsField = document.getElementById('setting-google-url');
+    if (settingsField) {
+      settingsField.value = fixedUrl;
+      settingsField.readOnly = true;
+      settingsField.setAttribute('readonly', 'readonly');
+      settingsField.setAttribute('aria-readonly', 'true');
+    }
+    return fixedUrl;
+  }
   function apiUrl() {
-    var fromDb = (typeof db !== 'undefined' && db.settings && db.settings.googleSheetUrl) || '';
-    return String(fromDb || safeLocalGet(URL_KEY) || '').trim();
+    return enforceBackendUrl();
   }
   function validApiUrl(value) {
     try {
@@ -58,23 +81,13 @@
     if (gate) return gate;
     var style = document.createElement('style');
     style.id = 'csk-auth-styles';
-    style.textContent = '#csk-auth-gate{position:fixed;inset:0;z-index:99999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px}#csk-auth-card{width:100%;max-width:390px;background:#fff;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.35)}#csk-auth-card input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px 12px;font-size:14px;outline:none}#csk-auth-card input:focus{border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,.15)}#csk-auth-card button{border-radius:9px;padding:11px 14px;font-weight:700}#csk-auth-login{background:#0f172a;color:#fff;width:100%}#csk-auth-save-url{background:#f1f5f9;color:#334155;width:100%;font-size:12px}#csk-auth-status{min-height:18px;font-size:12px}#csk-session-badge{position:fixed;right:12px;top:12px;z-index:1000;display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:999px;padding:6px 9px;font-size:11px;box-shadow:0 4px 18px rgba(15,23,42,.18)}#csk-session-badge button{background:#f1f5f9;color:#0f172a;border-radius:999px;padding:4px 9px;font-weight:700}';
+    style.textContent = '#csk-auth-gate{position:fixed;inset:0;z-index:99999;background:rgba(11,11,11,.72);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px}#csk-auth-card{width:100%;max-width:420px;background:#F8F7F4;color:#0B0B0B;border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:30px;box-shadow:0 28px 90px rgba(0,0,0,.28)}#csk-auth-card .csk-auth-mark{display:inline-flex;align-items:center;gap:8px;color:#4B4B4B;font:700 10px/1 Montserrat,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase}#csk-auth-card .csk-auth-mark:before{content:"";width:8px;height:8px;border-radius:50%;background:#FF8A3D}#csk-auth-card h1{font:700 25px/1.2 Montserrat,Arial,sans-serif;letter-spacing:-.04em;margin:14px 0 8px}#csk-auth-card .csk-auth-intro{font:400 13px/1.6 Montserrat,Arial,sans-serif;color:#666;margin:0 0 24px}#csk-auth-card label{display:block;font:700 11px/1.4 Montserrat,Arial,sans-serif;color:#4B4B4B;margin:15px 0 7px}#csk-auth-card input{width:100%;min-height:46px;box-sizing:border-box;border:1px solid #DEDCD6;background:#fff;color:#0B0B0B;border-radius:10px;padding:11px 13px;font:500 13px Montserrat,Arial,sans-serif;outline:none}#csk-auth-card input:focus{border-color:#FF8A3D;box-shadow:0 0 0 3px rgba(255,138,61,.15)}#csk-auth-card input[readonly]{background:#F0EEE9;color:#777;cursor:not-allowed}#csk-auth-card button{border-radius:10px;min-height:46px;padding:11px 14px;font:700 12px Montserrat,Arial,sans-serif;cursor:pointer}#csk-auth-login{background:#0B0B0B;color:#fff;width:100%;margin-top:18px}#csk-auth-login:hover{background:#333}#csk-auth-login:disabled{opacity:.6;cursor:wait}#csk-backend-details{margin-top:18px;border-top:1px solid #E5E2DC;padding-top:12px}#csk-backend-details summary{font:700 11px Montserrat,Arial,sans-serif;color:#4B4B4B;cursor:pointer;list-style:none}#csk-backend-details summary::-webkit-details-marker{display:none}#csk-backend-details summary:after{content:"+";float:right;font-size:16px;color:#FF8A3D}#csk-backend-details[open] summary:after{content:"−"}#csk-backend-details input{min-height:36px;font-size:10px}#csk-backend-details p{font:400 10px/1.5 Montserrat,Arial,sans-serif;color:#777;margin:8px 0 0}#csk-auth-status{min-height:18px;font:500 11px/1.5 Montserrat,Arial,sans-serif;color:#666;margin:12px 0 0}#csk-auth-card .csk-auth-foot{font:400 10px/1.55 Montserrat,Arial,sans-serif;color:#888;margin:16px 0 0}#csk-session-badge{position:fixed;right:12px;top:12px;z-index:1000;display:flex;align-items:center;gap:8px;background:#0B0B0B;color:#fff;border:1px solid #333;border-radius:999px;padding:7px 10px;font:600 10px Montserrat,Arial,sans-serif;box-shadow:0 4px 18px rgba(15,23,42,.18)}#csk-session-badge button{background:#FF8A3D;color:#0B0B0B;border-radius:999px;padding:5px 10px;font:700 10px Montserrat,Arial,sans-serif}';
     document.head.appendChild(style);
     gate = document.createElement('div');
     gate.id = 'csk-auth-gate';
-    gate.innerHTML = '<div id="csk-auth-card"><div style="font-size:20px;font-weight:800;color:#0f172a;letter-spacing:.02em">CSK BUSINESS OS</div><p style="font-size:13px;color:#64748b;margin:7px 0 20px">Masuk dengan email terdaftar dan PIN pribadi.</p><label for="csk-login-email" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 5px">Email akun</label><input id="csk-login-email" type="email" autocomplete="username" placeholder="nama@email.com"><label for="csk-login-pin" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">PIN (8-12 digit)</label><input id="csk-login-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" placeholder="Masukkan PIN"><label for="csk-backend-url" style="display:block;font-size:12px;font-weight:700;color:#334155;margin:14px 0 5px">Google Apps Script Web App URL</label><input id="csk-backend-url" type="url" autocomplete="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:11px"><button id="csk-auth-save-url" type="button" style="margin-top:8px">Simpan URL Backend</button><button id="csk-auth-login" type="button" style="margin-top:12px">Masuk</button><p id="csk-auth-status" style="margin:12px 0 0">Siapkan URL backend dan masukkan email serta PIN.</p><p style="font-size:10px;line-height:1.5;color:#94a3b8;margin:10px 0 0">Akses Tim hanya untuk Leads, Klien, dan Proyek. Data keuangan dan pengaturan Owner dibatasi di server.</p></div>';
+    gate.innerHTML = '<div id="csk-auth-card"><div class="csk-auth-mark">Production partner · CSK</div><h1>Masuk ke Business OS</h1><p class="csk-auth-intro">Kelola prospek, proyek, produksi, dan keuangan dalam satu ruang kerja.</p><label for="csk-login-email">Email akun</label><input id="csk-login-email" type="email" autocomplete="username" placeholder="nama@email.com"><label for="csk-login-pin">PIN akses</label><input id="csk-login-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" placeholder="Masukkan PIN 8–12 digit"><button id="csk-auth-login" type="button">Masuk</button><details id="csk-backend-details"><summary>Koneksi Backend (Terkunci)</summary><label for="csk-backend-url">Google Apps Script · deployment aktif</label><input id="csk-backend-url" type="url" readonly aria-readonly="true" tabindex="-1"><p>Endpoint ini dikelola melalui rilis aplikasi. Pengguna tidak perlu mengubahnya.</p></details><p id="csk-auth-status">Gunakan email terdaftar dan PIN pribadi.</p><p class="csk-auth-foot">Akses Tim dibatasi pada modul operasional. Data keuangan dan pengaturan Owner diverifikasi di server.</p></div>';
     document.body.appendChild(gate);
-    var save = document.getElementById('csk-auth-save-url');
-    if (save) save.addEventListener('click', function () {
-      var value = document.getElementById('csk-backend-url').value.trim();
-      if (!validApiUrl(value)) return status('URL tidak valid. Gunakan URL Web App Apps Script yang berakhiran /exec.', true);
-      safeLocalSet(URL_KEY, value);
-      if (typeof db !== 'undefined') {
-        db.settings = db.settings || {};
-        db.settings.googleSheetUrl = value;
-      }
-      status('URL backend tersimpan di perangkat ini.');
-    });
+    enforceBackendUrl();
     var login = document.getElementById('csk-auth-login');
     if (login) login.addEventListener('click', loginWithPin);
     var pin = document.getElementById('csk-login-pin');
@@ -301,16 +314,10 @@
   async function loginWithPin() {
     var email = (document.getElementById('csk-login-email').value || '').trim().toLowerCase();
     var pin = document.getElementById('csk-login-pin').value || '';
-    var urlInput = document.getElementById('csk-backend-url');
-    var url = (urlInput && urlInput.value || apiUrl()).trim();
+    var url = enforceBackendUrl();
     if (![OWNER_EMAIL, TEAM_EMAIL].includes(email)) return status('Email tidak terdaftar.', true);
     if (!/^\d{8,12}$/.test(pin)) return status('PIN harus 8-12 digit.', true);
-    if (!validApiUrl(url)) return status('Masukkan URL Web App Google Apps Script yang valid.', true);
-    safeLocalSet(URL_KEY, url);
-    if (typeof db !== 'undefined') {
-      db.settings = db.settings || {};
-      db.settings.googleSheetUrl = url;
-    }
+    if (!validApiUrl(url)) return status('Konfigurasi endpoint aplikasi tidak valid. Hubungi administrator.', true);
     var button = document.getElementById('csk-auth-login');
     if (button) { button.disabled = true; button.textContent = 'Memverifikasi...'; }
     try {
@@ -389,8 +396,8 @@
     var owner = readSaved(OWNER_KEY);
     var hasLegacy = !!safeLocalGet(DB_KEY);
     var hasOwner = !!safeLocalGet(OWNER_KEY);
-    var url = (legacy.settings && legacy.settings.googleSheetUrl) || (owner.settings && owner.settings.googleSheetUrl) || (db.settings && db.settings.googleSheetUrl) || safeLocalGet(URL_KEY);
-    if (url) safeLocalSet(URL_KEY, url);
+    var url = DEFAULT_BACKEND_URL;
+    safeLocalSet(URL_KEY, url);
     if (hasLegacy || hasOwner) {
       var merged = Object.assign({}, legacy, owner);
       ['leads','clients','projects','finance','memory','marketingSpend','materials','costSheets','services','purchaseOrders','quotationSnapshots','quotations','invoices'].forEach(function (key) {
@@ -398,15 +405,14 @@
       });
       merged.settings = Object.assign({}, legacy.settings || {}, owner.settings || {});
       merged.settings = merged.settings || {};
-      merged.settings.googleSheetUrl = url || merged.settings.googleSheetUrl || '';
+      merged.settings.googleSheetUrl = DEFAULT_BACKEND_URL;
       delete merged.settings.apiToken;
       // Preserve the original browser copy until a verified Owner sync succeeds.
       // A failed login, refresh, or network interruption must not destroy the only copy.
       legacyOwnerCache = merged;
     }
     resetDb();
-    var input = document.getElementById('csk-backend-url');
-    if (input) input.value = apiUrl() || safeLocalGet(URL_KEY);
+    enforceBackendUrl();
   }
 
   // The main application loads its legacy local database on DOMContentLoaded.
@@ -484,14 +490,9 @@
     }
   };
   window.saveGoogleUrl = function () {
-    if (!ready || identity.role !== 'owner') return alert('Hanya Owner yang dapat mengubah koneksi backend.');
-    var input = document.getElementById('setting-google-url');
-    var value = input && input.value.trim();
-    if (!validApiUrl(value)) return alert('URL Google Apps Script tidak valid.');
-    safeLocalSet(URL_KEY, value);
-    db.settings.googleSheetUrl = value;
-    saveScoped();
-    if (typeof showToast === 'function') showToast('URL backend tersimpan.');
+    enforceBackendUrl();
+    if (typeof showToast === 'function') showToast('Endpoint backend dikunci oleh konfigurasi aplikasi.');
+    return DEFAULT_BACKEND_URL;
   };
   if (typeof originalImportData === 'function') {
     window.importData = function (event) {
@@ -545,6 +546,7 @@
     pull: function () { return window.pullAndMerge(); },
     deleteRecord: function (sheet, id) { return window.deleteOnCloud(sheet, id); },
     getData: function () { return get('get_data'); },
+    getBackendUrl: function () { return enforceBackendUrl(); },
     recordInvoicePayment: recordInvoicePayment
   };
 
@@ -559,14 +561,12 @@
   // Gate is inserted before the application becomes interactive.
   installNavigationGuard();
   ensureGate();
-  var initialUrl = apiUrl() || safeLocalGet(URL_KEY);
+  var initialUrl = enforceBackendUrl();
   var urlField = document.getElementById('csk-backend-url');
   if (urlField) urlField.value = initialUrl;
   var emailField = document.getElementById('csk-login-email');
   if (emailField) emailField.value = OWNER_EMAIL;
   document.addEventListener('DOMContentLoaded', function () {
-    var current = apiUrl() || safeLocalGet(URL_KEY);
-    var input = document.getElementById('csk-backend-url');
-    if (input && current) input.value = current;
+    enforceBackendUrl();
   });
 })();
