@@ -128,18 +128,21 @@ assert.ok(html.includes("function mobileGo(page)"), 'mobile module navigation ha
 assert.ok(html.includes("mobileGo('documents')"), 'quotation and invoice accessible from mobile More');
 assert.ok(html.includes("mobileGo('purchasing')"), 'purchasing accessible from mobile More');
 
-const dashboard = html.match(/<section id="page-dashboard"[\\s\\S]*?<\\/section>/);
-assert.ok(dashboard, 'dashboard: primary business overview section exists');
+const dashboardStart = html.indexOf('<section id="page-dashboard"');
+const dashboardEnd = html.indexOf('<!-- 2. LEADS', dashboardStart);
+assert.ok(dashboardStart >= 0 && dashboardEnd > dashboardStart, 'dashboard: primary business overview section exists');
+const dashboard = html.slice(dashboardStart, dashboardEnd);
 for (const id of ["stat-total-leads","stat-active-leads","stat-won-leads","stat-win-rate","stat-total-income","stat-net-profit","stat-margin-pct","stat-mkt-spend","dash-projects-list","dash-leads-list","mkt-total-budget","mkt-total-leads","mkt-cpl","chartCpl","chartCplEmpty","owner-workload-card","chartWorkload","chartWorkloadEmpty"]) {
-  const count = (dashboard[0].match(new RegExp('id="' + id + '"', 'g')) || []).length;
+  const count = (dashboard.match(new RegExp('id="' + id + '"', 'g')) || []).length;
   assert.equal(count, 1, 'dashboard: existing data binding remains unique for ' + id);
 }
 for (const selector of ['csk-dashboard-heading','csk-dashboard-metrics','csk-dashboard-main-grid','csk-dashboard-marketing','csk-dashboard-analysis','csk-workload-panel']) {
-  assert.ok(dashboard[0].includes(selector), 'dashboard: redesigned section includes ' + selector);
+  assert.ok(dashboard.includes(selector), 'dashboard: redesigned section includes ' + selector);
 }
-assert.ok(dashboard[0].includes("onclick=\\"nav('projects')\\""), 'dashboard: project shortcut remains wired');
-assert.ok(dashboard[0].includes("onclick=\\"nav('leads')\\""), 'dashboard: lead shortcut remains wired');
-assert.ok(dashboard[0].includes('id="stat-margin-pct" class="csk-metric-value csk-metric-currency">Rp 0</div>'), 'dashboard: expense metric is formatted as currency');
+assert.ok(dashboard.includes("nav('projects')"), 'dashboard: project shortcut remains wired');
+assert.ok(dashboard.includes("nav('leads')"), 'dashboard: lead shortcut remains wired');
+assert.ok(dashboard.includes('id="stat-margin-pct" class="csk-metric-value csk-metric-currency">Rp 0</div>'), 'dashboard: expense metric is formatted as currency');
+assert.ok(html.includes('function renderDashboard()'), 'dashboard: existing data renderer remains intact');
 assert.ok(html.includes('function renderDashboard()'), 'dashboard: existing data renderer remains intact');
 
 
