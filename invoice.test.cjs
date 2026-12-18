@@ -112,9 +112,10 @@ assert.ok(html.includes('id="hpp-labor" type="number"'), 'labor cost is editable
 assert.ok(html.includes('id="hpp-other" type="number"'), 'other cost is editable');
 assert.ok(html.includes('id="hpp-margin" type="number"'), 'profit margin is editable');
 
-assert.ok(html.includes('--csk-paper:#F8F7F4'), 'professional off-white design tokens exist');
-assert.ok(html.includes('--csk-orange:#FF8A3D'), 'CSK orange accent token exists');
-assert.ok(html.includes("family=Inter"), 'Inter typography is loaded');
+assert.ok(html.includes('--csk-paper: #F8F7F4'), 'professional off-white design token exists');
+assert.ok(html.includes('--csk-amber: #FF8A3D'), 'CSK warm amber accent token exists');
+assert.ok(html.includes("family=Montserrat"), 'Montserrat brand typography is loaded');
+assert.ok(!html.includes('family=Inter') && !html.includes('family=Space+Grotesk'), 'legacy competing font families are removed');
 const viewportMeta = html.match(/<meta name="viewport"[^>]*>/i);
 assert.ok(viewportMeta, 'responsive viewport metadata exists');
 assert.ok(!/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?/i.test(viewportMeta[0]), 'mobile users can zoom for accessibility');
