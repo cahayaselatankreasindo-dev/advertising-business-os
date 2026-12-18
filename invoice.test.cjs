@@ -111,6 +111,21 @@ assert.ok(html.includes('onchange="setHppLineField('), 'HPP line editor inputs i
 assert.ok(html.includes('id="hpp-labor" type="number"'), 'labor cost is editable');
 assert.ok(html.includes('id="hpp-other" type="number"'), 'other cost is editable');
 assert.ok(html.includes('id="hpp-margin" type="number"'), 'profit margin is editable');
+assert.ok(html.includes('id="hpp-labor-total"'), 'connected HPP summary exposes labor cost separately');
+assert.ok(html.includes('id="hpp-other-total"'), 'connected HPP summary exposes other costs separately');
+assert.ok(html.includes('HPP Material'), 'connected HPP summary labels material HPP clearly');
+assert.ok(html.includes('id="inv-internal-hpp" class="no-print hidden"'), 'quotation internal HPP panel is outside the printable customer document');
+assert.ok(html.includes('function renderQuotationInternalHpp()'), 'quotation studio renders an internal HPP panel');
+assert.ok(html.includes("hppCategory:'Material'"), 'quotation snapshot stores material category');
+assert.ok(html.includes("hppLineTotal:x.cost"), 'quotation snapshot stores original HPP line amount');
+assert.ok(html.includes("hppUnitCost:x.cost/x.qty"), 'quotation snapshot stores HPP unit cost');
+const hppPanelPosition=html.indexOf('id="inv-internal-hpp"');
+const printableCanvasPosition=html.indexOf('<!-- Printable Document Canvas -->');
+assert.ok(hppPanelPosition>=0&&printableCanvasPosition>hppPanelPosition, 'internal HPP panel appears before the printable canvas');
+const printableRowsStart=html.indexOf('tbody.innerHTML = quotationLines.map(function(line){');
+const printableRowsEnd=html.indexOf('}).join()',printableRowsStart);
+assert.ok(printableRowsStart>=0&&printableRowsEnd>printableRowsStart, 'quotation output rows are rendered');
+assert.doesNotMatch(html.slice(printableRowsStart,printableRowsEnd),/hppLineTotal|hppUnitCost|hppCategory|HPP Material/, 'internal HPP fields are not rendered in the customer quotation table');
 
 assert.ok(html.includes('--csk-paper: #F8F7F4'), 'professional off-white design token exists');
 assert.ok(html.includes('--csk-amber: #FF8A3D'), 'CSK warm amber accent token exists');
