@@ -215,5 +215,46 @@ assert.ok(navSource.includes("document.getElementById('page-' + page)"), 'naviga
 assert.ok(navSource.includes("section.style.display = 'none'"), 'navigation explicitly hides inactive pages');
 assert.ok(navSource.includes("target.style.display = 'block'"), 'navigation explicitly shows selected page');
 assert.ok(html.includes('window.nav = nav;'), 'inline sidebar navigation has explicit global binding');
+const modulesCss = fs.readFileSync('csk-modules.css', 'utf8');
+const supplierSource = fs.readFileSync('supplier-master.js', 'utf8');
+const ledgerSource = fs.readFileSync('project-cost-ledger-ui.js', 'utf8');
+const hppUiSource = fs.readFileSync('hpp-ui.js', 'utf8');
+
+const purchasingStart = html.indexOf('<section id="page-purchasing"');
+const hppStart = html.indexOf('<section id="page-hpp"');
+const documentsStart = html.indexOf('<!-- DOCUMENT CENTER:', hppStart);
+assert.ok(purchasingStart >= 0 && hppStart > purchasingStart, 'procurement: purchasing page precedes HPP workspace');
+const purchasingPage = html.slice(purchasingStart, hppStart);
+assert.ok(purchasingPage.includes('csk-purchasing-page') && purchasingPage.includes('csk-po-composer'), 'procurement: redesigned PO workspace is present');
+for (const id of ['po-project','po-supplier','po-date','po-material','po-qty','po-lines','po-total','po-list']) {
+  assert.ok(purchasingPage.includes('id="' + id + '"'), 'procurement: existing PO binding is preserved for ' + id);
+}
+assert.ok(purchasingPage.includes('createPurchaseOrder()') && purchasingPage.includes('addPoLine()'), 'procurement: PO create and line-add actions remain wired');
+const hppPage = html.slice(hppStart, documentsStart);
+assert.ok(hppPage.includes('csk-hpp-page') && hppPage.includes('csk-hpp-local-root'), 'HPP: local cost estimator is retained');
+assert.ok(hppPage.includes('csk-hpp-cloud-grid') && hppPage.includes('csk-hpp-material-panel'), 'HPP: connected Material Master is visually distinct');
+for (const id of ['hpp-mat-name','hpp-mat-unit','hpp-mat-price','hpp-mat-supplier','hpp-material-list','hpp-project','hpp-material','hpp-qty','hpp-lines','hpp-labor','hpp-other','hpp-margin','hpp-material-total','hpp-total','hpp-price','hpp-profit','hpp-saved-list']) {
+  assert.ok(hppPage.includes('id="' + id + '"'), 'HPP: existing calculator binding is preserved for ' + id);
+}
+assert.ok(hppUiSource.includes('tidak masuk Leads, Finance, Projects, maupun Google Sheets'), 'HPP: local-only storage disclosure remains explicit');
+assert.ok(hppUiSource.includes('Simpan HPP Lokal') && hppUiSource.includes('Unduh JSON'), 'HPP: local save and export actions remain available');
+
+assert.ok(supplierSource.includes('csk-supplier-page') && supplierSource.includes('csk-module-heading'), 'Supplier Master: redesigned Owner workspace is present');
+assert.ok(supplierSource.includes('csk-supplier-stats') && supplierSource.includes('csk-supplier-card'), 'Supplier Master: summary and directory cards use the shared design');
+assert.ok(supplierSource.includes('csk-supplier-form-grid') && supplierSource.includes('id="supplier-form"'), 'Supplier Master: existing supplier editor form remains');
+assert.ok(supplierSource.includes("nav('purchasing')") && supplierSource.includes("insertAdjacentHTML('afterend', item)"), 'Supplier Master: desktop navigation is grouped beside Procurement');
+assert.ok(supplierSource.includes('Supplier baru masuk ke cloud setelah sinkronisasi Owner berhasil dibaca kembali'), 'Supplier Master: server read-back disclosure remains');
+assert.ok(supplierSource.includes('Hanya tersedia untuk Owner') || supplierSource.includes('hanya tersedia untuk Owner'), 'Supplier Master: Owner-only protection remains');
+assert.ok(ledgerSource.includes('data-project-cost-ledger') && ledgerSource.includes('data-cost-form'), 'Project Cost Ledger: existing mount and form hooks remain');
+assert.ok(ledgerSource.includes('Data hanya dianggap tersimpan setelah server mengonfirmasi read-back'), 'Project Cost Ledger: server read-back disclosure remains');
+assert.ok(ledgerSource.includes('data-edit-id') && ledgerSource.includes('data-delete-id'), 'Project Cost Ledger: edit and delete controls remain');
+
+for (const selector of ['.csk-hpp-local-shell','.csk-hpp-cloud-grid','.csk-po-composer','.csk-po-list','.csk-supplier-page','.csk-supplier-editor','#page-project-cost-ledger [data-cost-form]']) {
+  assert.ok(modulesCss.includes(selector), 'Operations modules: responsive design rule exists for ' + selector);
+}
+assert.ok(modulesCss.includes('@media(max-width:767px)'), 'Operations modules: mobile layout rules exist');
+assert.ok(html.includes('href="./csk-modules.css"'), 'Operations modules: shared stylesheet is loaded');
+
+
 console.log('CSK navigation, invoice/quotation parity, CRM, HPP, purchasing, finance, marketing, strategy notes, profit consistency and responsive design checks passed.');
 
