@@ -1035,43 +1035,119 @@
       </section>
 
       <!-- PURCHASING & PURCHASE ORDERS -->
-      <section id="page-purchasing" class="page-content hidden space-y-6">
-        <div><span class="inline-flex px-2 py-1 rounded bg-orange-100 text-orange-800 text-[10px] font-bold uppercase">Pengadaan</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Purchasing & Purchase Order</h1><p class="text-sm text-slate-500">Buat PO dari kebutuhan material proyek dan pantau status pengadaan.</p></div>
-        <div class="bg-white border rounded-xl p-4 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select><select id="po-supplier" class="p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select><input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></div>
-          <div class="flex flex-wrap gap-2"><select id="po-material" class="p-2 border rounded-lg text-sm flex-1 min-w-40"></select><input id="po-qty" type="number" min="0.01" step="0.01" value="1" class="p-2 border rounded-lg w-24 text-sm"><button onclick="addPoLine()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm">Tambah Material</button></div>
-          <div id="po-lines" class="space-y-2"></div>
-          <div class="flex flex-wrap items-center justify-between gap-3"><b id="po-total">Total: Rp 0</b><button onclick="createPurchaseOrder()" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-semibold">Buat Purchase Order</button></div>
-        </div>
-        <div id="po-list" class="space-y-3"></div>
+      <section id="page-purchasing" class="page-content hidden space-y-6 csk-purchasing-page">
+        <header class="csk-module-heading">
+          <div>
+            <div class="csk-module-eyebrow">OPERATIONS / PROCUREMENT</div>
+            <h1>Purchasing & Purchase Order</h1>
+            <p>Buat pesanan pembelian berdasarkan kebutuhan proyek, pilih supplier terverifikasi, lalu pantau penerimaan material.</p>
+          </div>
+        </header>
+
+        <section class="csk-po-composer" aria-label="Buat purchase order">
+          <div class="csk-po-composer-heading">
+            <div>
+              <div class="csk-module-eyebrow">NEW PURCHASE ORDER</div>
+              <h2>Pesanan Pembelian Baru</h2>
+              <p>Setiap PO hanya menggunakan satu supplier terverifikasi.</p>
+            </div>
+            <span class="csk-po-step">01 / 03</span>
+          </div>
+          <div class="csk-po-fields">
+            <label class="csk-po-field">Proyek<select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select></label>
+            <label class="csk-po-field">Supplier<select id="po-supplier" class="p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
+            <label class="csk-po-field">Tanggal pesanan<input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></label>
+          </div>
+
+          <div class="csk-po-item-builder">
+            <div class="csk-po-subheading">
+              <div><h3>Item pembelian</h3><p>Pilih material dari Material Master dan tentukan kuantitas.</p></div>
+            </div>
+            <div class="csk-po-item-fields">
+              <label class="csk-po-field csk-po-material-field">Material<select id="po-material" class="p-2 border rounded-lg text-sm flex-1 min-w-40"></select></label>
+              <label class="csk-po-field csk-po-qty-field">Kuantitas<input id="po-qty" type="number" min="0.01" step="0.01" value="1" class="p-2 border rounded-lg text-sm"></label>
+              <button onclick="addPoLine()" class="csk-module-secondary csk-po-add"><i class="fa fa-plus"></i> Tambah Material</button>
+            </div>
+            <div id="po-lines" class="csk-po-lines"></div>
+          </div>
+
+          <div class="csk-po-totalbar">
+            <div><span>Total pesanan</span><strong id="po-total">Total: Rp 0</strong></div>
+            <button onclick="createPurchaseOrder()" class="csk-module-primary"><i class="fa fa-file-text-o"></i> Buat Purchase Order</button>
+          </div>
+        </section>
+
+        <section class="csk-po-history">
+          <div class="csk-po-history-heading">
+            <div><div class="csk-module-eyebrow">PROCUREMENT HISTORY</div><h2>Riwayat Purchase Order</h2><p>Perbarui status setelah barang dipesan atau diterima.</p></div>
+          </div>
+          <div id="po-list" class="csk-po-list"></div>
+        </section>
       </section>
 
       <!-- HPP & MATERIAL CALCULATOR -->
-      <section id="page-hpp" class="page-content hidden space-y-6">
-        <div><span class="inline-flex px-2 py-1 rounded bg-cyan-100 text-cyan-800 text-[10px] font-bold uppercase">Kalkulasi Produksi</span>
-          <h1 class="text-2xl font-bold text-slate-900 mt-2">HPP & Material Calculator</h1>
-          <p class="text-sm text-slate-500">Kelola harga bahan, hitung kebutuhan material, biaya produksi, dan rekomendasi harga penawaran.</p></div>
-        <div class="bg-white border border-cyan-100 rounded-xl p-4"><div id="csk-hpp-local-root"></div></div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-1 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-            <h2 class="font-bold">Database Material</h2>
-            <input id="hpp-mat-name" class="w-full p-2 border rounded-lg text-sm" placeholder="Nama material">
-            <div class="grid grid-cols-2 gap-2"><input id="hpp-mat-unit" class="w-full p-2 border rounded-lg text-sm" placeholder="Satuan (m2, pcs)"><input id="hpp-mat-price" type="number" min="0" class="w-full p-2 border rounded-lg text-sm" placeholder="Harga satuan"></div>
-            <label class="block text-xs text-slate-600">Supplier utama / rekomendasi<select id="hpp-mat-supplier" class="mt-1 w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
-            <button onclick="addHppMaterial()" class="w-full bg-cyan-700 text-white rounded-lg py-2 text-sm font-semibold">Tambah Material</button>
-            <div id="hpp-material-list" class="space-y-2 max-h-72 overflow-auto"></div>
+      <section id="page-hpp" class="page-content hidden space-y-6 csk-hpp-page">
+        <header class="csk-module-heading">
+          <div>
+            <div class="csk-module-eyebrow">OPERATIONS / COST CONTROL</div>
+            <h1>HPP & Material</h1>
+            <p>Kelola harga bahan, hitung biaya produksi per proyek, dan siapkan dasar harga penawaran.</p>
           </div>
-          <div class="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-            <h2 class="font-bold">Kalkulasi HPP Proyek</h2>
-            <select id="hpp-project" class="w-full p-2 border rounded-lg text-sm" onchange="loadHppProject(this.value)"><option value="">Pilih proyek</option></select>
-            <div class="flex flex-wrap gap-2"><select id="hpp-material" class="flex-1 min-w-40 p-2 border rounded-lg text-sm"></select><input id="hpp-qty" type="number" min="0.01" step="0.01" value="1" class="w-24 p-2 border rounded-lg text-sm" aria-label="Kuantitas"><button onclick="addHppLine()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm">Tambah item</button></div>
-            <div id="hpp-lines" class="space-y-2"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs text-slate-600">Tenaga kerja (Rp)<input id="hpp-labor" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label><label class="text-xs text-slate-600">Biaya lain (Rp)<input id="hpp-other" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label><label class="text-xs text-slate-600">Margin laba (%)<input id="hpp-margin" type="number" min="0" max="90" value="30" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label></div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm"><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Material</div><b id="hpp-material-total">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Total HPP</div><b id="hpp-total">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Harga penawaran</div><b id="hpp-price">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Estimasi laba</div><b id="hpp-profit">Rp 0</b></div></div>
-            <button onclick="saveHppEstimate()" class="bg-emerald-700 text-white rounded-lg px-4 py-2 text-sm font-semibold">Simpan HPP Proyek</button>
-            <div id="hpp-saved-list" class="pt-3 border-t space-y-2"></div>
+        </header>
+
+        <section class="csk-hpp-local-section" aria-label="Estimator biaya lokal">
+          <div class="csk-hpp-section-heading">
+            <div><div class="csk-module-eyebrow">COST ESTIMATOR</div><h2>Estimasi HPP Produksi</h2><p>Ruang simulasi untuk menyusun komponen biaya dan skenario harga.</p></div>
+            <span class="csk-hpp-storage-label"><i class="fa fa-laptop"></i> Tersimpan lokal</span>
           </div>
-        </div>
+          <div class="csk-hpp-local-shell"><div id="csk-hpp-local-root"></div></div>
+        </section>
+
+        <section class="csk-hpp-cloud-section" aria-label="Material master dan kalkulasi HPP proyek">
+          <div class="csk-hpp-section-heading">
+            <div><div class="csk-module-eyebrow">CONNECTED MASTER DATA</div><h2>Material Master & HPP Proyek</h2><p>Data material dan perhitungan proyek menggunakan database Business OS.</p></div>
+            <span class="csk-hpp-cloud-label"><i class="fa fa-cloud"></i> Database CSK</span>
+          </div>
+          <div class="csk-hpp-cloud-grid">
+            <section class="csk-hpp-material-panel">
+              <div class="csk-hpp-panel-heading"><div><h3>Database Material</h3><p>Harga satuan dan supplier utama / rekomendasi.</p></div><span class="csk-hpp-panel-index">01</span></div>
+              <div class="csk-hpp-material-entry">
+                <label class="csk-po-field">Nama material<input id="hpp-mat-name" class="w-full p-2 border rounded-lg text-sm" placeholder="Contoh: PVC Board 5 mm"></label>
+                <div class="csk-hpp-entry-pair">
+                  <label class="csk-po-field">Satuan<input id="hpp-mat-unit" class="w-full p-2 border rounded-lg text-sm" placeholder="m², lembar, pcs"></label>
+                  <label class="csk-po-field">Harga satuan (Rp)<input id="hpp-mat-price" type="number" min="0" class="w-full p-2 border rounded-lg text-sm" placeholder="0"></label>
+                </div>
+                <label class="csk-po-field">Supplier utama / rekomendasi<select id="hpp-mat-supplier" class="mt-1 w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
+                <button onclick="addHppMaterial()" class="csk-module-primary csk-hpp-add-material"><i class="fa fa-plus"></i> Tambah Material</button>
+              </div>
+              <div id="hpp-material-list" class="csk-hpp-material-list"></div>
+            </section>
+
+            <section class="csk-hpp-calculator-panel">
+              <div class="csk-hpp-panel-heading"><div><h3>Kalkulasi HPP Proyek</h3><p>Hitung estimasi biaya berdasarkan kebutuhan proyek.</p></div><span class="csk-hpp-panel-index">02</span></div>
+              <label class="csk-po-field">Proyek<select id="hpp-project" class="w-full p-2 border rounded-lg text-sm" onchange="loadHppProject(this.value)"><option value="">Pilih proyek</option></select></label>
+              <div class="csk-hpp-line-builder">
+                <label class="csk-po-field csk-hpp-material-choice">Material<select id="hpp-material" class="w-full p-2 border rounded-lg text-sm"></select></label>
+                <label class="csk-po-field csk-hpp-qty-choice">Kuantitas<input id="hpp-qty" type="number" min="0.01" step="0.01" value="1" class="w-full p-2 border rounded-lg text-sm" aria-label="Kuantitas"></label>
+                <button onclick="addHppLine()" class="csk-module-secondary csk-hpp-add-line"><i class="fa fa-plus"></i> Tambah Item</button>
+              </div>
+              <div id="hpp-lines" class="csk-hpp-lines"></div>
+              <div class="csk-hpp-cost-inputs">
+                <label class="csk-po-field">Tenaga kerja (Rp)<input id="hpp-labor" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+                <label class="csk-po-field">Biaya lain (Rp)<input id="hpp-other" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+                <label class="csk-po-field">Margin laba (%)<input id="hpp-margin" type="number" min="0" max="90" value="30" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+              </div>
+              <div class="csk-hpp-output-grid">
+                <div><span>Material</span><strong id="hpp-material-total">Rp 0</strong></div>
+                <div><span>Total HPP</span><strong id="hpp-total">Rp 0</strong></div>
+                <div><span>Harga penawaran</span><strong id="hpp-price">Rp 0</strong></div>
+                <div><span>Estimasi laba</span><strong id="hpp-profit">Rp 0</strong></div>
+              </div>
+              <button onclick="saveHppEstimate()" class="csk-module-primary csk-hpp-save"><i class="fa fa-save"></i> Simpan HPP Proyek</button>
+              <div id="hpp-saved-list" class="csk-hpp-saved-list"></div>
+            </section>
+          </div>
+        </section>
       </section>
 
       <!-- DOCUMENT CENTER: QUOTATION & INVOICE -->
