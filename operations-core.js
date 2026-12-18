@@ -42,7 +42,7 @@ function normalize(kind,input){
   r={...shared,leadId:clean(input.leadId,120),leadName:clean(input.leadName,180),number:clean(input.number,70),name:clean(input.name,150),hppId:clean(input.hppId,100),validUntil:date(input.validUntil,'Masa berlaku'),status:['draft','sent','accepted','rejected'].includes(input.status)?input.status:'draft',price:number(input.price,'Nilai penawaran',0),baseHpp:number(input.baseHpp,'HPP',0),extraTotal:number(input.extraTotal,'Biaya tambahan',0),markupPercent:number(input.markupPercent,'Markup',0,1000),qty:number(input.qty,'Jumlah hasil',1,1e6),rows:[],extras:[],note:clean(input.note,1500),taxExcluded:true};
   if(!r.leadId||!r.number||!r.name)throw Error('Lead, nomor, dan judul penawaran wajib diisi.');
   if(!Array.isArray(input.rows)||input.rows.length>120||!Array.isArray(input.extras)||input.extras.length>40)throw Error('RAB tidak valid.');
-  r.rows=input.rows.map(x=>({description:clean(x.description,180),quantity:number(x.quantity,'Kuantitas',0),unit:clean(x.unit,30),unitCost:number(x.unitCost,'Harga satuan',0),wastePercent:number(x.wastePercent||0,'Waste',0,100),total:number(x.total,'Subtotal',0)}));
+  r.rows=input.rows.map(x=>({category:clean(x.category,80)||'Kategori lama belum tersedia',description:clean(x.description,180),quantity:number(x.quantity,'Kuantitas',0),unit:clean(x.unit,30),unitCost:number(x.unitCost,'Harga satuan',0),wastePercent:number(x.wastePercent||0,'Waste',0,100),total:number(x.total,'Subtotal',0)}));
   r.extras=input.extras.map(x=>({description:clean(x.description,180),total:number(x.total,'Biaya tambahan',0)}));
   if(Math.abs(r.price-Math.round((r.baseHpp*(1+r.markupPercent/100)+r.extraTotal)*100)/100)>0.01)throw Error('Nilai penawaran tidak konsisten dengan snapshot HPP.');
   break;
@@ -159,7 +159,7 @@ function quoteFromHpp(state,hpp,engine,lead,opts){
   number:clean(opts.number),name:clean(opts.name||result.quote.name),hppId:result.quote.id,
   validUntil:opts.validUntil,status:'draft',price:result.price,baseHpp:result.baseHpp,
   extraTotal:result.extraTotal,markupPercent:result.markupPercent,qty:result.quote.outputQty,
-  rows:result.rows.map(r=>({description:r.description,quantity:r.quantity,unit:r.unit,unitCost:r.unitCost,wastePercent:r.wastePercent,total:r.total})),
+  rows:result.rows.map(r=>({category:r.category,description:r.description,quantity:r.quantity,unit:r.unit,unitCost:r.unitCost,wastePercent:r.wastePercent,total:r.total})),
   extras:result.extras.map(r=>({description:r.description,total:r.total})),note:clean(opts.note||result.quote.notes,1500)
  });
 }
