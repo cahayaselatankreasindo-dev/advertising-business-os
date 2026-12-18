@@ -14,335 +14,714 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      /* CSK brand foundation: monochrome official wordmark, clean production-led UI */
-      --ink: #171717;
-      --ink-soft: #333333;
-      --amber: #E56B18;
-      --amber-light: #FFF1E6;
-      --teal: #16856B;
-      --teal-light: #DDF4EC;
-      --rust: #C83D3D;
-      --rust-light: #FCE8E8;
-      --paper: #F7F7F5;
+      color-scheme: light;
+      --csk-ink: #0B0B0B;
+      --csk-ink-soft: #292929;
+      --csk-slate: #4B4B4B;
+      --csk-muted: #747474;
+      --csk-paper: #F8F7F4;
+      --csk-surface: #FFFFFF;
+      --csk-line: #E8E5DF;
+      --csk-amber: #FF8A3D;
+      --csk-amber-soft: #FFF0E5;
+      --csk-success: #16856B;
+      --csk-success-soft: #E4F3EE;
+      --csk-warning: #A96516;
+      --csk-warning-soft: #FFF4E3;
+      --csk-danger: #B93E3E;
+      --csk-danger-soft: #FCECEC;
+      --csk-font: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --csk-radius-sm: 8px;
+      --csk-radius-md: 12px;
+      --csk-radius-lg: 16px;
+      --csk-shadow-card: 0 1px 2px rgba(11,11,11,.035), 0 8px 24px rgba(11,11,11,.025);
     }
-    /* CSK brand alignment and compact mobile header */
-    .csk-brand-header { background: #FFFFFF !important; color: #171717 !important; border-color: #E5E5E5 !important; }
-    .csk-brand-header .csk-brand-subtitle { color: #555555 !important; }
-    .csk-brand-header .csk-brand-action { background: #F5F5F4 !important; color: #262626 !important; border-color: #E5E5E5 !important; }
-    @media (max-width: 767px) {
-      .csk-brand-header { min-height: 68px; padding: 10px 14px !important; }
-      .csk-brand-header .csk-brand-logo { height: 34px; max-width: 142px; object-fit: contain; }
-    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { width:100%; min-width:0; height:100%; margin:0; }
     body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      background-color: var(--paper);
-      color: #1E293B;
-      -webkit-tap-highlight-color: transparent;
+      color:var(--csk-ink);
+      background:var(--csk-paper);
+      font-family:var(--csk-font);
+      font-size:13px;
+      letter-spacing:-.01em;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      -webkit-tap-highlight-color:transparent;
     }
-    .font-csk {
-      font-family: 'Montserrat', sans-serif;
+    h1, h2, h3, h4, button, input, select, textarea { font-family:var(--csk-font); }
+    h1, h2, h3, h4 { color:var(--csk-ink); letter-spacing:-.035em; }
+    h1 { font-weight:700; }
+    h2, h3 { font-weight:700; }
+    button { -webkit-appearance:none; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline:3px solid rgba(255,138,61,.35);
+      outline-offset:2px;
     }
-    h1, h2, h3, .font-heading {
-      font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
-    }
+    .font-csk, .font-heading { font-family:var(--csk-font) !important; }
     .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.2rem 0.6rem;
-      border-radius: 9999px;
-      font-size: 0.72rem;
-      font-weight: 600;
+      display:inline-flex; align-items:center; gap:5px;
+      padding:4px 9px; border-radius:999px;
+      font-size:10px; line-height:1.3; font-weight:700;
     }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .star-rating i { cursor: pointer; transition: color 0.15s; }
-    .star-rating i:hover, .star-rating i.active { color: #F59E0B; }
-    .star-rating i.inactive { color: #CBD5E1; }
-    /* SOP Checklist */
-    .sop-item input[type="checkbox"] { accent-color: #059669; width: 15px; height: 15px; cursor: pointer; }
-    .sop-item label { cursor: pointer; user-select: none; }
-    .pillar-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 0.25rem; }
-    .p1 { background: #DBEAFE; color: #1D4ED8; }
-    .p2 { background: #D1FAE5; color: #065F46; }
-    .p3 { background: #E0E7FF; color: #3730A3; }
-    .p4 { background: #FEF3C7; color: #92400E; }
-    .p5 { background: #FCE7F3; color: #9D174D; }
-
-
-    /* CSK Business OS mobile redesign v3.1 */
-    @media (max-width: 767px) {
-      body { background: #F3F4F4 !important; color: #171717; }
-      .csk-brand-header {
-        min-height: 64px !important;
-        padding: 9px 16px !important;
-        gap: 10px;
-        box-shadow: 0 1px 0 rgba(0,0,0,.06);
-      }
-      .csk-brand-header .csk-brand-logo { height: 38px !important; max-width: 132px !important; }
-      .csk-brand-header select { max-width: 88px; font-size: 11px !important; padding: 7px 5px !important; }
-      .csk-brand-header button { min-height: 36px; padding: 7px 10px !important; font-size: 11px !important; }
-      .csk-brand-header button:last-child { padding: 6px !important; }
-      main.flex-1.overflow-y-auto { padding: 20px 16px 104px !important; background: #F3F4F4; }
-      #page-dashboard { gap: 20px !important; }
-      #page-dashboard h1 { font-size: 25px !important; line-height: 1.15 !important; letter-spacing: -.7px; color: #171717 !important; }
-      #page-dashboard > div:first-child p { font-size: 12px !important; line-height: 1.5 !important; color: #777 !important; margin-top: 6px; }
-      #page-dashboard > div:first-child { gap: 14px !important; }
-      #page-dashboard > div:first-child > div:last-child { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
-      #page-dashboard > div:first-child button { width: 100%; justify-content: center; min-height: 42px; border-radius: 12px !important; font-size: 12px !important; padding: 9px 8px !important; box-shadow: 0 2px 6px rgba(0,0,0,.06) !important; }
-      #page-dashboard > div:first-child button:last-child { grid-column: 1 / -1; }
-      #page-dashboard > .grid.grid-cols-2 { gap: 10px !important; }
-      #page-dashboard > .grid.grid-cols-2 > div {
-        border: 1px solid #E5E7E6 !important;
-        border-radius: 16px !important;
-        padding: 16px !important;
-        min-height: 126px;
-        box-shadow: 0 3px 12px rgba(20,25,20,.045) !important;
-      }
-      #page-dashboard > .grid.grid-cols-2 > div > div:first-child {
-        font-size: 10px !important;
-        letter-spacing: .08em;
-        color: #777 !important;
-      }
-      #page-dashboard > .grid.grid-cols-2 > div > div:nth-child(2) {
-        font-size: 27px !important;
-        line-height: 1.2;
-        margin-top: 9px !important;
-        letter-spacing: -.8px;
-      }
-      #page-dashboard > .grid.grid-cols-2 > div > div:last-child {
-        font-size: 10px !important;
-        line-height: 1.45;
-        margin-top: 6px !important;
-        color: #858585 !important;
-      }
-      #page-dashboard .bg-white.rounded-xl,
-      #page-dashboard .bg-white.p-4 {
-        border: 1px solid #E7E8E6 !important;
-        border-radius: 16px !important;
-        box-shadow: 0 3px 12px rgba(20,25,20,.04) !important;
-      }
-      #page-dashboard h2 { font-size: 14px !important; }
-      #page-dashboard h3 { font-size: 12px !important; }
-      #page-dashboard .text-xs { font-size: 10px !important; }
-      #page-dashboard .p-5 { padding: 16px !important; }
-      #page-dashboard .p-4 { padding: 14px !important; }
-      #page-dashboard .grid.grid-cols-3 { gap: 7px !important; }
-      #page-dashboard .grid.grid-cols-3 > div { padding: 9px 6px !important; border-radius: 10px !important; }
-      #page-dashboard .grid.grid-cols-3 .text-lg { font-size: 13px !important; }
-      nav.fixed, nav.md\:hidden {
-        background: rgba(255,255,255,.97) !important;
-        border-top: 1px solid #E6E7E5 !important;
-        box-shadow: 0 -5px 20px rgba(0,0,0,.045) !important;
-        backdrop-filter: blur(12px);
-      }
-      .nav-btn.active { background: #F1F1EF !important; color: #171717 !important; }
+    .pillar-badge {
+      display:inline-flex; align-items:center;
+      padding:4px 8px; margin-bottom:7px; border-radius:6px;
+      font-size:9px; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
     }
-    @media print {
-      body * { visibility: hidden !important; }
-      #invoice-printable, #invoice-printable * { visibility: visible !important; }
-      #invoice-printable {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        box-shadow: none !important;
-      }
-      .no-print { display: none !important; }
+    .p1 { background:#E8F0FF; color:#244C96; }
+    .p2 { background:var(--csk-success-soft); color:#17654F; }
+    .p3 { background:#ECEBFA; color:#4C478B; }
+    .p4 { background:#FFF2DE; color:#8B5B16; }
+    .p5 { background:#F8EAF0; color:#87405D; }
+    .no-scrollbar::-webkit-scrollbar { display:none; }
+    .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+    .star-rating i { cursor:pointer; transition:color .15s ease; }
+    .star-rating i:hover, .star-rating i.active { color:#E9A22B; }
+    .star-rating i.inactive { color:#D7D5D0; }
+    .sop-item input[type="checkbox"] { width:16px; height:16px; accent-color:var(--csk-success); cursor:pointer; }
+    .sop-item label { cursor:pointer; user-select:none; }
+    .chart-empty-state {
+      display:none; align-items:center; justify-content:center;
+      width:100%; min-height:110px; padding:16px; box-sizing:border-box;
+      color:var(--csk-muted); text-align:center; font-size:11px; line-height:1.6;
+      background:#FBFAF8; border:1px dashed #DEDAD2; border-radius:var(--csk-radius-md);
     }
 
-    /* CSK Professional Operations Dashboard: Linear x Stripe, light mode */
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    :root { --csk-paper:#F8F7F4; --csk-ink:#0B0B0B; --csk-muted:#666666; --csk-line:#EAE8E3; --csk-orange:#FF8A3D; --csk-card:#FFFFFF; }
-    html, body { background:var(--csk-paper); color:var(--csk-ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
-    body { letter-spacing:-.01em; }
-    h1,h2,h3,.font-heading,.font-csk { font-family:Inter,system-ui,sans-serif !important; letter-spacing:-.035em; }
-    body > aside { background:#FFFFFF !important; color:#4B4B4B !important; border-color:var(--csk-line) !important; }
-    aside nav .nav-btn { color:#525252 !important; border-radius:10px !important; padding:10px 12px !important; }
-    aside nav .nav-btn:hover { background:#F4F3F0 !important; color:#111111 !important; }
-    aside nav .nav-btn.bg-slate-800 { background:#F1F0ED !important; color:#0B0B0B !important; font-weight:700; }
-    aside nav .nav-btn i { color:#777777 !important; }
-    .csk-brand-header { background:rgba(255,255,255,.94) !important; border-color:var(--csk-line) !important; backdrop-filter:blur(14px); }
-    main { background:var(--csk-paper); }
-    main .bg-white { border-color:var(--csk-line) !important; box-shadow:0 1px 2px rgba(20,20,20,.035) !important; }
-    main .rounded-xl { border-radius:14px !important; }
-    main .rounded-2xl { border-radius:16px !important; }
-    main button, main input, main select, main textarea { font-family:Inter,system-ui,sans-serif; }
-    main input, main select, main textarea { border-color:#E4E2DD !important; border-radius:9px !important; min-height:40px; }
-    main input:focus, main select:focus, main textarea:focus { outline:2px solid rgba(255,138,61,.22) !important; border-color:var(--csk-orange) !important; }
-    main button[class*="bg-amber-600"], main button[class*="bg-amber-500"], main button[class*="bg-orange-600"] { background:#FF8A3D !important; color:#171717 !important; }
-    .csk-mobile-more { position:fixed; inset:0; z-index:60; background:rgba(10,10,10,.28); display:none; align-items:flex-end; }
+    /* Application shell — shared desktop and mobile foundation. */
+    body > aside {
+      width:252px; flex:0 0 252px;
+      background:var(--csk-ink) !important; color:#D5D5D5 !important;
+      border-color:#292929 !important;
+    }
+    body > aside > div:first-child {
+      min-height:82px; padding:22px 20px !important;
+      border-color:#292929 !important;
+    }
+    body > aside > div:first-child .font-heading {
+      color:#FFFFFF !important; font-size:15px; letter-spacing:.02em;
+    }
+    body > aside > div:first-child .text-amber-500 { color:var(--csk-amber) !important; }
+    body > aside > div:nth-child(2) { border-color:#292929 !important; }
+    body > aside > div:nth-child(2) label { color:#969696 !important; }
+    body > aside > div:nth-child(2) select {
+      min-height:38px; border:1px solid #3A3A3A !important;
+      border-radius:var(--csk-radius-sm) !important;
+      background:#191919 !important; color:#F1F1F1 !important;
+    }
+    body > aside nav { padding:15px 12px !important; }
+    .nav-group-label {
+      padding:13px 11px 5px; color:#858585;
+      font-size:9px; line-height:1.2; font-weight:700;
+      letter-spacing:.13em; text-transform:uppercase;
+    }
+    .nav-group-label:first-child { padding-top:2px; }
+    body > aside nav .nav-btn {
+      min-height:39px; width:100%; display:flex; align-items:center; gap:11px;
+      padding:9px 11px !important; margin:2px 0 !important;
+      border:1px solid transparent; border-radius:9px !important;
+      background:transparent; color:#C7C7C7 !important;
+      font-size:11px; font-weight:500; text-align:left;
+      transition:background .15s ease,color .15s ease,border-color .15s ease;
+    }
+    body > aside nav .nav-btn i {
+      width:17px; color:#929292 !important; font-size:13px; text-align:center;
+    }
+    body > aside nav .nav-btn:hover {
+      background:#191919 !important; color:#FFFFFF !important;
+    }
+    body > aside nav .nav-btn[aria-current="page"],
+    body > aside nav .nav-btn.bg-slate-800 {
+      background:#24211E !important; border-color:#3A3028;
+      color:#FFFFFF !important; font-weight:700;
+    }
+    body > aside nav .nav-btn[aria-current="page"] i,
+    body > aside nav .nav-btn.bg-slate-800 i { color:var(--csk-amber) !important; }
+    body > aside > div:last-child {
+      padding:15px !important; border-color:#292929 !important;
+      color:#A5A5A5 !important;
+    }
+    body > aside > div:last-child button {
+      min-height:38px; border:1px solid #38332F;
+      background:#211D1A !important; color:var(--csk-amber) !important;
+      border-radius:9px !important;
+    }
+    body > div.flex-1.flex.flex-col {
+      min-width:0; min-height:0; flex:1 1 auto;
+      background:var(--csk-paper); overflow:hidden;
+    }
+    main.flex-1.overflow-y-auto {
+      min-width:0; min-height:0; background:var(--csk-paper);
+      padding:26px 30px 32px !important;
+      overscroll-behavior:contain;
+    }
+    main .page-content {
+      width:100%; max-width:1440px; min-width:0;
+      margin:0 auto; gap:22px !important;
+    }
+    main .page-content > * { min-width:0; }
+    main .page-content h1 { font-size:25px; line-height:1.25; color:var(--csk-ink) !important; }
+    main .page-content > div:first-child p { color:var(--csk-muted) !important; line-height:1.6; }
+    main .bg-white {
+      border-color:var(--csk-line) !important;
+      box-shadow:var(--csk-shadow-card) !important;
+    }
+    main .rounded-xl { border-radius:var(--csk-radius-md) !important; }
+    main .rounded-2xl { border-radius:var(--csk-radius-lg) !important; }
+    main button {
+      min-height:38px; border-radius:9px;
+      font-size:11px; font-weight:600;
+      transition:background .15s ease,border-color .15s ease,color .15s ease,transform .15s ease;
+    }
+    main button:active { transform:translateY(1px); }
+    main button[class*="bg-amber-600"],
+    main button[class*="bg-amber-500"],
+    main button[class*="bg-orange-600"] {
+      background:var(--csk-amber) !important; color:var(--csk-ink) !important;
+      border-color:var(--csk-amber) !important;
+      box-shadow:0 1px 2px rgba(11,11,11,.06);
+    }
+    main button[class*="bg-amber-600"]:hover,
+    main button[class*="bg-amber-500"]:hover,
+    main button[class*="bg-orange-600"]:hover { background:#F47A2B !important; }
+    main input, main select, main textarea {
+      min-height:42px; max-width:100%;
+      border-color:#DEDAD2 !important; border-radius:9px !important;
+      background:#FFFFFF; color:var(--csk-ink);
+      font-family:var(--csk-font) !important; font-size:12px;
+    }
+    main textarea { min-height:96px; }
+    main input:focus, main select:focus, main textarea:focus {
+      border-color:var(--csk-amber) !important;
+      outline:3px solid rgba(255,138,61,.16) !important;
+      outline-offset:0;
+    }
+    main label { color:#454545; }
+    main table { border-collapse:separate; border-spacing:0; }
+    main th {
+      color:#666; background:#F7F6F3;
+      font-size:10px; font-weight:700; letter-spacing:.04em;
+      text-transform:uppercase;
+    }
+    main td { color:#333; font-size:11px; }
+    main th, main td { padding:10px 12px; border-color:var(--csk-line) !important; }
+    main .overflow-x-auto { max-width:100%; -webkit-overflow-scrolling:touch; }
+    main .overflow-x-auto table { min-width:620px; }
+    #page-dashboard > .grid.grid-cols-2 {
+      grid-template-columns:repeat(auto-fit,minmax(190px,1fr)) !important;
+      gap:13px !important;
+    }
+    #page-dashboard > .grid.grid-cols-2 > div {
+      display:flex; flex-direction:column; justify-content:space-between;
+      min-height:116px; padding:17px !important;
+      border-radius:var(--csk-radius-md) !important;
+    }
+    #page-dashboard > .grid.grid-cols-2 > div > div:first-child {
+      color:#777 !important; font-size:9px !important;
+      letter-spacing:.1em; font-weight:700;
+    }
+    #page-dashboard > .grid.grid-cols-2 > div > div:nth-child(2) {
+      margin-top:9px; font-size:24px; line-height:1.15;
+      color:var(--csk-ink) !important; font-weight:700;
+    }
+    #page-dashboard > .grid.grid-cols-2 > div > div:last-child {
+      margin-top:8px; color:#858585 !important; font-size:10px;
+    }
+    .csk-brand-header {
+      background:rgba(255,255,255,.96) !important;
+      color:var(--csk-ink) !important; border-color:var(--csk-line) !important;
+      backdrop-filter:blur(16px); box-shadow:0 1px 0 rgba(11,11,11,.04);
+    }
+    .csk-brand-header .csk-brand-subtitle { color:var(--csk-muted) !important; }
+    .csk-brand-header .csk-brand-action {
+      background:#F3F1ED !important; color:var(--csk-ink) !important;
+      border-color:var(--csk-line) !important;
+    }
+    .pillar-mobile-nav {
+      background:rgba(255,255,255,.98) !important;
+      border-top:1px solid var(--csk-line) !important;
+      box-shadow:0 -5px 22px rgba(11,11,11,.045);
+      backdrop-filter:blur(16px);
+    }
+    .pillar-mobile-nav .mob-btn {
+      flex:1 1 0; min-width:0 !important; min-height:52px !important;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:4px; color:#858585 !important; font-size:9px !important;
+      font-weight:600; border:0; background:transparent;
+    }
+    .pillar-mobile-nav .mob-btn i { color:#8B8B8B; font-size:16px !important; }
+    .pillar-mobile-nav .mob-btn[aria-current="page"] { color:var(--csk-ink) !important; }
+    .pillar-mobile-nav .mob-btn[aria-current="page"] i { color:var(--csk-amber) !important; }
+    .csk-mobile-more {
+      position:fixed; inset:0; z-index:1100;
+      display:none; align-items:flex-end;
+      padding-top:env(safe-area-inset-top);
+      background:rgba(11,11,11,.38); backdrop-filter:blur(4px);
+    }
     .csk-mobile-more.open { display:flex; }
-    .csk-mobile-more-panel { width:100%; background:#FFFFFF; border-radius:22px 22px 0 0; padding:18px 18px calc(22px + env(safe-area-inset-bottom)); box-shadow:0 -12px 36px rgba(0,0,0,.12); }
-    .csk-mobile-more-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-    .csk-mobile-more-grid button { min-height:76px; border:1px solid var(--csk-line); border-radius:13px; background:#FAF9F7; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; color:#333; font-size:11px; font-weight:600; }
-    .csk-mobile-more-grid i { font-size:18px; color:#FF8A3D; }
-    .pillar-mobile-nav { background:rgba(255,255,255,.96) !important; border-color:var(--csk-line) !important; box-shadow:0 -4px 20px rgba(0,0,0,.045); padding:8px 5px calc(8px + env(safe-area-inset-bottom)) !important; backdrop-filter:blur(16px); }
-    .pillar-mobile-nav .mob-btn { min-width:56px; min-height:48px; justify-content:center; gap:3px; color:#777 !important; font-size:10px !important; font-weight:600; }
-    .pillar-mobile-nav .mob-btn i { font-size:17px !important; }
-    .pillar-mobile-nav .mob-btn.text-amber-500 { color:#0B0B0B !important; }
-    .pillar-mobile-nav .mob-btn.text-amber-500 i { color:var(--csk-orange) !important; }
-    @media(max-width:767px) {
-      body { background:var(--csk-paper) !important; }
-      .csk-brand-header { min-height:62px !important; padding:9px 14px !important; }
-      main { padding:16px 14px 112px !important; }
-      main .page-content { gap:18px !important; }
-      main h1 { font-size:24px !important; line-height:1.2 !important; }
-      main .grid.grid-cols-2 { gap:10px !important; }
-      main .grid.grid-cols-2 > div { padding:13px !important; }
-      main .grid.grid-cols-2 > div .text-2xl { font-size:23px !important; }
-      main button { min-height:40px; }
-      main table { min-width:0 !important; width:100% !important; }
-      main .overflow-x-auto { max-width:100%; }
-      main .overflow-x-auto table { min-width:620px !important; }
-      .csk-mobile-more-panel { max-height:82vh; overflow:auto; }
+    .csk-mobile-more-panel {
+      width:100%; max-height:82vh; max-height:82dvh; overflow-y:auto;
+      padding:20px 18px calc(22px + env(safe-area-inset-bottom));
+      background:var(--csk-paper); border:1px solid var(--csk-line);
+      border-radius:22px 22px 0 0;
+      box-shadow:0 -12px 36px rgba(11,11,11,.14);
     }
-  
-    /* CSK responsive shell: mobile/tablet must not inherit the desktop sidebar at md. */
-    @media screen and (max-width: 1023px) {
+    .csk-mobile-more-grid {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px;
+    }
+    .csk-mobile-more-grid button {
+      min-width:0; min-height:76px; padding:10px 7px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
+      border:1px solid var(--csk-line); border-radius:12px;
+      background:#FFFFFF; color:#383838; font-size:10px; font-weight:600;
+      text-align:center; overflow-wrap:anywhere;
+    }
+    .csk-mobile-more-grid button i { color:#D87835; font-size:17px; }
+
+    @media screen and (max-width:1023px) {
       html, body { width:100% !important; min-width:0 !important; max-width:100% !important; overflow:hidden !important; }
       body { display:flex !important; flex-direction:column !important; height:100vh !important; height:100dvh !important; min-height:0 !important; }
       body > aside { display:none !important; }
-      body > div.flex-1.flex.flex-col { display:flex !important; flex:1 1 auto !important; width:100% !important; max-width:100% !important; min-width:0 !important; height:100% !important; min-height:0 !important; overflow:hidden !important; }
-      header.csk-brand-header { display:flex !important; flex:0 0 auto !important; width:100% !important; min-width:0 !important; box-sizing:border-box !important; }
-      main.flex-1.overflow-y-auto { display:block !important; flex:1 1 auto !important; width:100% !important; max-width:100% !important; min-width:0 !important; min-height:0 !important; box-sizing:border-box !important; overflow-x:hidden !important; overflow-y:auto !important; padding:18px 16px calc(112px + env(safe-area-inset-bottom)) !important; }
-      main .page-content { width:100% !important; max-width:100% !important; min-width:0 !important; box-sizing:border-box !important; }
-      nav.pillar-mobile-nav { display:flex !important; position:fixed !important; left:0 !important; right:0 !important; bottom:0 !important; width:100% !important; z-index:40 !important; }
-      .csk-mobile-more-panel { max-height:82vh; max-height:82dvh; overflow-y:auto; }
-      #page-dashboard .grid.grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-      #page-dashboard .grid.grid-cols-2 > div { min-width:0 !important; }
-      #page-dashboard canvas { display:block; max-width:100% !important; }
-      #page-dashboard .grid.grid-cols-1 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-    }
-    @media screen and (max-width: 600px) {
-      main.flex-1.overflow-y-auto { padding:16px 14px calc(112px + env(safe-area-inset-bottom)) !important; }
-      #page-dashboard .grid.grid-cols-1 { grid-template-columns:1fr !important; }
-      #page-dashboard > .grid.grid-cols-2 > div { min-height:112px !important; }
-      .csk-brand-header .csk-brand-logo { max-width:116px !important; }
-      .csk-brand-header select { max-width:78px !important; }
-    }
-    @media screen and (min-width: 1024px) {
-      body > aside { display:flex !important; width:228px !important; flex-shrink:0; }
-      header.csk-brand-header, nav.pillar-mobile-nav { display:none !important; }
-      main.flex-1.overflow-y-auto { padding:16px 22px 28px !important; scrollbar-gutter:stable; }
-      main .page-content { inline-size:min(100%, 1340px); min-inline-size:0; }
-      main .page-content.space-y-6 > * + * { margin-top:14px !important; }
-      main .page-content .gap-6 { gap:14px !important; }
-      main .page-content .p-5 { padding:14px 16px !important; }
-      main .page-content .p-4 { padding:12px 14px !important; }
-      main .page-content h1 { font-size:21px !important; line-height:1.2 !important; }
-      #page-dashboard > .grid.grid-cols-2 {
-        grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)) !important;
-        gap:12px !important;
+      body > div.flex-1.flex.flex-col {
+        display:flex !important; flex:1 1 auto !important; flex-direction:column !important;
+        width:100% !important; max-width:100% !important; min-width:0 !important;
+        height:100% !important; min-height:0 !important; overflow:hidden !important;
       }
-      #page-dashboard > .grid.grid-cols-2 > div {
-        display:grid;
-        grid-template-rows:auto 1fr auto;
-        grid-template-rows:subgrid;
-        grid-row:span 3;
-        row-gap:4px;
-        min-inline-size:0;
+      header.csk-brand-header {
+        display:flex !important; flex:0 0 auto !important; width:100% !important;
+        min-width:0 !important; min-height:64px !important; padding:9px 15px !important;
+        box-sizing:border-box !important;
       }
-      .chart-empty-state { min-height:76px; padding:12px; }
-    }
-  
-    .chart-empty-state { display:none; align-items:center; justify-content:center; width:100%; min-height:150px; padding:18px; box-sizing:border-box; color:#858585; text-align:center; font-size:12px; line-height:1.6; background:#FAFAF8; border:1px dashed #E7E5E0; border-radius:12px; }
-  
-    /* CSK mobile application pass: consistent behavior across every module. */
-    @media screen and (max-width: 1023px) {
+      .csk-brand-header .csk-brand-logo { height:36px !important; max-width:132px !important; object-fit:contain; }
+      .csk-brand-header select { max-width:90px; min-height:36px; font-size:10px !important; }
+      .csk-brand-header button { min-height:38px; padding:7px 10px !important; }
+      main.flex-1.overflow-y-auto {
+        display:block !important; flex:1 1 auto !important; order:2;
+        width:100% !important; max-width:100% !important; min-width:0 !important;
+        min-height:0 !important; box-sizing:border-box !important;
+        overflow-x:hidden !important; overflow-y:auto !important;
+        padding:20px 18px 24px !important;
+      }
+      main .page-content { width:100% !important; max-width:100% !important; min-width:0 !important; }
       main .page-content > * { min-width:0 !important; max-width:100%; }
-      main .page-content > .flex,
-      main .page-content > div.flex { flex-wrap:wrap; }
-      main .page-content h1 { overflow-wrap:anywhere; }
-      main .page-content p { overflow-wrap:anywhere; }
-      main .page-content .overflow-x-auto { width:100%; max-width:100%; overflow-x:auto !important; -webkit-overflow-scrolling:touch; }
-      main .page-content table { white-space:nowrap; }
-      main .page-content input,
-      main .page-content select,
-      main .page-content textarea { max-width:100%; box-sizing:border-box; font-size:16px !important; }
-      main .page-content button,
-      .csk-mobile-more button { touch-action:manipulation; }
+      main .page-content h1 { font-size:23px !important; line-height:1.25 !important; overflow-wrap:anywhere; }
+      main .page-content > div:first-child { flex-wrap:wrap; }
+      main .page-content .overflow-x-auto { width:100%; max-width:100%; overflow-x:auto !important; }
+      main .page-content .overflow-x-auto table { min-width:620px; }
+      main .page-content input, main .page-content select, main .page-content textarea {
+        width:100%; max-width:100%; min-height:44px; font-size:16px !important;
+      }
+      main .page-content button, .csk-mobile-more button { touch-action:manipulation; }
       main .page-content .grid { min-width:0; }
       main .page-content .grid > * { min-width:0; }
-      main .page-content .rounded-xl,
-      main .page-content .rounded-2xl { overflow-wrap:anywhere; }
+      main .page-content .rounded-xl, main .page-content .rounded-2xl { overflow-wrap:anywhere; }
+      nav.pillar-mobile-nav {
+        display:flex !important; position:relative !important; inset:auto !important;
+        order:3; z-index:40 !important; flex:0 0 auto !important;
+        width:100% !important; min-height:60px !important;
+        padding:6px 5px calc(6px + env(safe-area-inset-bottom)) !important;
+        pointer-events:auto !important; isolation:isolate;
+      }
+      nav.pillar-mobile-nav button, nav.pillar-mobile-nav button i {
+        position:relative; z-index:1; pointer-events:auto !important; cursor:pointer !important;
+      }
+      #csk-mobile-more { pointer-events:none; }
+      #csk-mobile-more.open { pointer-events:auto; }
+      #csk-mobile-more .csk-mobile-more-panel, #csk-mobile-more button { pointer-events:auto !important; }
+      .csk-mobile-more-panel { max-height:82vh; max-height:82dvh; overflow-y:auto; }
+      #page-dashboard > .grid.grid-cols-2 {
+        grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important;
+      }
+      #page-dashboard > .grid.grid-cols-2 > div { min-height:112px; padding:14px !important; }
+      #page-dashboard canvas { display:block; max-width:100% !important; }
+      #page-dashboard .grid.grid-cols-1 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
       body > div.flex-1.flex.flex-col > main { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-      .csk-mobile-more { padding-top:env(safe-area-inset-top); }
-      .csk-mobile-more-panel { padding-bottom:calc(22px + env(safe-area-inset-bottom)); }
-      .pillar-mobile-nav { min-height:62px; padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important; }
-      .pillar-mobile-nav .mob-btn { flex:1 1 0; min-width:0 !important; padding:4px 2px; }
-      .pillar-mobile-nav .mob-btn[aria-current="page"] { color:#171717 !important; }
-      .pillar-mobile-nav .mob-btn[aria-current="page"] i { color:var(--csk-orange) !important; }
       body > div.flex-1.flex.flex-col > div.fixed.inset-0 { overflow-y:auto; align-items:flex-start; }
-      body > div.flex-1.flex.flex-col > div.fixed.inset-0 > div { max-height:calc(100dvh - 32px); overflow-y:auto; margin-top:max(12px,env(safe-area-inset-top)); margin-bottom:calc(12px + env(safe-area-inset-bottom)); }
+      body > div.flex-1.flex.flex-col > div.fixed.inset-0 > div {
+        max-height:calc(100dvh - 32px); overflow-y:auto;
+        margin-top:max(12px,env(safe-area-inset-top));
+        margin-bottom:calc(12px + env(safe-area-inset-bottom));
+      }
     }
-    @media screen and (max-width: 600px) {
-      main .page-content { gap:16px !important; }
-      main .page-content > div:first-child h1 { font-size:22px !important; line-height:1.25 !important; }
-      main .page-content > div:first-child p { font-size:12px !important; line-height:1.55 !important; }
+    @media screen and (max-width:600px) {
+      main.flex-1.overflow-y-auto { padding:17px 14px 20px !important; }
+      main .page-content { gap:17px !important; }
+      main .page-content > div:first-child h1 { font-size:22px !important; }
+      main .page-content > div:first-child p { font-size:11px !important; line-height:1.55 !important; }
       main .page-content > div:first-child > button,
       main .page-content > div:first-child > div > button { min-height:42px; }
       main .page-content .grid.grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
       main .page-content .grid.grid-cols-3 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
       main .page-content .grid.grid-cols-4,
-      main .page-content .grid.lg\:grid-cols-3,
-      main .page-content .grid.md\:grid-cols-2 { grid-template-columns:1fr !important; }
+      main .page-content .grid.grid-cols-4 { grid-template-columns:1fr !important; }
       main .page-content .grid.grid-cols-2 > * { padding:12px !important; }
       main .page-content label { min-width:0; }
-      main .page-content input,
-      main .page-content select,
-      main .page-content textarea { width:100%; min-height:44px; }
       main .page-content textarea { min-height:96px; }
-      main .page-content button { min-height:40px; }
-      main .page-content .overflow-x-auto { margin-right:-2px; }
+      main .page-content button { min-height:42px; }
       .csk-mobile-more-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-      .csk-mobile-more-grid button { min-width:0; min-height:72px; padding:8px 4px; text-align:center; overflow-wrap:anywhere; }
-      .csk-brand-header { gap:6px !important; }
+      .csk-mobile-more-grid button { min-height:70px; font-size:9px; }
+      .csk-brand-header { gap:7px !important; }
       .csk-brand-header > div:first-child { flex:1 1 auto; min-width:0; }
       .csk-brand-header > div:last-child { gap:5px !important; }
     }
-    @media screen and (max-width: 380px) {
-      .csk-brand-header .csk-brand-logo { max-width:100px !important; }
-      .csk-brand-header select { max-width:70px !important; }
-      .csk-brand-header button { padding:6px !important; }
+    @media screen and (max-width:380px) {
+      .csk-brand-header .csk-brand-logo { max-width:104px !important; }
+      .csk-brand-header select { max-width:72px !important; }
+      .csk-brand-header button { padding:6px 7px !important; }
       .pillar-mobile-nav .mob-btn { font-size:9px !important; }
-      .pillar-mobile-nav .mob-btn i { font-size:16px !important; }
       .csk-mobile-more-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       main .page-content .grid.grid-cols-2 { grid-template-columns:1fr !important; }
     }
-  
-    /* Touch reliability: keep mobile navigation inside the app flex layout. */
-    @media screen and (max-width: 1023px) {
-      nav.pillar-mobile-nav {
-        position:relative !important;
-        inset:auto !important;
-        left:auto !important;
-        right:auto !important;
-        bottom:auto !important;
-        z-index:1000 !important;
-        flex:0 0 auto !important;
-        width:100% !important;
-        min-height:68px !important;
-        display:flex !important;
-        pointer-events:auto !important;
-        isolation:isolate;
-      }
-      nav.pillar-mobile-nav button,
-      nav.pillar-mobile-nav button i {
-        pointer-events:auto !important;
-        cursor:pointer !important;
-        position:relative;
-        z-index:1;
-      }
-      #csk-mobile-more { z-index:1100 !important; pointer-events:none; }
-      #csk-mobile-more.open { pointer-events:auto; }
-      #csk-mobile-more .csk-mobile-more-panel,
-      #csk-mobile-more button { pointer-events:auto !important; }
-      main.flex-1.overflow-y-auto { position:relative; z-index:1; }
+    @media screen and (min-width:1024px) {
+      body { flex-direction:row !important; }
+      body > aside { display:flex !important; }
+      header.csk-brand-header, nav.pillar-mobile-nav { display:none !important; }
+      main.flex-1.overflow-y-auto { padding:28px 30px 36px !important; }
+      #page-dashboard > .grid.grid-cols-2 { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)) !important; }
+    }
+    @media print {
+      body * { visibility:hidden !important; }
+      #invoice-printable, #invoice-printable * { visibility:visible !important; }
+      #invoice-printable { position:absolute !important; left:0 !important; top:0 !important; width:100% !important; padding:0 !important; margin:0 !important; box-shadow:none !important; }
+      .no-print { display:none !important; }
+    }
+
+    /* Dashboard — clear decision hierarchy, compact operational workspace. */
+    .csk-dashboard { gap:24px !important; }
+    .csk-dashboard-heading {
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:22px; flex-wrap:wrap; padding:2px 0 5px;
+    }
+    .csk-dashboard-eyebrow,.csk-dashboard-panel-kicker {
+      color:#9A6A49; font-size:9px; font-weight:700;
+      letter-spacing:.14em; line-height:1.4; text-transform:uppercase;
+    }
+    .csk-dashboard-heading h1 {
+      margin:8px 0 5px; font-size:29px !important;
+      font-weight:700; letter-spacing:-.055em !important; line-height:1.13 !important;
+    }
+    .csk-dashboard-heading p {
+      margin:0; color:#77716A !important; font-size:12px !important; line-height:1.6;
+    }
+    .csk-dashboard-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .csk-dashboard-actions button {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      min-height:40px; padding:9px 13px; border-radius:9px;
+      font-size:10px; font-weight:700;
+    }
+    .csk-dashboard-primary {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border:1px solid #0B0B0B !important;
+    }
+    .csk-dashboard-primary:hover { background:#303030 !important; }
+    .csk-dashboard-secondary {
+      color:#34312E !important; background:#FFFFFF !important;
+      border:1px solid #E5E1DA !important;
+    }
+    .csk-dashboard-secondary:hover { background:#F1EFEA !important; }
+    .csk-dashboard-section-label {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px; margin-bottom:10px;
+      color:#292724; font-size:11px; font-weight:700;
+    }
+    .csk-dashboard-section-note { color:#8B8780; font-size:10px; font-weight:500; }
+    .csk-dashboard-metrics {
+      display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:11px;
+    }
+    .csk-metric {
+      min-width:0; min-height:126px; padding:15px 16px 13px;
+      background:#FFFFFF; border:1px solid #E8E5DF; border-radius:12px;
+      box-shadow:0 2px 8px rgba(11,11,11,.025);
+      display:flex; flex-direction:column; justify-content:space-between;
+    }
+    .csk-metric-top {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      color:#77716A; font-size:9px; font-weight:700; letter-spacing:.07em;
+      text-transform:uppercase;
+    }
+    .csk-metric-top i {
+      display:grid; place-items:center; width:25px; height:25px;
+      border-radius:8px; background:#F6F3EE; color:#A36D49; font-size:11px;
+    }
+    .csk-metric-value {
+      margin:10px 0 8px; color:#0B0B0B; font-size:26px;
+      font-weight:700; letter-spacing:-.055em; line-height:1.12;
+      overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+    }
+    .csk-metric-value.csk-metric-currency { font-size:19px; letter-spacing:-.045em; }
+    .csk-metric-foot {
+      color:#8B8780; font-size:9px; line-height:1.45;
+    }
+    .csk-metric-foot strong { color:#4B4B4B; font-weight:700; }
+    .csk-dashboard-main-grid {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;
+    }
+    .csk-dashboard-panel {
+      min-width:0; padding:18px 19px;
+      background:#FFFFFF; border:1px solid #E8E5DF;
+      border-radius:13px; box-shadow:0 2px 8px rgba(11,11,11,.025);
+    }
+    .csk-dashboard-panel-head {
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:16px; margin-bottom:15px;
+    }
+    .csk-dashboard-panel-head h2 {
+      margin:5px 0 4px; color:#171512; font-size:14px !important;
+      font-weight:700; letter-spacing:-.035em !important;
+    }
+    .csk-dashboard-panel-head p {
+      margin:0; color:#858078 !important; font-size:10px !important; line-height:1.5;
+    }
+    .csk-dashboard-link {
+      display:inline-flex; align-items:center; gap:7px;
+      min-height:30px; padding:5px 0;
+      color:#8D572F !important; background:transparent !important;
+      border:0 !important; font-size:9px !important; font-weight:700;
+      white-space:nowrap;
+    }
+    .csk-dashboard-link i { font-size:9px; }
+    .csk-dashboard-list { display:grid; gap:7px; min-width:0; }
+    .csk-dashboard-list > div {
+      min-width:0; padding:11px 12px !important;
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; background:#FAF9F6 !important;
+      border:1px solid #EEEAE4 !important; border-radius:9px !important;
+    }
+    .csk-dashboard-list > div > div:first-child { min-width:0; flex:1 1 auto; }
+    .csk-dashboard-list > div > div:first-child > div:first-child {
+      color:#25221F !important; font-size:10px !important; font-weight:700;
+      line-height:1.45; overflow-wrap:anywhere;
+    }
+    .csk-dashboard-list > div > div:first-child > div:last-child {
+      margin-top:3px; color:#888279 !important; font-size:9px !important;
+      line-height:1.45; overflow-wrap:anywhere;
+    }
+    .csk-dashboard-list .badge { flex-shrink:0; font-size:8px; }
+    .csk-dashboard-list a,.csk-dashboard-list button {
+      min-height:29px; padding:6px 8px !important; border-radius:7px !important;
+      font-size:9px !important; white-space:nowrap;
+    }
+    .csk-dashboard-empty {
+      display:flex; align-items:center; justify-content:center;
+      min-height:78px; padding:16px; text-align:center;
+      color:#928C82; background:#FAF9F6; border:1px dashed #E5E0D7;
+      border-radius:9px; font-size:10px; line-height:1.5;
+    }
+    .csk-dashboard-marketing {
+      padding:17px 19px 18px; background:#F1EEE8;
+      border:1px solid #E7E0D6; border-radius:13px;
+    }
+    .csk-dashboard-marketing .csk-dashboard-panel-head { margin-bottom:13px; }
+    .csk-marketing-metrics {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      border-top:1px solid #DFD8CC;
+    }
+    .csk-marketing-metrics > div {
+      min-width:0; padding:13px 16px 2px 0;
+    }
+    .csk-marketing-metrics > div + div {
+      padding-left:18px; border-left:1px solid #DFD8CC;
+    }
+    .csk-marketing-metrics span {
+      display:block; color:#777067; font-size:9px;
+      font-weight:700; text-transform:uppercase; letter-spacing:.07em;
+    }
+    .csk-marketing-metrics strong {
+      display:block; margin-top:6px; color:#171512;
+      font-size:19px; font-weight:700; letter-spacing:-.045em;
+      overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+    }
+    .csk-dashboard-analysis {
+      display:grid; grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);
+      align-items:stretch; gap:14px;
+    }
+    .csk-chart-panel { display:flex; flex-direction:column; }
+    .csk-dashboard-chart-wrap {
+      position:relative; width:100%; min-width:0; min-height:175px;
+    }
+    .csk-dashboard-chart-wrap canvas {
+      display:block; width:100% !important; max-width:100%;
+    }
+    .csk-dashboard-footnote {
+      margin:10px 0 0; color:#938D84; font-size:9px; line-height:1.55;
+    }
+    .csk-roas-panel {
+      display:flex; flex-direction:column; align-items:flex-start;
+      justify-content:center; background:#FBF7F1;
+      border-color:#E9DFD0;
+    }
+    .csk-roas-state {
+      display:flex; align-items:center; gap:8px; margin:12px 0 8px;
+      color:#5B432D; font-size:14px; font-weight:700; letter-spacing:-.025em;
+    }
+    .csk-roas-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#C08A43; }
+    .csk-roas-panel p {
+      max-width:440px; margin:0 0 13px; color:#7D7162;
+      font-size:10px; line-height:1.7;
+    }
+    .csk-workload-panel { padding-bottom:15px; }
+    .csk-workload-chart-wrap { min-height:150px; max-height:280px; }
+    .csk-workload-chart-wrap canvas { max-height:260px; }
+    @media (max-width:1200px) {
+      .csk-dashboard-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media (max-width:900px) {
+      .csk-dashboard-main-grid { grid-template-columns:1fr; }
+      .csk-dashboard-analysis { grid-template-columns:minmax(0,1fr); }
+    }
+    @media (max-width:767px) {
+      .csk-dashboard { gap:17px !important; }
+      .csk-dashboard-heading { align-items:flex-start; gap:14px; }
+      .csk-dashboard-heading h1 { font-size:23px !important; }
+      .csk-dashboard-heading p { max-width:470px; font-size:11px !important; }
+      .csk-dashboard-actions { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+      .csk-dashboard-actions button { width:100%; min-height:40px; padding:8px 9px; }
+      .csk-dashboard-actions button:last-child { grid-column:1/-1; }
+      .csk-dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      .csk-metric { min-height:112px; padding:12px 12px 11px; }
+      .csk-metric-top { font-size:8px; }
+      .csk-metric-top i { width:23px; height:23px; }
+      .csk-metric-value { font-size:23px; }
+      .csk-metric-value.csk-metric-currency { font-size:16px; }
+      .csk-metric-foot { font-size:8px; }
+      .csk-dashboard-panel { padding:15px 14px; }
+      .csk-dashboard-panel-head { gap:10px; }
+      .csk-dashboard-panel-head h2 { font-size:13px !important; }
+      .csk-dashboard-panel-head p { font-size:9px !important; }
+      .csk-dashboard-link { font-size:8px !important; }
+      .csk-dashboard-list > div { padding:10px !important; }
+      .csk-marketing-metrics > div { padding:11px 10px 0 0; }
+      .csk-marketing-metrics > div + div { padding-left:10px; }
+      .csk-marketing-metrics span { font-size:8px; }
+      .csk-marketing-metrics strong { font-size:15px; }
+      .csk-dashboard-chart-wrap { min-height:160px; }
+      .csk-roas-state { font-size:13px; }
+    }
+    @media (max-width:380px) {
+      .csk-dashboard-actions { grid-template-columns:1fr 1fr; }
+      .csk-dashboard-metrics { grid-template-columns:1fr 1fr; }
+      .csk-metric { min-height:105px; }
+      .csk-dashboard-list > div { flex-wrap:wrap; }
+      .csk-dashboard-list > div > div:last-child { width:100%; justify-content:flex-start; }
+    }
+
+    /* CRM and project delivery — reusable module layout and record cards. */
+    .csk-module-heading {
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:18px; flex-wrap:wrap; padding:2px 0 5px;
+    }
+    .csk-module-eyebrow {
+      color:#9A6A49; font-size:9px; font-weight:700;
+      letter-spacing:.14em; line-height:1.4; text-transform:uppercase;
+    }
+    .csk-module-heading h1 {
+      margin:8px 0 5px; color:#0B0B0B !important;
+      font-size:26px !important; font-weight:700;
+      letter-spacing:-.05em !important; line-height:1.16 !important;
+    }
+    .csk-module-heading p {
+      max-width:650px; margin:0; color:#77716A !important;
+      font-size:11px !important; line-height:1.6;
+    }
+    .csk-module-primary {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      min-height:40px; padding:9px 14px; border-radius:9px;
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border:1px solid #0B0B0B !important; font-size:10px; font-weight:700;
+    }
+    .csk-module-primary:hover { background:#303030 !important; }
+    .csk-filter-bar {
+      display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+      padding:12px 14px; background:#FFFFFF;
+      border:1px solid #E8E5DF; border-radius:11px;
+    }
+    .csk-filter-label {
+      color:#77716A; font-size:9px; font-weight:700;
+      letter-spacing:.08em; text-transform:uppercase;
+    }
+    .csk-filter-options {
+      display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+      min-width:0;
+    }
+    .csk-filter-options .lead-filter-btn {
+      min-height:31px; padding:6px 10px !important;
+      color:#65615B !important; background:#FFFFFF !important;
+      border:1px solid #E8E5DF !important; border-radius:7px !important;
+      font-size:9px !important; font-weight:600;
+      white-space:nowrap;
+    }
+    .csk-filter-options .lead-filter-btn.bg-slate-900 {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+      border-color:#0B0B0B !important;
+    }
+    .csk-record-list { display:grid; gap:11px; min-width:0; }
+    #leads-container > article, #projects-container > article {
+      padding:17px 18px !important; border:1px solid #E8E5DF !important;
+      border-radius:12px !important; background:#FFFFFF !important;
+      box-shadow:0 2px 8px rgba(11,11,11,.025) !important;
+    }
+    #leads-container > article h3, #projects-container > article h3 {
+      color:#171512 !important; font-size:12px !important; font-weight:700;
+      letter-spacing:-.015em;
+    }
+    #leads-container > article .text-xs,
+    #projects-container > article .text-xs {
+      line-height:1.55;
+    }
+    #leads-container > article p,
+    #projects-container > article p {
+      font-size:10px !important; line-height:1.65;
+    }
+    #leads-container > article [class*="rounded-full"],
+    #projects-container > article [class*="rounded-full"] {
+      font-size:9px !important;
+    }
+    #leads-container > article > div:last-child,
+    #projects-container > article > div:last-child {
+      gap:7px;
+    }
+    #leads-container > article > div:last-child button,
+    #leads-container > article > div:last-child a,
+    #projects-container > article > div:last-child button {
+      min-height:36px !important; border-radius:8px !important;
+      font-size:9px !important; font-weight:700;
+    }
+    #leads-container > article > div:last-child button.bg-stone-900,
+    #projects-container > article > div:last-child button.bg-stone-900 {
+      color:#FFFFFF !important; background:#0B0B0B !important;
+    }
+    #projects-container > article .sop-item {
+      display:flex; align-items:center; gap:8px;
+      min-height:29px; padding:4px 7px;
+      border-radius:6px; background:#FAF9F6;
+    }
+    #projects-container > article .sop-item label {
+      font-size:10px; color:#5E5A54;
+    }
+    #projects-container > article .sop-item input[type="checkbox"] {
+      width:15px; height:15px; accent-color:#16856B;
+    }
+    #leads-container > .bg-white,
+    #projects-container > .bg-white {
+      padding:28px 18px !important; border:1px dashed #DED9D0 !important;
+      border-radius:12px !important; background:#FBFAF8 !important;
+      color:#827C72 !important; font-size:10px !important;
+    }
+    @media(max-width:767px) {
+      .csk-module-heading { align-items:flex-start; gap:13px; }
+      .csk-module-heading h1 { font-size:23px !important; }
+      .csk-module-heading p { font-size:10px !important; }
+      .csk-module-primary { width:100%; min-height:42px; }
+      .csk-filter-bar { align-items:flex-start; gap:8px; flex-direction:column; padding:11px; }
+      .csk-filter-options { width:100%; flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+      .csk-record-list { gap:9px; }
+      #leads-container > article, #projects-container > article { padding:14px !important; }
+      #leads-container > article > div:first-child { gap:8px; }
+      #leads-container > article > div:last-child,
+      #projects-container > article > div:last-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
   </style>
   <script src="./security/guard.js" defer></script>
@@ -368,46 +747,34 @@
       </select>
     </div>
 
-    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
-      <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition active">
-        <i class="fa fa-tachometer w-5 text-amber-500"></i> Dasbor
-      </button>
-      <button onclick="nav('business-map')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-map w-5 text-orange-500"></i> Business Map
-      </button>
-      <button onclick="nav('leads')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-bullseye w-5 text-blue-400"></i> Pilar 1 · Leads CRM
-      </button>
-      <button onclick="nav('finance')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-finance">
-        <i class="fa fa-money w-5 text-teal-400"></i> Pilar 2 · Keuangan
-      </button>
-      <button onclick="nav('projects')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-briefcase w-5 text-emerald-400"></i> Pilar 3 · Produksi
-      </button>
-      <button onclick="nav('services')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-cubes w-5 text-violet-400"></i> Layanan CSK</button>
-      <button onclick="nav('purchasing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-shopping-cart w-5 text-orange-400"></i> Purchasing & PO</button>
-      <button onclick="nav('hpp')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-calculator w-5 text-cyan-400"></i> HPP & Material
-      </button>
-      <button onclick="nav('project-cost-ledger')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-list-alt w-5 text-amber-400"></i> Biaya Aktual Proyek</button>
-      <button onclick="nav('documents')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-file-text-o w-5 text-amber-400"></i> Dokumen · Quotation & Invoice
-      </button>
-      <button onclick="nav('clients')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-users w-5 text-indigo-400"></i> Pilar 4 · Klien (PMF)
-      </button>
-      <button onclick="nav('marketing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-marketing">
-        <i class="fa fa-ad w-5 text-pink-400"></i> Pilar 5 · Marketing
-      </button>
-      <button onclick="nav('operations')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-cogs w-5 text-orange-400"></i> Operations Suite</button>
-      <button onclick="nav('email-center')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-envelope-o w-5 text-pink-400"></i> Email Marketing</button>
-      <button onclick="nav('personas')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition"><i class="fa fa-crosshairs w-5 text-violet-400"></i> Persona B2B</button>
-      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
-        <i class="fa fa-bar-chart w-5 text-purple-400"></i> Analisis Bisnis
-      </button>
-      <button onclick="nav('settings')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition pillar-riset">
-        <i class="fa fa-cog w-5 text-slate-400"></i> Pengaturan
-      </button>
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navigasi utama">
+      <div class="nav-group-label">Overview</div>
+      <button onclick="nav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" aria-current="page"><i class="fa fa-home w-5"></i> Dashboard</button>
+      <button onclick="nav('business-map')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-map w-5"></i> Business Map</button>
+
+      <div class="nav-group-label">Customer & Sales</div>
+      <button onclick="nav('leads')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-bullseye w-5"></i> Leads CRM</button>
+      <button onclick="nav('clients')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-users w-5"></i> Klien</button>
+      <button onclick="nav('documents')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-file-text-o w-5"></i> Quotation & Invoice</button>
+
+      <div class="nav-group-label">Operations</div>
+      <button onclick="nav('projects')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-briefcase w-5"></i> Proyek</button>
+      <button onclick="nav('services')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-cubes w-5"></i> Layanan CSK</button>
+      <button onclick="nav('hpp')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-calculator w-5"></i> HPP & Material</button>
+      <button onclick="nav('purchasing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-shopping-cart w-5"></i> Purchasing & PO</button>
+      <button onclick="nav('project-cost-ledger')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-list-alt w-5"></i> Biaya Aktual Proyek</button>
+      <button onclick="nav('operations')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-cogs w-5"></i> Operations Suite</button>
+
+      <div class="nav-group-label">Growth</div>
+      <button onclick="nav('marketing')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium pillar-marketing"><i class="fa fa-bullhorn w-5"></i> Marketing</button>
+      <button onclick="nav('email-center')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-envelope-o w-5"></i> Email Marketing</button>
+      <button onclick="nav('personas')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-crosshairs w-5"></i> Persona B2B</button>
+      <button onclick="nav('analysis')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-bar-chart w-5"></i> Analisis Bisnis</button>
+
+      <div class="nav-group-label">Management</div>
+      <button onclick="nav('memory')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-sticky-note-o w-5"></i> Business Memory</button>
+      <button onclick="nav('finance')" class="nav-btn pillar-finance w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-money w-5"></i> Keuangan</button>
+      <button onclick="nav('settings')" class="nav-btn pillar-riset w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium"><i class="fa fa-cog w-5"></i> Pengaturan</button>
     </nav>
 
     <div class="p-3 border-t border-slate-800 text-xs text-slate-500">
@@ -452,152 +819,170 @@
     <main class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8">
 
       <!-- 1. DASHBOARD -->
-      <section id="page-dashboard" class="page-content space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-dashboard" class="page-content csk-dashboard space-y-6">
+        <header class="csk-dashboard-heading">
           <div>
-            <h1 class="text-2xl md:text-3xl font-bold font-heading text-slate-900">Dashboard Bisnis</h1>
-            <p class="text-sm text-slate-500">Ringkasan operasional Cahaya Selatan Kreasindo.</p>
+            <div class="csk-dashboard-eyebrow">CSK / BUSINESS OVERVIEW</div>
+            <h1>Kontrol Bisnis</h1>
+            <p>Pantau penjualan, proyek, arus kas, dan aktivitas pemasaran dari satu tempat.</p>
           </div>
-          <div class="flex gap-2 flex-wrap">
-            <button onclick="openModal('modal-lead')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa fa-plus"></i> Lead Baru
+          <div class="csk-dashboard-actions">
+            <button onclick="openModal('modal-lead')" class="csk-dashboard-primary">
+              <i class="fa fa-plus"></i><span>Lead Baru</span>
             </button>
-            <button onclick="openModal('modal-marketing')" class="bg-pink-600 hover:bg-pink-700 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa fa-bullhorn"></i> Catat Iklan
+            <button onclick="openModal('modal-marketing')" class="csk-dashboard-secondary pillar-marketing">
+              <i class="fa fa-bullhorn"></i><span>Catat Iklan</span>
             </button>
-            <button onclick="pullData()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs md:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm pillar-finance">
-              <i class="fa fa-download"></i> Tarik Data
+            <button onclick="pullData()" class="csk-dashboard-secondary pillar-finance">
+              <i class="fa fa-refresh"></i><span>Tarik Data</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Total Leads</div>
-            <div id="stat-total-leads" class="text-2xl md:text-3xl font-bold font-heading text-blue-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1"><span id="stat-active-leads">0</span> aktif berproses</div>
+        <section class="csk-dashboard-overview" aria-label="Ringkasan indikator bisnis">
+          <div class="csk-dashboard-section-label">
+            <span>Business snapshot</span>
+            <span class="csk-dashboard-section-note">Data dari database CSK</span>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Deals Menang</div>
-            <div id="stat-won-leads" class="text-2xl md:text-3xl font-bold font-heading text-emerald-600 mt-1">0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Win rate (won / resolved): <span id="stat-win-rate">0%</span></div>
+          <div class="csk-dashboard-metrics">
+            <article class="csk-metric">
+              <div class="csk-metric-top"><span>Total Leads</span><i class="fa fa-bullseye"></i></div>
+              <div id="stat-total-leads" class="csk-metric-value">0</div>
+              <div class="csk-metric-foot"><strong id="stat-active-leads">0</strong> aktif berproses</div>
+            </article>
+            <article class="csk-metric">
+              <div class="csk-metric-top"><span>Deals Menang</span><i class="fa fa-trophy"></i></div>
+              <div id="stat-won-leads" class="csk-metric-value">0</div>
+              <div class="csk-metric-foot">Win rate <strong id="stat-win-rate">0%</strong></div>
+            </article>
+            <article class="csk-metric pillar-finance">
+              <div class="csk-metric-top"><span>Kas Diterima</span><i class="fa fa-arrow-down"></i></div>
+              <div id="stat-total-income" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Pergerakan kas <strong id="stat-net-profit">Rp 0</strong></div>
+            </article>
+            <article class="csk-metric pillar-finance">
+              <div class="csk-metric-top"><span>Pengeluaran</span><i class="fa fa-arrow-up"></i></div>
+              <div id="stat-margin-pct" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Total pengeluaran Finance</div>
+            </article>
+            <article class="csk-metric pillar-marketing">
+              <div class="csk-metric-top"><span>Biaya Iklan</span><i class="fa fa-bullhorn"></i></div>
+              <div id="stat-mkt-spend" class="csk-metric-value csk-metric-currency">Rp 0</div>
+              <div class="csk-metric-foot">Spend yang tercatat</div>
+            </article>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Kas Diterima</div>
-            <div id="stat-total-income" class="text-xl md:text-2xl font-bold font-heading text-teal-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Pergerakan Kas: <span id="stat-net-profit" class="font-bold text-emerald-600">Rp 0</span></div>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-finance">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Pengeluaran Finance</div>
-            <div id="stat-margin-pct" class="text-xl md:text-2xl font-bold font-heading text-amber-600 mt-1">0%</div>
-            <div class="text-[11px] text-slate-400 mt-1">Total pengeluaran pada Finance</div>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm pillar-marketing">
-            <div class="text-xs font-semibold text-slate-500 uppercase">Biaya Iklan</div>
-            <div id="stat-mkt-spend" class="text-xl md:text-2xl font-bold font-heading text-pink-600 mt-1">Rp 0</div>
-            <div class="text-[11px] text-slate-400 mt-1">Total campaign</div>
-          </div>
-        </div>
+        </section>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-                <i class="fa fa-briefcase text-emerald-500"></i> Proyek Berjalan
-              </h2>
-              <button onclick="nav('projects')" class="text-xs text-amber-600 hover:underline font-semibold">Lihat Semua</button>
+        <section class="csk-dashboard-main-grid" aria-label="Prioritas operasional">
+          <article class="csk-dashboard-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">DELIVERY</div>
+                <h2>Proyek Berjalan</h2>
+                <p>Proyek yang masih membutuhkan penyelesaian.</p>
+              </div>
+              <button onclick="nav('projects')" class="csk-dashboard-link">Semua proyek <i class="fa fa-arrow-right"></i></button>
             </div>
-            <div id="dash-projects-list" class="space-y-3"></div>
-          </div>
+            <div id="dash-projects-list" class="csk-dashboard-list">
+              <div class="csk-dashboard-empty">Memuat proyek...</div>
+            </div>
+          </article>
 
-          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-                <i class="fa fa-bullseye text-blue-500"></i> Leads Perlu Follow Up
-              </h2>
-              <button onclick="nav('leads')" class="text-xs text-amber-600 hover:underline font-semibold">Lihat Semua</button>
+          <article class="csk-dashboard-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">SALES PIPELINE</div>
+                <h2>Leads Perlu Follow Up</h2>
+                <p>Peluang yang masih terbuka.</p>
+              </div>
+              <button onclick="nav('leads')" class="csk-dashboard-link">Semua leads <i class="fa fa-arrow-right"></i></button>
             </div>
-            <div id="dash-leads-list" class="space-y-3"></div>
-          </div>
-        </div>
+            <div id="dash-leads-list" class="csk-dashboard-list">
+              <div class="csk-dashboard-empty">Memuat leads...</div>
+            </div>
+          </article>
+        </section>
 
-        <!-- Quick Marketing Summary (pillar 5) -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm pillar-marketing">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
-              <i class="fa fa-ad text-pink-500"></i> Ringkasan Performa Iklan
-            </h2>
-            <button onclick="nav('marketing')" class="text-xs text-pink-600 hover:underline font-semibold">Kelola →</button>
+        <section class="csk-dashboard-marketing pillar-marketing" aria-label="Ringkasan pemasaran">
+          <div class="csk-dashboard-panel-head">
+            <div>
+              <div class="csk-dashboard-panel-kicker">ACQUISITION</div>
+              <h2>Performa Pemasaran</h2>
+              <p>Metrik berdasarkan spend dan leads yang dilaporkan platform.</p>
+            </div>
+            <button onclick="nav('marketing')" class="csk-dashboard-link">Buka marketing <i class="fa fa-arrow-right"></i></button>
           </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">Total Budget</div>
-              <div id="mkt-total-budget" class="text-lg font-bold text-pink-700 mt-1">Rp 0</div>
-            </div>
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">Total Leads from Ads</div>
-              <div id="mkt-total-leads" class="text-lg font-bold text-pink-700 mt-1">0</div>
-            </div>
-            <div class="text-center p-3 bg-pink-50 rounded-lg">
-              <div class="text-[10px] text-slate-500 font-semibold uppercase">CPL Rata-rata</div>
-              <div id="mkt-cpl" class="text-lg font-bold text-pink-700 mt-1">Rp 0</div>
-            </div>
+          <div class="csk-marketing-metrics">
+            <div><span>Total budget</span><strong id="mkt-total-budget">Rp 0</strong></div>
+            <div><span>Leads dari iklan</span><strong id="mkt-total-leads">0</strong></div>
+            <div><span>CPL tercatat</span><strong id="mkt-cpl">Belum tersedia</strong></div>
           </div>
-        </div>
+        </section>
 
-        <!-- Chart CPL berbasis leadsGenerated yang dilaporkan platform -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pillar-marketing">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-              <i class="fa fa-bar-chart text-blue-500"></i> Tren CPL Tercatat — Rp
-            </h3>
-            <div style="height: 220px; position: relative;">
+        <section class="csk-dashboard-analysis pillar-marketing" aria-label="Analisis pemasaran">
+          <article class="csk-dashboard-panel csk-chart-panel">
+            <div class="csk-dashboard-panel-head">
+              <div>
+                <div class="csk-dashboard-panel-kicker">EFFICIENCY</div>
+                <h2>Tren Cost per Lead</h2>
+                <p>Biaya per lead berdasarkan laporan platform.</p>
+              </div>
+            </div>
+            <div class="csk-dashboard-chart-wrap">
               <canvas id="chartCpl"></canvas>
               <div id="chartCplEmpty" class="chart-empty-state">Belum ada data kampanye untuk menampilkan CPL.</div>
             </div>
-            <p class="text-[11px] text-slate-400 mt-2">CPL dihitung dari spend dibagi leadsGenerated. Lead qualified CRM dan ROAS belum teratribusi.</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-amber-200 shadow-sm flex flex-col justify-center">
-            <div class="text-xs font-semibold uppercase text-amber-700">ROAS belum tersedia</div>
-            <p class="text-sm text-slate-600 mt-2 leading-relaxed">Business OS belum memiliki relasi campaign → lead CRM → quotation → pembayaran invoice yang tervalidasi. Nilai kontrak tidak digunakan sebagai revenue iklan.</p>
-          </div>
-        </div>
+            <p class="csk-dashboard-footnote">CPL = spend dibagi leadsGenerated. Ini bukan jumlah lead qualified CRM.</p>
+          </article>
+          <article class="csk-dashboard-panel csk-roas-panel">
+            <div class="csk-dashboard-panel-kicker">ATTRIBUTION</div>
+            <div class="csk-roas-state"><span class="csk-roas-dot"></span>ROAS belum tersedia</div>
+            <p>Business OS belum memiliki relasi campaign → lead CRM → quotation → pembayaran invoice yang tervalidasi. Nilai kontrak tidak digunakan sebagai revenue iklan.</p>
+            <button onclick="nav('marketing')" class="csk-dashboard-link">Lihat data akuisisi <i class="fa fa-arrow-right"></i></button>
+          </article>
+        </section>
 
-        <!-- Owner only: Workload Balancing Chart -->
-        <div id="owner-workload-card" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mt-4">
-          <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <i class="fa fa-tasks text-red-500"></i> Beban Kerja Tim (Jumlah Proyek Aktif per PIC)
-          </h3>
-          <div class="relative w-full" style="min-height: 150px; max-height: 300px;">
+        <article id="owner-workload-card" class="csk-dashboard-panel csk-workload-panel">
+          <div class="csk-dashboard-panel-head">
+            <div>
+              <div class="csk-dashboard-panel-kicker">CAPACITY</div>
+              <h2>Beban Kerja Tim</h2>
+              <p>Jumlah proyek aktif berdasarkan PIC.</p>
+            </div>
+          </div>
+          <div class="csk-dashboard-chart-wrap csk-workload-chart-wrap">
             <canvas id="chartWorkload"></canvas>
             <div id="chartWorkloadEmpty" class="chart-empty-state">Belum ada proyek aktif untuk ditampilkan.</div>
           </div>
-        </div>
+        </article>
       </section>
 
       <!-- 2. LEADS (Pilar 1 — CRM) -->
-      <section id="page-leads" class="page-content hidden space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-leads" class="page-content hidden space-y-6 csk-crm-page">
+        <header class="csk-module-heading">
           <div>
-            <span class="pillar-badge p1">Pilar 1</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Leads & Prospek CRM</h1>
-            <p class="text-sm text-slate-500">Catat calon klien baru dari WA, Instagram Ads, TikTok, atau Referensi.</p>
+            <div class="csk-module-eyebrow">CUSTOMER & SALES</div>
+            <h1>Leads & Prospek</h1>
+            <p>Kelola calon klien, pantau status peluang, dan pastikan setiap prospek mendapat tindak lanjut.</p>
           </div>
-          <button onclick="openModal('modal-lead')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
-            <i class="fa fa-plus"></i> Tambah Lead Baru
+          <button onclick="openModal('modal-lead')" class="csk-module-primary">
+            <i class="fa fa-plus"></i> Tambah Lead
           </button>
+        </header>
+
+        <div class="csk-filter-bar" role="group" aria-label="Filter status leads">
+          <span class="csk-filter-label">Status</span>
+          <div class="csk-filter-options">
+            <button onclick="filterLeads('all')" class="lead-filter-btn bg-slate-900 text-white" data-filter="all">Semua</button>
+            <button onclick="filterLeads('new')" class="lead-filter-btn" data-filter="new">Baru</button>
+            <button onclick="filterLeads('contacted')" class="lead-filter-btn" data-filter="contacted">Dihubungi</button>
+            <button onclick="filterLeads('nego')" class="lead-filter-btn" data-filter="nego">Negosiasi</button>
+            <button onclick="filterLeads('won')" class="lead-filter-btn" data-filter="won">Deal</button>
+            <button onclick="filterLeads('lost')" class="lead-filter-btn" data-filter="lost">Batal</button>
+          </div>
         </div>
 
-        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar text-xs font-semibold">
-          <button onclick="filterLeads('all')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-slate-900 text-white" data-filter="all">Semua</button>
-          <button onclick="filterLeads('new')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="new">Baru</button>
-          <button onclick="filterLeads('contacted')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="contacted">Dihubungi</button>
-          <button onclick="filterLeads('nego')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="nego">Negosiasi</button>
-          <button onclick="filterLeads('won')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="won">Deal (Won)</button>
-          <button onclick="filterLeads('lost')" class="lead-filter-btn px-3 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200" data-filter="lost">Batal</button>
-        </div>
-
-        <div id="leads-container" class="space-y-3"></div>
+        <div id="leads-container" class="csk-record-list"></div>
       </section>
 
       <!-- 3. CLIENTS (Pilar 4 — PMF) -->
@@ -616,18 +1001,19 @@
       </section>
 
       <!-- 4. PROJECTS (Pilar 3 — Produksi) -->
-      <section id="page-projects" class="page-content hidden space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section id="page-projects" class="page-content hidden space-y-6 csk-projects-page">
+        <header class="csk-module-heading">
           <div>
-            <span class="pillar-badge p3">Pilar 3</span>
-            <h1 class="text-2xl font-bold font-heading text-slate-900">Proyek Produksi & Kampanye</h1>
-            <p class="text-sm text-slate-500">Pantau progres SOP, revisi, dan tenggat waktu (deadline).</p>
+            <div class="csk-module-eyebrow">PROJECT DELIVERY</div>
+            <h1>Proyek Produksi</h1>
+            <p>Pantau progres pekerjaan, checklist produksi, PIC, dan tenggat setiap proyek.</p>
           </div>
-          <button onclick="openModal('modal-project')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm self-start">
+          <button onclick="openModal('modal-project')" class="csk-module-primary">
             <i class="fa fa-plus"></i> Proyek Baru
           </button>
-        </div>
-        <div id="projects-container" class="space-y-3"></div>
+        </header>
+
+        <div id="projects-container" class="csk-record-list csk-project-records"></div>
       </section>
 
       <!-- PROJECT ACTUAL COST LEDGER -->
@@ -649,43 +1035,119 @@
       </section>
 
       <!-- PURCHASING & PURCHASE ORDERS -->
-      <section id="page-purchasing" class="page-content hidden space-y-6">
-        <div><span class="inline-flex px-2 py-1 rounded bg-orange-100 text-orange-800 text-[10px] font-bold uppercase">Pengadaan</span><h1 class="text-2xl font-bold text-slate-900 mt-2">Purchasing & Purchase Order</h1><p class="text-sm text-slate-500">Buat PO dari kebutuhan material proyek dan pantau status pengadaan.</p></div>
-        <div class="bg-white border rounded-xl p-4 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select><select id="po-supplier" class="p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select><input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></div>
-          <div class="flex flex-wrap gap-2"><select id="po-material" class="p-2 border rounded-lg text-sm flex-1 min-w-40"></select><input id="po-qty" type="number" min="0.01" step="0.01" value="1" class="p-2 border rounded-lg w-24 text-sm"><button onclick="addPoLine()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm">Tambah Material</button></div>
-          <div id="po-lines" class="space-y-2"></div>
-          <div class="flex flex-wrap items-center justify-between gap-3"><b id="po-total">Total: Rp 0</b><button onclick="createPurchaseOrder()" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm font-semibold">Buat Purchase Order</button></div>
-        </div>
-        <div id="po-list" class="space-y-3"></div>
+      <section id="page-purchasing" class="page-content hidden space-y-6 csk-purchasing-page">
+        <header class="csk-module-heading">
+          <div>
+            <div class="csk-module-eyebrow">OPERATIONS / PROCUREMENT</div>
+            <h1>Purchasing & Purchase Order</h1>
+            <p>Buat pesanan pembelian berdasarkan kebutuhan proyek, pilih supplier terverifikasi, lalu pantau penerimaan material.</p>
+          </div>
+        </header>
+
+        <section class="csk-po-composer" aria-label="Buat purchase order">
+          <div class="csk-po-composer-heading">
+            <div>
+              <div class="csk-module-eyebrow">NEW PURCHASE ORDER</div>
+              <h2>Pesanan Pembelian Baru</h2>
+              <p>Setiap PO hanya menggunakan satu supplier terverifikasi.</p>
+            </div>
+            <span class="csk-po-step">01 / 03</span>
+          </div>
+          <div class="csk-po-fields">
+            <label class="csk-po-field">Proyek<select id="po-project" class="p-2 border rounded-lg text-sm"><option value="">Pilih proyek</option></select></label>
+            <label class="csk-po-field">Supplier<select id="po-supplier" class="p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
+            <label class="csk-po-field">Tanggal pesanan<input id="po-date" type="date" class="p-2 border rounded-lg text-sm"></label>
+          </div>
+
+          <div class="csk-po-item-builder">
+            <div class="csk-po-subheading">
+              <div><h3>Item pembelian</h3><p>Pilih material dari Material Master dan tentukan kuantitas.</p></div>
+            </div>
+            <div class="csk-po-item-fields">
+              <label class="csk-po-field csk-po-material-field">Material<select id="po-material" class="p-2 border rounded-lg text-sm flex-1 min-w-40"></select></label>
+              <label class="csk-po-field csk-po-qty-field">Kuantitas<input id="po-qty" type="number" min="0.01" step="0.01" value="1" class="p-2 border rounded-lg text-sm"></label>
+              <button onclick="addPoLine()" class="csk-module-secondary csk-po-add"><i class="fa fa-plus"></i> Tambah Material</button>
+            </div>
+            <div id="po-lines" class="csk-po-lines"></div>
+          </div>
+
+          <div class="csk-po-totalbar">
+            <div><span>Total pesanan</span><strong id="po-total">Total: Rp 0</strong></div>
+            <button onclick="createPurchaseOrder()" class="csk-module-primary"><i class="fa fa-file-text-o"></i> Buat Purchase Order</button>
+          </div>
+        </section>
+
+        <section class="csk-po-history">
+          <div class="csk-po-history-heading">
+            <div><div class="csk-module-eyebrow">PROCUREMENT HISTORY</div><h2>Riwayat Purchase Order</h2><p>Perbarui status setelah barang dipesan atau diterima.</p></div>
+          </div>
+          <div id="po-list" class="csk-po-list"></div>
+        </section>
       </section>
 
       <!-- HPP & MATERIAL CALCULATOR -->
-      <section id="page-hpp" class="page-content hidden space-y-6">
-        <div><span class="inline-flex px-2 py-1 rounded bg-cyan-100 text-cyan-800 text-[10px] font-bold uppercase">Kalkulasi Produksi</span>
-          <h1 class="text-2xl font-bold text-slate-900 mt-2">HPP & Material Calculator</h1>
-          <p class="text-sm text-slate-500">Kelola harga bahan, hitung kebutuhan material, biaya produksi, dan rekomendasi harga penawaran.</p></div>
-        <div class="bg-white border border-cyan-100 rounded-xl p-4"><div id="csk-hpp-local-root"></div></div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-1 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-            <h2 class="font-bold">Database Material</h2>
-            <input id="hpp-mat-name" class="w-full p-2 border rounded-lg text-sm" placeholder="Nama material">
-            <div class="grid grid-cols-2 gap-2"><input id="hpp-mat-unit" class="w-full p-2 border rounded-lg text-sm" placeholder="Satuan (m2, pcs)"><input id="hpp-mat-price" type="number" min="0" class="w-full p-2 border rounded-lg text-sm" placeholder="Harga satuan"></div>
-            <label class="block text-xs text-slate-600">Supplier utama / rekomendasi<select id="hpp-mat-supplier" class="mt-1 w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
-            <button onclick="addHppMaterial()" class="w-full bg-cyan-700 text-white rounded-lg py-2 text-sm font-semibold">Tambah Material</button>
-            <div id="hpp-material-list" class="space-y-2 max-h-72 overflow-auto"></div>
+      <section id="page-hpp" class="page-content hidden space-y-6 csk-hpp-page">
+        <header class="csk-module-heading">
+          <div>
+            <div class="csk-module-eyebrow">OPERATIONS / COST CONTROL</div>
+            <h1>HPP & Material</h1>
+            <p>Kelola harga bahan, hitung biaya produksi per proyek, dan siapkan dasar harga penawaran.</p>
           </div>
-          <div class="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-            <h2 class="font-bold">Kalkulasi HPP Proyek</h2>
-            <select id="hpp-project" class="w-full p-2 border rounded-lg text-sm" onchange="loadHppProject(this.value)"><option value="">Pilih proyek</option></select>
-            <div class="flex flex-wrap gap-2"><select id="hpp-material" class="flex-1 min-w-40 p-2 border rounded-lg text-sm"></select><input id="hpp-qty" type="number" min="0.01" step="0.01" value="1" class="w-24 p-2 border rounded-lg text-sm" aria-label="Kuantitas"><button onclick="addHppLine()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm">Tambah item</button></div>
-            <div id="hpp-lines" class="space-y-2"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs text-slate-600">Tenaga kerja (Rp)<input id="hpp-labor" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label><label class="text-xs text-slate-600">Biaya lain (Rp)<input id="hpp-other" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label><label class="text-xs text-slate-600">Margin laba (%)<input id="hpp-margin" type="number" min="0" max="90" value="30" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label></div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm"><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Material</div><b id="hpp-material-total">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Total HPP</div><b id="hpp-total">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Harga penawaran</div><b id="hpp-price">Rp 0</b></div><div class="bg-slate-50 p-3 rounded-lg"><div class="text-xs text-slate-500">Estimasi laba</div><b id="hpp-profit">Rp 0</b></div></div>
-            <button onclick="saveHppEstimate()" class="bg-emerald-700 text-white rounded-lg px-4 py-2 text-sm font-semibold">Simpan HPP Proyek</button>
-            <div id="hpp-saved-list" class="pt-3 border-t space-y-2"></div>
+        </header>
+
+        <section class="csk-hpp-local-section" aria-label="Estimator biaya lokal">
+          <div class="csk-hpp-section-heading">
+            <div><div class="csk-module-eyebrow">COST ESTIMATOR</div><h2>Estimasi HPP Produksi</h2><p>Ruang simulasi untuk menyusun komponen biaya dan skenario harga.</p></div>
+            <span class="csk-hpp-storage-label"><i class="fa fa-laptop"></i> Tersimpan lokal</span>
           </div>
-        </div>
+          <div class="csk-hpp-local-shell"><div id="csk-hpp-local-root"></div></div>
+        </section>
+
+        <section class="csk-hpp-cloud-section" aria-label="Material master dan kalkulasi HPP proyek">
+          <div class="csk-hpp-section-heading">
+            <div><div class="csk-module-eyebrow">CONNECTED MASTER DATA</div><h2>Material Master & HPP Proyek</h2><p>Data material dan perhitungan proyek menggunakan database Business OS.</p></div>
+            <span class="csk-hpp-cloud-label"><i class="fa fa-cloud"></i> Database CSK</span>
+          </div>
+          <div class="csk-hpp-cloud-grid">
+            <section class="csk-hpp-material-panel">
+              <div class="csk-hpp-panel-heading"><div><h3>Database Material</h3><p>Harga satuan dan supplier utama / rekomendasi.</p></div><span class="csk-hpp-panel-index">01</span></div>
+              <div class="csk-hpp-material-entry">
+                <label class="csk-po-field">Nama material<input id="hpp-mat-name" class="w-full p-2 border rounded-lg text-sm" placeholder="Contoh: PVC Board 5 mm"></label>
+                <div class="csk-hpp-entry-pair">
+                  <label class="csk-po-field">Satuan<input id="hpp-mat-unit" class="w-full p-2 border rounded-lg text-sm" placeholder="m², lembar, pcs"></label>
+                  <label class="csk-po-field">Harga satuan (Rp)<input id="hpp-mat-price" type="number" min="0" class="w-full p-2 border rounded-lg text-sm" placeholder="0"></label>
+                </div>
+                <label class="csk-po-field">Supplier utama / rekomendasi<select id="hpp-mat-supplier" class="mt-1 w-full p-2 border rounded-lg text-sm"><option value="">Pilih supplier terverifikasi</option></select></label>
+                <button onclick="addHppMaterial()" class="csk-module-primary csk-hpp-add-material"><i class="fa fa-plus"></i> Tambah Material</button>
+              </div>
+              <div id="hpp-material-list" class="csk-hpp-material-list"></div>
+            </section>
+
+            <section class="csk-hpp-calculator-panel">
+              <div class="csk-hpp-panel-heading"><div><h3>Kalkulasi HPP Proyek</h3><p>Hitung estimasi biaya berdasarkan kebutuhan proyek.</p></div><span class="csk-hpp-panel-index">02</span></div>
+              <label class="csk-po-field">Proyek<select id="hpp-project" class="w-full p-2 border rounded-lg text-sm" onchange="loadHppProject(this.value)"><option value="">Pilih proyek</option></select></label>
+              <div class="csk-hpp-line-builder">
+                <label class="csk-po-field csk-hpp-material-choice">Material<select id="hpp-material" class="w-full p-2 border rounded-lg text-sm"></select></label>
+                <label class="csk-po-field csk-hpp-qty-choice">Kuantitas<input id="hpp-qty" type="number" min="0.01" step="0.01" value="1" class="w-full p-2 border rounded-lg text-sm" aria-label="Kuantitas"></label>
+                <button onclick="addHppLine()" class="csk-module-secondary csk-hpp-add-line"><i class="fa fa-plus"></i> Tambah Item</button>
+              </div>
+              <div id="hpp-lines" class="csk-hpp-lines"></div>
+              <div class="csk-hpp-cost-inputs">
+                <label class="csk-po-field">Tenaga kerja (Rp)<input id="hpp-labor" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+                <label class="csk-po-field">Biaya lain (Rp)<input id="hpp-other" type="number" min="0" value="0" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+                <label class="csk-po-field">Margin laba (%)<input id="hpp-margin" type="number" min="0" max="90" value="30" oninput="calculateHpp()" class="block w-full mt-1 p-2 border rounded-lg text-sm"></label>
+              </div>
+              <div class="csk-hpp-output-grid">
+                <div><span>Material</span><strong id="hpp-material-total">Rp 0</strong></div>
+                <div><span>Total HPP</span><strong id="hpp-total">Rp 0</strong></div>
+                <div><span>Harga penawaran</span><strong id="hpp-price">Rp 0</strong></div>
+                <div><span>Estimasi laba</span><strong id="hpp-profit">Rp 0</strong></div>
+              </div>
+              <button onclick="saveHppEstimate()" class="csk-module-primary csk-hpp-save"><i class="fa fa-save"></i> Simpan HPP Proyek</button>
+              <div id="hpp-saved-list" class="csk-hpp-saved-list"></div>
+            </section>
+          </div>
+        </section>
       </section>
 
       <!-- DOCUMENT CENTER: QUOTATION & INVOICE -->
@@ -884,13 +1346,13 @@
             <i class="fa fa-google fa-lg"></i> Koneksi Database Google Sheets (Gratis)
           </div>
           <p class="text-xs text-slate-600 leading-relaxed">
-            Masukkan URL Web App dari Google Apps Script Anda. Setelah terisi, data akan otomatis tersinkronisasi antara HP dan Komputer Anda.
-            <br><strong>Penting:</strong> Setelah deploy baru di Apps Script, jalankan fungsi <code>setupSheet</code> sekali untuk membuat tab baru.
+            Koneksi aplikasi dikelola melalui konfigurasi rilis. Pengguna tidak perlu mengganti endpoint secara manual.
           </p>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Sheets Web App URL:</label>
-            <input type="url" id="setting-google-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500 font-mono">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script · Endpoint aktif (terkunci)</label>
+            <input type="url" id="setting-google-url" readonly aria-readonly="true" tabindex="-1" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg font-mono bg-stone-100">
+            <p class="mt-2 text-[11px] text-slate-500">Perubahan endpoint hanya dilakukan melalui rilis aplikasi yang telah diverifikasi.</p>
           </div>
 
           <div>
@@ -898,9 +1360,6 @@
           </div>
 
           <div class="flex flex-wrap gap-2 pt-1">
-            <button onclick="saveGoogleUrl()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
-              <i class="fa fa-save"></i> Simpan URL
-            </button>
             <button onclick="pullData()" class="bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
               <i class="fa fa-download"></i> Tarik Data dari Cloud
             </button>
@@ -937,7 +1396,7 @@
 
     <!-- BOTTOM NAVIGATION (MOBILE) -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 pillar-mobile-nav flex justify-around items-center">
-      <button onclick="nav('dashboard')" class="mob-btn flex flex-col items-center text-[10px] text-amber-500"><i class="fa fa-home"></i>Home</button>
+      <button onclick="nav('dashboard')" class="mob-btn flex flex-col items-center text-[10px] text-amber-500" aria-current="page"><i class="fa fa-home"></i>Home</button>
       <button onclick="nav('leads')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-bullseye"></i>Leads</button>
       <button onclick="nav('projects')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-briefcase"></i>Proyek</button>
       <button onclick="nav('hpp')" class="mob-btn flex flex-col items-center text-[10px] text-slate-400"><i class="fa fa-calculator"></i>HPP</button>

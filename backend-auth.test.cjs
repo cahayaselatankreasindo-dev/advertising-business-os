@@ -124,6 +124,39 @@ assert.match(guard, /normalizeSyncValue/, 'frontend: cloud sync verification com
 assert.match(guard, /mismatches\.join/, 'frontend: sync reports field-level mismatches');
 assert.match(html, /security\/guard\.js/, 'frontend: authentication guard is loaded');
 assert.doesNotMatch(html, /getApiToken|setting-api-token|API token|\?token=/i, 'frontend: no shared API token flow remains');
+const configuredBackend = guard.match(/var DEFAULT_BACKEND_URL = '([^']+)'/);
+assert.ok(configuredBackend, 'frontend: production backend endpoint is explicitly configured');
+assert.equal(configuredBackend[1], 'https://script.google.com/macros/s/AKfycbxDW7mfI4QjTXLtaYBFycTZD8dtKmjC0ML831hngmz1y2idtC_uab7BcguifJhK2AMzvA/exec', 'frontend: only the approved @20 endpoint is configured');
+const backendLock = guard.match(/function enforceBackendUrl\(\)[\s\S]*?\n  \}/);
+assert.ok(backendLock, 'frontend: backend endpoint lock helper exists');
+assert.match(backendLock[0], /safeLocalSet\(URL_KEY, fixedUrl\)/, 'frontend: stale localStorage endpoint is overwritten');
+assert.match(backendLock[0], /db\.settings\.googleSheetUrl = fixedUrl/, 'frontend: stale in-memory endpoint is overwritten');
+assert.match(backendLock[0], /loginField\.readOnly = true[\s\S]*?settingsField\.readOnly = true/, 'frontend: login and Settings endpoint fields are read-only');
+const apiUrlResolver = guard.match(/function apiUrl\(\)[\s\S]*?\n  \}/);
+assert.ok(apiUrlResolver, 'frontend: backend URL resolver exists');
+assert.match(apiUrlResolver[0], /return enforceBackendUrl\(\)/, 'frontend: all API requests resolve to the locked endpoint');
+assert.doesNotMatch(apiUrlResolver[0], /safeLocalGet|db\.settings\.googleSheetUrl/, 'frontend: old browser values cannot override the locked endpoint');
+const loginHandler = guard.match(/async function loginWithPin\(\)[\s\S]*?\n  \}/);
+assert.ok(loginHandler, 'frontend: PIN login handler exists');
+assert.match(loginHandler[0], /var url = enforceBackendUrl\(\)/, 'frontend: login uses the fixed endpoint');
+assert.doesNotMatch(loginHandler[0], /csk-backend-url[\s\S]*?\.value/, 'frontend: login never trusts a URL input');
+const lockedMigration = guard.match(/function migrateLegacyStorage\(\)[\s\S]*?\n  \}/);
+assert.match(lockedMigration[0], /var url = DEFAULT_BACKEND_URL/, 'frontend: legacy migration uses the fixed endpoint');
+assert.doesNotMatch(lockedMigration[0], /legacy\.settings\.googleSheetUrl|owner\.settings\.googleSheetUrl/, 'frontend: legacy endpoint is not restored from old caches');
+assert.match(guard, /window\.saveGoogleUrl = function \(\)[\s\S]*?enforceBackendUrl\(\)[\s\S]*?return DEFAULT_BACKEND_URL/, 'frontend: legacy save action cannot change the endpoint');
+assert.match(guard, /getBackendUrl: function \(\) \{ return enforceBackendUrl\(\); \}/, 'frontend: locked endpoint is inspectable by runtime tests');
+assert.match(guard, /Koneksi Backend \(Terkunci\)/, 'frontend: login shows a collapsed locked backend disclosure');
+assert.doesNotMatch(guard, /csk-auth-save-url/, 'frontend: login no longer exposes a backend URL save action');
+assert.match(html, /id="setting-google-url" readonly aria-readonly="true"/, 'frontend: Settings endpoint field is read-only');
+assert.doesNotMatch(html, /onclick="saveGoogleUrl\(\)"/, 'frontend: Settings no longer offers endpoint editing');
+const designStyles = html.match(/<style>([\s\S]*?)<\/style>/);
+assert.ok(designStyles, 'ui: centralized application stylesheet exists');
+assert.match(designStyles[1], /--csk-paper:\s*#F8F7F4/, 'ui: warm paper token exists');
+assert.match(designStyles[1], /--csk-amber:\s*#FF8A3D/, 'ui: CSK amber token exists');
+assert.match(designStyles[1], /--csk-font:\s*'Montserrat'/, 'ui: typography uses the CSK typeface');
+assert.doesNotMatch(designStyles[1], /@import|Plus Jakarta Sans|Space Grotesk|Inter,/, 'ui: competing font systems are removed');
+assert.match(html, /nav-group-label/, 'ui: desktop navigation is grouped by workflow');
+
 
 
 const backendForRoleTests = fs.readFileSync('apps-script/Code.gs', 'utf8');

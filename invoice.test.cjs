@@ -112,9 +112,10 @@ assert.ok(html.includes('id="hpp-labor" type="number"'), 'labor cost is editable
 assert.ok(html.includes('id="hpp-other" type="number"'), 'other cost is editable');
 assert.ok(html.includes('id="hpp-margin" type="number"'), 'profit margin is editable');
 
-assert.ok(html.includes('--csk-paper:#F8F7F4'), 'professional off-white design tokens exist');
-assert.ok(html.includes('--csk-orange:#FF8A3D'), 'CSK orange accent token exists');
-assert.ok(html.includes("family=Inter"), 'Inter typography is loaded');
+assert.ok(html.includes('--csk-paper: #F8F7F4'), 'professional off-white design token exists');
+assert.ok(html.includes('--csk-amber: #FF8A3D'), 'CSK warm amber accent token exists');
+assert.ok(html.includes("family=Montserrat"), 'Montserrat brand typography is loaded');
+assert.ok(!html.includes('family=Inter') && !html.includes('family=Space+Grotesk'), 'legacy competing font families are removed');
 const viewportMeta = html.match(/<meta name="viewport"[^>]*>/i);
 assert.ok(viewportMeta, 'responsive viewport metadata exists');
 assert.ok(!/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?/i.test(viewportMeta[0]), 'mobile users can zoom for accessibility');
@@ -127,12 +128,44 @@ assert.ok(html.includes("function mobileGo(page)"), 'mobile module navigation ha
 assert.ok(html.includes("mobileGo('documents')"), 'quotation and invoice accessible from mobile More');
 assert.ok(html.includes("mobileGo('purchasing')"), 'purchasing accessible from mobile More');
 
+const dashboardStart = html.indexOf('<section id="page-dashboard"');
+const dashboardEnd = html.indexOf('<!-- 2. LEADS', dashboardStart);
+assert.ok(dashboardStart >= 0 && dashboardEnd > dashboardStart, 'dashboard: primary business overview section exists');
+const dashboard = html.slice(dashboardStart, dashboardEnd);
+for (const id of ["stat-total-leads","stat-active-leads","stat-won-leads","stat-win-rate","stat-total-income","stat-net-profit","stat-margin-pct","stat-mkt-spend","dash-projects-list","dash-leads-list","mkt-total-budget","mkt-total-leads","mkt-cpl","chartCpl","chartCplEmpty","owner-workload-card","chartWorkload","chartWorkloadEmpty"]) {
+  const count = (dashboard.match(new RegExp('id="' + id + '"', 'g')) || []).length;
+  assert.equal(count, 1, 'dashboard: existing data binding remains unique for ' + id);
+}
+for (const selector of ['csk-dashboard-heading','csk-dashboard-metrics','csk-dashboard-main-grid','csk-dashboard-marketing','csk-dashboard-analysis','csk-workload-panel']) {
+  assert.ok(dashboard.includes(selector), 'dashboard: redesigned section includes ' + selector);
+}
+assert.ok(dashboard.includes("nav('projects')"), 'dashboard: project shortcut remains wired');
+assert.ok(dashboard.includes("nav('leads')"), 'dashboard: lead shortcut remains wired');
+assert.ok(dashboard.includes('id="stat-margin-pct" class="csk-metric-value csk-metric-currency">Rp 0</div>'), 'dashboard: expense metric is formatted as currency');
+assert.ok(html.includes('function renderDashboard()'), 'dashboard: existing data renderer remains intact');
+assert.ok(html.includes('function renderDashboard()'), 'dashboard: existing data renderer remains intact');
+
+
 assert.ok(html.includes('function renderLeads()'), 'CRM renderer exists');
 assert.ok(html.includes('break-words'), 'CRM cards wrap long customer data on mobile');
 assert.ok(html.includes('escapeInvoiceHtml(l.name||\'Tanpa nama\')'), 'CRM customer names are HTML-escaped');
 assert.ok(html.includes('escapeInvoiceHtml(l.notes)'), 'CRM notes are HTML-escaped');
 assert.ok(html.includes('rel="noopener noreferrer"'), 'external CRM links use safe opener isolation');
 assert.ok(html.includes('function renderProjects()'), 'project renderer exists');
+const leadsPageStart = html.indexOf('<section id="page-leads"');
+const clientsPageMarker = html.indexOf('<!-- 3. CLIENTS', leadsPageStart);
+assert.ok(leadsPageStart >= 0 && clientsPageMarker > leadsPageStart, 'CRM: leads page exists');
+const leadsPage = html.slice(leadsPageStart, clientsPageMarker);
+assert.ok(leadsPage.includes('csk-module-heading') && leadsPage.includes('csk-filter-bar'), 'CRM: standardized page heading and status filter are present');
+assert.ok(leadsPage.includes('id="leads-container"'), 'CRM: dynamic lead records container is preserved');
+assert.ok(leadsPage.includes("filterLeads('contacted')") && leadsPage.includes("filterLeads('nego')"), 'CRM: all lead status filters remain wired');
+const projectsPageStart = html.indexOf('<section id="page-projects"');
+const ledgerPageMarker = html.indexOf('<!-- PROJECT ACTUAL COST LEDGER -->', projectsPageStart);
+assert.ok(projectsPageStart >= 0 && ledgerPageMarker > projectsPageStart, 'Projects: project page exists');
+const projectsPage = html.slice(projectsPageStart, ledgerPageMarker);
+assert.ok(projectsPage.includes('csk-module-heading'), 'Projects: standardized page heading is present');
+assert.ok(projectsPage.includes('id="projects-container"'), 'Projects: dynamic project records container is preserved');
+
 assert.ok(html.includes('escapeInvoiceHtml(p.title||\'Tanpa nama proyek\')'), 'project titles are HTML-escaped');
 assert.ok(html.includes('escapeInvoiceHtml(p.notes)'), 'project notes are HTML-escaped');
 assert.ok(html.includes('grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2'), 'project actions use touch-friendly mobile grid');
@@ -182,5 +215,46 @@ assert.ok(navSource.includes("document.getElementById('page-' + page)"), 'naviga
 assert.ok(navSource.includes("section.style.display = 'none'"), 'navigation explicitly hides inactive pages');
 assert.ok(navSource.includes("target.style.display = 'block'"), 'navigation explicitly shows selected page');
 assert.ok(html.includes('window.nav = nav;'), 'inline sidebar navigation has explicit global binding');
+const modulesCss = fs.readFileSync('csk-modules.css', 'utf8');
+const supplierSource = fs.readFileSync('supplier-master.js', 'utf8');
+const ledgerSource = fs.readFileSync('project-cost-ledger-ui.js', 'utf8');
+const hppUiSource = fs.readFileSync('hpp-ui.js', 'utf8');
+
+const purchasingStart = html.indexOf('<section id="page-purchasing"');
+const hppStart = html.indexOf('<section id="page-hpp"');
+const documentsStart = html.indexOf('<!-- DOCUMENT CENTER:', hppStart);
+assert.ok(purchasingStart >= 0 && hppStart > purchasingStart, 'procurement: purchasing page precedes HPP workspace');
+const purchasingPage = html.slice(purchasingStart, hppStart);
+assert.ok(purchasingPage.includes('csk-purchasing-page') && purchasingPage.includes('csk-po-composer'), 'procurement: redesigned PO workspace is present');
+for (const id of ['po-project','po-supplier','po-date','po-material','po-qty','po-lines','po-total','po-list']) {
+  assert.ok(purchasingPage.includes('id="' + id + '"'), 'procurement: existing PO binding is preserved for ' + id);
+}
+assert.ok(purchasingPage.includes('createPurchaseOrder()') && purchasingPage.includes('addPoLine()'), 'procurement: PO create and line-add actions remain wired');
+const hppPage = html.slice(hppStart, documentsStart);
+assert.ok(hppPage.includes('csk-hpp-page') && hppPage.includes('csk-hpp-local-root'), 'HPP: local cost estimator is retained');
+assert.ok(hppPage.includes('csk-hpp-cloud-grid') && hppPage.includes('csk-hpp-material-panel'), 'HPP: connected Material Master is visually distinct');
+for (const id of ['hpp-mat-name','hpp-mat-unit','hpp-mat-price','hpp-mat-supplier','hpp-material-list','hpp-project','hpp-material','hpp-qty','hpp-lines','hpp-labor','hpp-other','hpp-margin','hpp-material-total','hpp-total','hpp-price','hpp-profit','hpp-saved-list']) {
+  assert.ok(hppPage.includes('id="' + id + '"'), 'HPP: existing calculator binding is preserved for ' + id);
+}
+assert.ok(hppUiSource.includes('tidak masuk Leads, Finance, Projects, maupun Google Sheets'), 'HPP: local-only storage disclosure remains explicit');
+assert.ok(hppUiSource.includes('Simpan HPP Lokal') && hppUiSource.includes('Unduh JSON'), 'HPP: local save and export actions remain available');
+
+assert.ok(supplierSource.includes('csk-supplier-page') && supplierSource.includes('csk-module-heading'), 'Supplier Master: redesigned Owner workspace is present');
+assert.ok(supplierSource.includes('csk-supplier-stats') && supplierSource.includes('csk-supplier-card'), 'Supplier Master: summary and directory cards use the shared design');
+assert.ok(supplierSource.includes('csk-supplier-form-grid') && supplierSource.includes('id="supplier-form"'), 'Supplier Master: existing supplier editor form remains');
+assert.ok(supplierSource.includes("nav('purchasing')") && supplierSource.includes("insertAdjacentHTML('afterend', item)"), 'Supplier Master: desktop navigation is grouped beside Procurement');
+assert.ok(supplierSource.includes('Supplier baru masuk ke cloud setelah sinkronisasi Owner berhasil dibaca kembali'), 'Supplier Master: server read-back disclosure remains');
+assert.ok(supplierSource.includes('Hanya tersedia untuk Owner') || supplierSource.includes('hanya tersedia untuk Owner'), 'Supplier Master: Owner-only protection remains');
+assert.ok(ledgerSource.includes('data-project-cost-ledger') && ledgerSource.includes('data-cost-form'), 'Project Cost Ledger: existing mount and form hooks remain');
+assert.ok(ledgerSource.includes('Data hanya dianggap tersimpan setelah server mengonfirmasi read-back'), 'Project Cost Ledger: server read-back disclosure remains');
+assert.ok(ledgerSource.includes('data-edit-id') && ledgerSource.includes('data-delete-id'), 'Project Cost Ledger: edit and delete controls remain');
+
+for (const selector of ['.csk-hpp-local-shell','.csk-hpp-cloud-grid','.csk-po-composer','.csk-po-list','.csk-supplier-page','.csk-supplier-editor','#page-project-cost-ledger [data-cost-form]']) {
+  assert.ok(modulesCss.includes(selector), 'Operations modules: responsive design rule exists for ' + selector);
+}
+assert.ok(modulesCss.includes('@media(max-width:767px)'), 'Operations modules: mobile layout rules exist');
+assert.ok(html.includes('href="./csk-modules.css"'), 'Operations modules: shared stylesheet is loaded');
+
+
 console.log('CSK navigation, invoice/quotation parity, CRM, HPP, purchasing, finance, marketing, strategy notes, profit consistency and responsive design checks passed.');
 
