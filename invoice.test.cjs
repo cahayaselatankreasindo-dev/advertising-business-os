@@ -152,6 +152,20 @@ assert.ok(html.includes('escapeInvoiceHtml(l.name||\'Tanpa nama\')'), 'CRM custo
 assert.ok(html.includes('escapeInvoiceHtml(l.notes)'), 'CRM notes are HTML-escaped');
 assert.ok(html.includes('rel="noopener noreferrer"'), 'external CRM links use safe opener isolation');
 assert.ok(html.includes('function renderProjects()'), 'project renderer exists');
+const leadsPageStart = html.indexOf('<section id="page-leads"');
+const clientsPageMarker = html.indexOf('<!-- 3. CLIENTS', leadsPageStart);
+assert.ok(leadsPageStart >= 0 && clientsPageMarker > leadsPageStart, 'CRM: leads page exists');
+const leadsPage = html.slice(leadsPageStart, clientsPageMarker);
+assert.ok(leadsPage.includes('csk-module-heading') && leadsPage.includes('csk-filter-bar'), 'CRM: standardized page heading and status filter are present');
+assert.ok(leadsPage.includes('id="leads-container"'), 'CRM: dynamic lead records container is preserved');
+assert.ok(leadsPage.includes("filterLeads('contacted')") && leadsPage.includes("filterLeads('nego')"), 'CRM: all lead status filters remain wired');
+const projectsPageStart = html.indexOf('<section id="page-projects"');
+const ledgerPageMarker = html.indexOf('<!-- PROJECT ACTUAL COST LEDGER -->', projectsPageStart);
+assert.ok(projectsPageStart >= 0 && ledgerPageMarker > projectsPageStart, 'Projects: project page exists');
+const projectsPage = html.slice(projectsPageStart, ledgerPageMarker);
+assert.ok(projectsPage.includes('csk-module-heading'), 'Projects: standardized page heading is present');
+assert.ok(projectsPage.includes('id="projects-container"'), 'Projects: dynamic project records container is preserved');
+
 assert.ok(html.includes('escapeInvoiceHtml(p.title||\'Tanpa nama proyek\')'), 'project titles are HTML-escaped');
 assert.ok(html.includes('escapeInvoiceHtml(p.notes)'), 'project notes are HTML-escaped');
 assert.ok(html.includes('grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2'), 'project actions use touch-friendly mobile grid');
